@@ -1,0 +1,274 @@
+<?php
+require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
+
+$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$uri = trim($uri, '/');
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+error_reporting(E_ALL);
+
+// مسیر های رزرو sms  و  loc
+$parts = array_values(
+    array_filter(
+        explode('/', $uri),
+        static fn($value) => $value !== ''
+    )
+);
+// var_dump($parts);
+// exit;
+
+// if (!empty($parts[0])) {
+
+//     $reservedRoutes = [
+//         'sms',
+//         'loc',
+//     ];
+
+//     if (in_array(
+//         strtolower($parts[0]),
+//         $reservedRoutes,
+//         true
+//     )) {
+
+//         require_once BASE_PATH .
+//             '/app/controllers/LinkRedirectController.php';
+
+//         (new LinkRedirectController($mysqli))
+//             ->handle($parts);
+
+//         exit;
+//     }
+// }
+
+//------------------
+
+// if (str_starts_with($uri, '')) {
+switch ($uri) {
+    case 'dashboard':
+        require_once BASE_PATH . '/app/controllers/DashboardController.php';
+        (new DashboardController($mysqli))->index();
+
+        // require_once BASE_PATH . '/database_structure.php';
+        // require_once BASE_PATH . '/make_owner.php';
+
+        break;
+
+
+    case 'Link_Analytics':
+        require_once BASE_PATH . '/app/controllers/LinkAnalyticsController.php';
+        (new LinkAnalyticsController($mysqli))->index();
+        break;
+
+    case 'phone-management':
+        require_once BASE_PATH . '/app/controllers/PhoneManagementController.php';
+        (new PhoneManagementController($mysqli))->index();
+        break;
+    case 'phone-management/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/PhoneManagementController.php';
+        (new PhoneManagementController($mysqli))->ajaxHandler();
+        break;
+    case 'voip':
+        require_once BASE_PATH . '/app/controllers/VoipController.php';
+        (new VoipController($mysqli))->index();
+        break;
+    case 'voip/ajax_handler':
+        require_once BASE_PATH . '/app/controllers/VoipController.php';
+        (new VoipController($mysqli))->ajaxHandler();
+        break;
+    case 'customers':
+        require_once BASE_PATH . '/app/controllers/CustomersController.php';
+        (new CustomersController($mysqli))->index();
+        break;
+    case 'Customers/ajax_handler':
+        require_once BASE_PATH . '/app/controllers/CustomersController.php';
+        (new CustomersController($mysqli))->ajaxHandler();
+        break;
+    case 'customers/export':
+        require_once BASE_PATH . '/app/controllers/CustomersController.php';
+        (new CustomersController($mysqli))->export();
+        break;
+    case 'orders/ajax_handler':
+        require_once BASE_PATH . '/app/controllers/OrdersController.php';
+        (new OrdersController($mysqli))->ajaxHandler();
+        break;
+    case 'orders':
+        require_once BASE_PATH . '/app/controllers/OrdersController.php';
+        (new OrdersController($mysqli))->index();
+        break;
+    case 'orders/export':
+        require_once BASE_PATH . '/app/controllers/OrdersController.php';
+        (new OrdersController($mysqli))->export();
+        break;
+    case 'social-platforms':
+        require_once BASE_PATH . '/app/controllers/SocialMediaController.php';
+        (new SocialMediaController($mysqli))->index();
+        break;
+    case 'social-platforms/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/SocialMediaController.php';
+        (new SocialMediaController($mysqli))->ajaxHandler();
+        break;
+    case 'campaigns_publish_target':
+        require_once BASE_PATH . '/app/controllers/CampaignsPublishTargetController.php';
+        (new CampaignsPublishTargetController($mysqli))->index();
+        break;
+    case 'campaigns_publish_target/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/CampaignsPublishTargetController.php';
+        (new CampaignsPublishTargetController($mysqli))->ajaxHandler();
+        break;
+    case 'sms-templates':
+        require_once BASE_PATH . '/app/controllers/SmsController.php';
+        (new SmsController($mysqli))->template_index();
+        break;
+    case 'sms-reports':
+        require_once BASE_PATH . '/app/controllers/SmsController.php';
+        (new SmsController($mysqli))->sms_reports_index();
+        break;
+
+    case 'sms-panels':
+        require_once BASE_PATH . '/app/controllers/SmsController.php';
+        (new SmsController($mysqli))->sms_panels_index();
+        break;
+    case 'BasicData/ajax_handler':
+        require_once BASE_PATH . '/app/controllers/BasicDataController.php';
+        (new BasicDataController($mysqli))->ajaxHandler();
+        break;
+    case 'sms/ajax_handler':
+        require_once BASE_PATH . '/app/controllers/SmsController.php';
+        (new SmsController($mysqli))->ajaxHandler();
+        break;
+
+    case 'login':
+        if (isset($_SESSION['user_id'])) {
+            header('Location: /dashboard');
+            exit;
+        }
+        require_once BASE_PATH . '/app/controllers/AuthController.php';
+        $auth = new AuthController($mysqli);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $auth->login($_POST['username'], $_POST['password']);
+        }
+
+        include BASE_PATH . '/app/views/auth/login.php';
+        break;
+
+    case 'logout':
+        require_once BASE_PATH . '/app/controllers/AuthController.php';
+        $auth = new AuthController($mysqli);
+        $auth->logout();
+        break;
+    case 'customers-orders-inactive':
+        require_once BASE_PATH . '/app/controllers/Customers_orders_inactive_Controller.php';
+        (new Customers_orders_inactive_Controller($mysqli))->index();
+        break;
+    case 'users-branches':
+        require_once BASE_PATH . '/app/controllers/UserManagementController.php';
+        (new UserManagementController($mysqli))->ajaxHandler();
+        break;
+    case 'ajax_handler':
+        require_once BASE_PATH . '/ajax_handler.php';
+        break;
+    case 'template-branches':
+        require_once BASE_PATH . '/ajax_handler.php';
+        break;
+    case 'profile':
+        require_once BASE_PATH . '/app/controllers/ProfileController.php';
+        $profile = new ProfileController($mysqli);
+        $profile->show_profile();
+        break;
+    case 'links/create':
+        require_once BASE_PATH . '/app/controllers/LinkController.php';
+        $links = new LinkController($mysqli);
+        $links->create_link();
+        break;
+    case 'roles-management':
+        require_once BASE_PATH . '/app/controllers/RolesManagementController.php';
+        (new RolesManagementController($mysqli))->index();
+        break;
+    case 'roles-management/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/RolesManagementController.php';
+        (new RolesManagementController($mysqli))->ajaxHandler();
+        break;
+    case 'Regions-Branches':
+        require_once BASE_PATH . '/app/controllers/RegionsBranchesManagementController.php';
+        (new RegionsBranchesManagementController($mysqli))->index();
+        break;
+    case 'Regions-Branches/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/RegionsBranchesManagementController.php';
+        (new RegionsBranchesManagementController($mysqli))->ajaxHandler();
+        break;
+
+    case 'users/change_pass':
+        require_once BASE_PATH . '/app/controllers/UserManagementController.php';
+        (new UserManagementController($mysqli))->user_change_pass();
+        break;
+    case 'users-management':
+        require_once BASE_PATH . '/app/controllers/UserManagementController.php';
+        (new UserManagementController($mysqli))->index();
+        break;
+    case 'users-management/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/UserManagementController.php';
+        (new UserManagementController($mysqli))->ajaxHandler();
+        break;
+    case 'data-management':
+        require_once BASE_PATH . '/app/controllers/MasterDataManagementController.php';
+        (new MasterDataManagementController($mysqli))->index();
+        break;
+    case 'data-management/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/MasterDataManagementController.php';
+        (new MasterDataManagementController($mysqli))->ajaxHandler();
+        break;
+
+    case 'categories-products':
+        require_once BASE_PATH . '/app/controllers/CategoriesProductsController.php';
+        (new CategoriesProductsController($mysqli))->index();
+        break;
+    case 'categories-products/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/CategoriesProductsController.php';
+        (new CategoriesProductsController($mysqli))->ajaxHandler();
+        break;
+    default:
+        http_response_code(404);
+        echo '404 - صفحه پیدا نشد';
+        break;
+}
+
+exit;
+// }
+
+/*
+|--------------------------------------------------------------------------
+| Tracking Links
+|--------------------------------------------------------------------------
+*/
+
+// $parts = array_values(
+//     array_filter(
+//         explode('/', $uri),
+//         static fn($value) => $value !== ''
+//     )
+// );
+// var_dump($parts);
+// exit;
+$count = count($parts);
+
+if ($count >= 1 && $count <= 3) {
+
+    require_once BASE_PATH .
+        '/app/controllers/LinkRedirectController.php';
+
+    (new LinkRedirectController($mysqli))
+        ->handle($parts);
+
+    exit;
+}
+
+/*
+|--------------------------------------------------------------------------
+| سایر Routeهای عمومی سایت
+|--------------------------------------------------------------------------
+*/
+
+http_response_code(404);
+
+echo '404 - Page not found';

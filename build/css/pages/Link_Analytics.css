@@ -1,0 +1,270 @@
+/* =========================================================
+   Link Analytics
+   ========================================================= */
+
+.link-analytics-page {
+    width: 100%;
+    direction: rtl;
+}
+
+
+/* =========================================================
+   Cards
+   ========================================================= */
+
+.analytics-card {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+
+/* =========================================================
+   Chart containers
+   ========================================================= */
+
+.analytics-chart-container {
+    position: relative;
+
+    width: 100%;
+
+    height: 380px;
+
+    padding: 15px;
+}
+
+
+.analytics-chart-container.small {
+    height: 320px;
+}
+
+
+.analytics-chart-container canvas {
+    display: block;
+
+    width: 100% !important;
+
+    height: 100% !important;
+
+    max-width: 100%;
+}
+
+
+/* =========================================================
+   Chart grid
+   ========================================================= */
+
+.analytics-chart-grid {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 20px;
+
+    width: 100%;
+}
+
+
+/* =========================================================
+   Summary
+   ========================================================= */
+
+.analytics-summary-grid {
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 15px;
+
+    margin-bottom: 20px;
+}
+
+
+.analytics-summary-card {
+    display: flex;
+
+    align-items: center;
+
+    gap: 15px;
+
+    padding: 20px;
+
+    background: #fff;
+
+    border: 1px solid #e5e7eb;
+
+    border-radius: 8px;
+}
+
+
+.summary-card-icon {
+    width: 50px;
+
+    height: 50px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 8px;
+
+    font-size: 20px;
+}
+
+
+.summary-card-content {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 5px;
+}
+
+
+.summary-card-content span {
+    font-size: 13px;
+
+    color: #777;
+}
+
+
+.summary-card-content strong {
+    font-size: 20px;
+
+    color: #333;
+}
+
+
+/* =========================================================
+   Filter
+   ========================================================= */
+
+.analytics-filter-grid {
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 15px;
+}
+
+
+.analytics-filter-actions {
+    display: flex;
+
+    align-items: flex-end;
+
+    gap: 10px;
+}
+
+
+/* =========================================================
+   Active filters
+   ========================================================= */
+
+.active-filters {
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+
+    margin-bottom: 20px;
+
+    padding: 12px 15px;
+
+    background: #f8f9fa;
+
+    border-radius: 6px;
+}
+
+
+.filter-badge {
+    display: inline-flex;
+
+    align-items: center;
+
+    padding: 5px 10px;
+
+    border-radius: 15px;
+
+    background: #e9ecef;
+
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   Table
+   ========================================================= */
+
+.analytics-clicks-table {
+    width: 100%;
+
+    white-space: nowrap;
+}
+
+
+.analytics-clicks-table th {
+    text-align: right;
+}
+
+
+.analytics-clicks-table td {
+    text-align: right;
+
+    vertical-align: middle;
+}
+
+
+/* =========================================================
+   Responsive
+   ========================================================= */
+
+@media (max-width: 1200px) {
+
+    .analytics-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .analytics-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+@media (max-width: 768px) {
+
+    .analytics-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-chart-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-filter-actions {
+        align-items: stretch;
+
+        flex-direction: column;
+    }
+
+    .analytics-chart-container {
+        height: 300px;
+    }
+
+    .analytics-chart-container.small {
+        height: 280px;
+    }
+}
+.card-title {
+
+    height: auto;
+
+}

@@ -1,0 +1,580 @@
+.input-error {
+    border-color: red !important;
+    /* یا هر رنگ خطای دیگری */
+    box-shadow: 0 0 0 2px rgba(255, 0, 0, 0.5) !important;
+    /* برای برجسته کردن بیشتر */
+}
+
+.aut-error {
+    color: red;
+    font-size: 0.8em;
+    margin-top: 5px;
+    margin-bottom: 5px;
+    display: none;
+    /* به صورت پیش‌فرض مخفی باشد */
+}
+
+.extra-toggle,
+.first-toggle {
+    margin-top: 5px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    background: #f3f3f3;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+}
+
+.aut-error {
+    margin-right: 25px;
+    margin-bottom: 2px;
+    margin-top: 0;
+    color: red;
+}
+
+.extra-fields,
+.first-fields {
+    display: none;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.search-select {
+    position: relative;
+    width: 100%;
+}
+
+.modal-content input[type="radio"] {
+
+    margin: 0px;
+    width: 25px;
+    height: 30px;
+    padding: 5px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.modal-content label {
+    white-space: nowrap;
+    display: inline-grid;
+
+}
+
+.modal-content input[type="text"],
+.modal-content textarea,
+select {
+    width: 100%;
+    height: 35px;
+    padding: 5px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.search-list {
+    position: absolute;
+    top: 40px;
+    width: 100%;
+    max-height: 150px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    display: none;
+    z-index: 1000;
+}
+
+.search-list li {
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.search-list li:hover {
+    background: #f2f2f2;
+}
+
+
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.45);
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
+.modal-content h3 {
+    margin-top: 4px;
+    margin-bottom: 10px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+
+
+.modal-content label {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+.radio-group {
+    display: contents;
+    justify-content: space-around;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+}
+
+.btn-save {
+    background: #28a745;
+    color: #fff;
+    padding: 8px 15px;
+    border-radius: 6px;
+    border: none;
+}
+
+.btn-cancel {
+    background: #ccc;
+    padding: 8px 15px;
+    border-radius: 6px;
+    border: none;
+}
+
+.select-search {
+    height: 35px;
+}
+
+.order-actions .btn-action {
+    min-width: 90px;
+    /* حداقل عرض برای خوانایی متن */
+    height: 80px;
+    /* ارتفاع ثابت برای همه دکمه ها */
+    display: inline-flex;
+    /* استفاده از فلکس باکس برای تراز کردن */
+    align-items: center;
+    /* تراز عمودی در مرکز */
+    justify-content: center;
+    /* تراز افقی در مرکز */
+    margin: 5px;
+    /* فاصله بین دکمه ها */
+    padding: 15px 5px;
+    /* فضای داخلی دکمه */
+    border: none;
+    /* حذف حاشیه پیش فرض */
+    border-radius: 8px;
+    /* گرد کردن گوشه ها */
+    font-family: 'IRANSans', sans-serif;
+    /* فونت فارسی */
+    font-size: 14px;
+    /* اندازه فونت متن */
+    color: #fff;
+    /* رنگ متن سفید */
+    cursor: pointer;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+    /* افکت نرم هنگام هاور */
+    position: relative;
+    /* برای موقعیت دهی آیکون در آینده */
+    overflow: hidden;
+    /* برای اینکه محتوای اضافی بیرون نزند */
+    text-decoration: none;
+    /* حذف خط زیر لینک */
+}
+
+/* استایل آیکون */
+.order-actions .btn-action .fa {
+    font-size: 40px;
+    /* اندازه فونت آیکون */
+    margin-left: 10px;
+    /* فاصله آیکون از متن */
+    /* برای محو کردن آیکون، می توانید از opacity استفاده کنید: */
+    /* opacity: 0.6; */
+    /* برای قرار دادن آیکون در مرکز و پس زمینه، نیاز به تکنیک های پیشرفته تر است */
+}
+
+/* استایل های اختصاصی برای رنگ دکمه ها */
+.order-actions .btn-add {
+    background-color: #28a745;
+    /* سبز */
+}
+
+.order-actions .btn-add:hover {
+    background-color: #218838;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-delete-customer {
+    background-color: #dc3545;
+    /* قرمز */
+}
+
+.order-actions .btn-delete-customer:hover {
+    background-color: #c82333;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-edit {
+    background-color: #007bff;
+    /* آبی */
+}
+
+.order-actions .btn-edit:hover {
+    background-color: #0056b3;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-save {
+    background-color: #ffc107;
+    /* نارنجی */
+    color: #212529;
+    /* رنگ متن تیره برای دکمه نارنجی */
+}
+
+.order-actions .btn-save:hover {
+    background-color: #e0a800;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-save .fa {
+    color: #212529;
+    /* رنگ آیکون تیره */
+}
+
+
+.order-actions .btn-view {
+    background-color: #17a2b8;
+    /* فیروزه ای */
+}
+
+.order-actions .btn-view:hover {
+    background-color: #117a8b;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-settings {
+    background-color: #6f42c1;
+    /* بنفش */
+}
+
+.order-actions .btn-settings:hover {
+    background-color: #5a32a3;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-info {
+    background-color: #6c757d;
+    /* خاکستری */
+}
+
+.order-actions .btn-info:hover {
+    background-color: #5a6268;
+    transform: translateY(-2px);
+}
+
+
+/* چیدمان کلی دکمه ها در یک بخش */
+.order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    /* اجازه می دهد دکمه ها به خط بعد بروند */
+    gap: 10px;
+    /* فاصله بین دکمه ها */
+    padding: 15px;
+    border: 1px solid #eee;
+    border-radius: 10px;
+    background-color: #f8f9fa;
+}
+
+body {
+    font-family: sans-serif;
+    direction: rtl;
+}
+
+table {
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+table th,
+table td {
+    border: 1px solid #c1c1c1;
+    padding: 8px;
+    text-align: center;
+}
+
+table th {
+    background: #33b3ea;
+}
+
+#pagination {
+    margin-top: 15px;
+    display: flex;
+    gap: 6px;
+}
+
+#orderPagination {
+    margin-top: 15px;
+    display: flex;
+    gap: 6px;
+}
+
+button {
+    padding: 5px 10px;
+    border: 1px solid #0bafff;
+    background: #eee;
+    cursor: pointer;
+}
+
+button.active {
+    background: #007bff;
+    color: #fff;
+}
+
+.filter-input {
+    width: 120px;
+    padding: 4px;
+    box-sizing: border-box;
+    margin-bottom: 5px;
+    font-size: 13px;
+}
+
+.filter-input-order {
+
+    width: 120px;
+    padding: 4px;
+    box-sizing: border-box;
+    margin-bottom: 5px;
+    font-size: 13px;
+
+}
+
+.form-group {
+    display: flex;
+    /* فعال کردن Flexbox */
+    justify-content: space-around;
+    /* چسباندن همه عناصر به سمت راست */
+    align-items: center;
+    /* اگر می‌خواهید هم‌راستا باشند */
+    gap: 10px;
+    /* فاصله بین لیبل و اینپوت */
+    margin-bottom: 15px;
+    /* فاصله با عنصر بعدی */
+}
+
+.form-group label {
+    /* نیازی به استایل خاصی نیست چون والد allignment را انجام می‌دهد */
+    /* اما می‌توانید برای ظاهر بیشتر تنظیم کنید */
+    font-weight: bold;
+}
+
+.form-group input {
+    /* برای ظاهر بهتر اینپوت */
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.btn-action {
+    display: flex;
+    /* فعال‌سازی فلکس */
+    flex-direction: column;
+    /* چیدمان عمودی (آیکون بالا – متن پایین) */
+    align-items: center;
+    /* مرکز افقی */
+    justify-content: center;
+    /* مرکز عمودی */
+    gap: 4px;
+    /* فاصله بین آیکون و متن */
+    height: 70px;
+    /* ارتفاع مناسب */
+    padding: 5px 10px;
+}
+
+.btn-action i {
+    font-size: 24px;
+    /* اندازه آیکون */
+}
+
+.btn-action p {
+    margin: 0;
+    /* پاک کردن margin پیش‌فرض */
+    font-size: 13px;
+}
+
+.order-actions .btn-add {
+    background-color: #28a745;
+    /* سبز */
+}
+
+.order-actions .btn-add:hover {
+    background-color: #218838;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-delete-customer {
+    background-color: #dc3545;
+    /* قرمز */
+}
+
+.order-actions .btn-delete-customer:hover {
+    background-color: #c82333;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-edit {
+    background-color: #007bff;
+    /* آبی */
+}
+
+.order-actions .btn-edit:hover {
+    background-color: #0056b3;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-delete-order {
+    background-color: #ffc107;
+    /* نارنجی */
+    color: #212529;
+    /* رنگ متن تیره برای دکمه نارنجی */
+}
+
+.order-actions .btn-delete-order:hover {
+    background-color: #e0a800;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-add-order .fa {
+    color: #212529;
+    /* رنگ آیکون تیره */
+}
+
+.order-actions .btn-add-order {
+    background-color: #79b401;
+    /* نارنجی */
+    color: #212529;
+    /* رنگ متن تیره برای دکمه نارنجی */
+}
+
+.order-actions .btn-add-order:hover {
+    background-color: #649401;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-delete-order .fa {
+    color: #212529;
+    /* رنگ آیکون تیره */
+}
+
+.order-actions .btn-sms {
+    background-color: #17a2b8;
+    /* فیروزه ای */
+}
+
+.order-actions .btn-sms:hover {
+    background-color: #117a8b;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-credit {
+    background-color: #6f42c1;
+    /* بنفش */
+}
+
+.order-actions .btn-credit:hover {
+    background-color: #5a32a3;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-product-alert {
+    background-color: #6c757d;
+    /* خاکستری */
+}
+
+.order-actions .btn-product-alert:hover {
+    background-color: #5a6268;
+    transform: translateY(-2px);
+}
+
+.order-actions .btn-digital-card {
+    background-color: #1a94c1;
+    /* خاکستری */
+}
+
+.order-actions .btn-digital-card:hover {
+    background-color: #15769b;
+    transform: translateY(-2px);
+}
+
+.modal-header {
+    background: #fd563d;
+    color: #fff;
+}
+
+.modal-header .btn-close {
+    filter: invert(1);
+}
+
+.modal-content {
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.card {
+    overflow: hidden;
+}
+
+.form-label {
+    color: #344767;
+}
+
+.form-text {
+    font-size: 12px;
+}
+
+.ts-wrapper.multi .ts-control, .ts-control {
+    min-height: 38px;
+    border-radius: 0.375rem;
+    border-color: #dee2e6;
+    padding: 4px 8px;
+}
+
+.ts-wrapper.focus .ts-control {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25);
+}
+
+.ts-control>div {
+    background: #e7f1ff !important;
+    color: #0d6efd !important;
+    border-radius: 50rem !important;
+    padding: 3px 8px !important;
+    border: 1px solid #b6d4fe !important;
+}
+
+.ts-dropdown {
+    border-radius: 0.5rem;
+    border-color: #dee2e6;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, .08);
+}
+
+.ts-dropdown .active {
+    background-color: #f1f6ff;
+    color: #0d6efd;
+}
+
+#saveCategoryBranchesBtn:disabled {
+    cursor: not-allowed;
+    opacity: .75;
+}

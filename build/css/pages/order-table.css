@@ -1,0 +1,994 @@
+#orderTable th,
+#orderTable td {
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#orderTable thead tr:first-child th {
+    min-width: 120px;
+}
+
+#orderTable .form-control-sm,
+#orderTable .form-select-sm {
+    min-width: 120px;
+}
+
+#orderPagination {
+    gap: 6px;
+}
+
+#orderPagination .btn {
+    min-width: 40px;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+body {
+    font-family: tahoma;
+    background: #f5f6fa;
+}
+
+.timeline {
+    position: relative;
+    padding: 20px;
+    max-width: 900px;
+    margin: auto;
+}
+
+.timeline:before {
+    content: '';
+    position: absolute;
+    right: 25px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #ddd;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 25px;
+    padding-right: 70px;
+}
+
+.timeline-dot {
+    position: absolute;
+    right: 18px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #3498db;
+    top: 5px;
+}
+
+.timeline-content {
+    background: #fff;
+    border: 1px solid #eee;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+.timeline-title {
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.timeline-time {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 8px;
+}
+
+.log-changes {
+    margin-top: 8px;
+    background: #fafafa;
+    padding: 8px;
+    border-radius: 6px;
+}
+
+.change-row {
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.field {
+    font-weight: bold;
+    color: #333;
+}
+
+.old {
+    color: #e74c3c;
+    margin: 0 5px;
+}
+
+.new {
+    color: #27ae60;
+    margin: 0 5px;
+}
+
+.sms-phone-modal {
+    max-width: 390px;
+}
+
+.sms-phone-frame {
+    border-radius: 32px;
+    overflow: hidden;
+    border: 10px solid #212529;
+    background: #f8f9fa;
+    min-height: 650px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.sms-phone-header {
+    background: linear-gradient(135deg, #0d6efd, #0a58ca);
+    color: #fff;
+    padding: 18px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.sms-phone-header small {
+    display: block;
+    font-size: 12px;
+    opacity: 0.85;
+    margin-top: 4px;
+}
+
+.sms-phone-body {
+    padding: 16px;
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.sms-phone-footer {
+    padding: 14px;
+    background: #fff;
+    border-top: 1px solid #dee2e6;
+}
+
+.sms-template-item {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 18px;
+    padding: 14px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.sms-template-item:hover {
+    border-color: #0d6efd;
+    box-shadow: 0 6px 18px rgba(13, 110, 253, 0.12);
+    transform: translateY(-2px);
+}
+
+.sms-template-title {
+    font-weight: 700;
+    color: #212529;
+    margin-bottom: 6px;
+}
+
+.sms-template-preview {
+    font-size: 13px;
+    color: #6c757d;
+    line-height: 1.8;
+}
+
+.sms-template-badge {
+    font-size: 11px;
+    background: #e7f1ff;
+    color: #0d6efd;
+    border-radius: 20px;
+    padding: 4px 8px;
+}
+        .sms-account-item {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            align-items: center;
+
+            padding: 12px;
+
+            border: 1px solid #ddd;
+
+            border-radius: 10px;
+
+            cursor: pointer;
+
+            margin-bottom: 8px;
+
+            transition: .2s;
+        }
+
+        .sms-account-item:hover {
+
+            background: #f8f9fa;
+        }
+
+        .sms-account-item.active {
+
+            border-color: #0d6efd;
+
+            background: #eaf3ff;
+        }
+
+
+
+        /* مربوط به سلکتور های سرچ پذیر
+         */
+        .searchable-select {
+            position: relative;
+            min-width: 170px;
+            width: 100%;
+        }
+
+        .searchable-select-input-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .searchable-select-input {
+            width: 100%;
+            padding-left: 34px;
+        }
+
+        .searchable-select-clear {
+            position: absolute;
+
+            left: 8px;
+            top: 50%;
+
+            transform: translateY(-50%);
+
+            border: none;
+            background: transparent;
+
+            color: #777;
+
+            font-size: 21px;
+            line-height: 1;
+
+            cursor: pointer;
+
+            padding: 0;
+
+            width: 24px;
+            height: 24px;
+        }
+
+        .searchable-select-clear:hover {
+            color: #dc3545;
+        }
+
+        .searchable-select-dropdown {
+            position: absolute;
+            font-weight: normal;
+            font-size: 12px;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+
+            z-index: 99999;
+
+            background: #fff;
+
+            border: 1px solid #ced4da;
+
+            border-radius: 0.375rem;
+
+            box-shadow:
+                0 4px 12px rgba(0, 0, 0, 0.12);
+
+            max-height: 300px;
+
+            overflow-y: auto;
+
+            direction: rtl;
+
+            text-align: right;
+        }
+
+        .searchable-select-option {
+            padding: 8px 12px;
+
+            cursor: pointer;
+
+            border-bottom: 1px solid #f1f1f1;
+
+            background: #fff;
+
+            transition:
+                background-color 0.1s ease;
+        }
+
+        .searchable-select-option:last-child {
+            border-bottom: none;
+        }
+
+        .searchable-select-option:hover,
+        .searchable-select-option.active {
+            background: #e9ecef;
+        }
+
+        .searchable-select-option.selected {
+            font-weight: 600;
+        }
+
+        .searchable-select-option.active {
+            outline: 1px solid #adb5bd;
+            outline-offset: -1px;
+        }
+
+        .searchable-select-empty {
+            padding: 12px;
+
+            text-align: center;
+
+            color: #777;
+
+            font-size: 13px;
+        }
+        
+        /* =========================================================
+   Customer Modal
+   ========================================================= */
+
+#modalAddCustomer .modal-content {
+    border: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, .20);
+}
+
+
+/* =========================================================
+   Header
+   ========================================================= */
+
+#modalAddCustomer .modal-header-brand , #modalOrder .modal-header-brand {
+    background: #2563eb;
+    color: #ffffff;
+    border: 0;
+    padding: 7px 18px;
+    min-height: 34px;
+}
+
+#modalAddCustomer .modal-header-brand .modal-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+}
+
+#modalAddCustomer .modal-header-brand .btn-close {
+    opacity: 1;
+}
+
+
+/* =========================================================
+   Modal Body
+   ========================================================= */
+
+#modalAddCustomer .modal-body {
+    background: #ffffff;
+    padding: 18px;
+}
+
+
+/* =========================================================
+   Error
+   ========================================================= */
+
+#modalAddCustomer #error_customer_form , #modalOrder #error_order_form {
+    background: #fdeeee;
+    border: 1px solid #f79494;
+    color: #ff0000;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 14px !important;
+}
+
+
+/* =========================================================
+   Section Cards
+   ========================================================= */
+
+#modalAddCustomer .section-card {
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    overflow: visible;
+    background: #ffffff;
+    box-shadow: none;
+}
+
+
+/* Header section */
+
+#modalAddCustomer .section-toggle {
+    min-height: 35px;
+    padding: 4px 16px;
+    background: #F1F5F9;
+    color: #1E293B;
+    border: 0;
+    border-bottom: 1px solid #E2E8F0;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+    transition:
+        background-color .15s ease,
+        color .15s ease;
+}
+
+#modalAddCustomer .section-toggle:hover {
+    background: #EAF0F6;
+}
+
+#modalAddCustomer .section-toggle .fw-bold {
+    font-size: 14px;
+    font-weight: 700 !important;
+}
+
+
+/* =========================================================
+   Toggle Badge
+   ========================================================= */
+
+#modalAddCustomer .toggle-badge {
+    width: 28px;
+    height: 28px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: #E2E8F0;
+    color: #64748B;
+
+    font-size: 16px;
+    font-weight: 600;
+
+    line-height: 1;
+
+    transition:
+        background-color .15s ease,
+        color .15s ease;
+}
+
+#modalAddCustomer .section-toggle:hover .toggle-badge {
+    background: #DBEAFE;
+    color: #2563EB;
+}
+
+
+/* =========================================================
+   Section Body
+   ========================================================= */
+
+#modalAddCustomer #firstFields,
+#modalAddCustomer #extraFields {
+    background: #ffffff;
+    padding: 17px;
+    animation: customerModalFadeIn .15s ease;
+}
+
+@keyframes customerModalFadeIn {
+
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+
+/* =========================================================
+   Labels
+   ========================================================= */
+
+#modalAddCustomer .form-label {
+    color: #1E293B;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+
+/* =========================================================
+   Inputs / Select / Textarea
+   ========================================================= */
+
+#modalAddCustomer .form-control,
+#modalAddCustomer .form-select,
+#modalAddCustomer .search-select-placeholder {
+    min-height: 38px;
+
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+
+    background-color: #ffffff;
+    color: #1E293B;
+
+    font-size: 13px;
+
+    transition:
+        border-color .15s ease,
+        box-shadow .15s ease,
+        background-color .15s ease;
+}
+
+
+#modalAddCustomer .form-control::placeholder {
+    color: #94A3B8;
+}
+
+
+#modalAddCustomer .form-control:focus,
+#modalAddCustomer .form-select:focus {
+
+    border-color: #2563EB;
+
+    box-shadow:
+        0 0 0 .15rem rgba(37, 99, 235, .12);
+
+    outline: none;
+}
+
+
+/* Textarea */
+
+#modalAddCustomer textarea.form-control {
+    min-height: auto;
+    resize: vertical;
+}
+
+
+/* =========================================================
+   Phone Input Group
+   ========================================================= */
+
+#modalAddCustomer .input-group .form-control {
+    position: relative;
+    z-index: 1;
+}
+
+
+#modalAddCustomer #inquire-button {
+    border-color: #2563EB;
+    color: #2563EB;
+    background: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    padding-left: 17px;
+    padding-right: 17px;
+    transition: .15s ease;
+}
+
+
+#modalAddCustomer #inquire-button:hover {
+    background: #EFF6FF;
+    color: #1D4ED8;
+}
+
+
+/* =========================================================
+   Radio Pills
+   ========================================================= */
+
+#modalAddCustomer .btn-group-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+
+#modalAddCustomer .btn-group-pills .btn {
+    min-width: 58px;
+
+    border-radius: 20px;
+
+    padding: 6px 15px;
+
+    border: 1px solid #CBD5E1;
+
+    background: #ffffff;
+
+    color: #475569;
+
+    font-size: 12px;
+    font-weight: 500;
+
+    transition:
+        background-color .15s ease,
+        border-color .15s ease,
+        color .15s ease,
+        box-shadow .15s ease;
+}
+
+
+#modalAddCustomer .btn-group-pills .btn:hover {
+    border-color: #93C5FD;
+    background: #EFF6FF;
+    color: #2563EB;
+}
+
+
+/* انتخاب شده */
+
+#modalAddCustomer .btn-group-pills .btn-check:checked + .btn {
+    background: #EFF6FF;
+    border-color: #2563EB;
+    color: #1D4ED8;
+    font-weight: 600;
+
+    box-shadow:
+        0 0 0 .1rem rgba(37, 99, 235, .08);
+}
+
+
+/* =========================================================
+   Search Select
+   ========================================================= */
+
+#modalAddCustomer .search-select-placeholder {
+    min-height: 38px;
+    padding: 0;
+}
+
+
+#modalAddCustomer .search-select {
+    position: relative;
+    width: 100%;
+}
+
+
+#modalAddCustomer .search-select .search-input {
+    width: 100%;
+
+    border: 0;
+    outline: none;
+
+    padding: 8px 11px;
+
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: #1E293B;
+
+    font-size: 13px;
+}
+
+
+#modalAddCustomer .search-select .search-input:focus {
+    box-shadow:
+        inset 0 0 0 2px #2563EB;
+}
+
+
+/* Dropdown */
+
+#modalAddCustomer .search-select .search-list {
+    list-style: none;
+
+    margin: 3px 0 0;
+    padding: 0;
+
+    position: absolute;
+
+    z-index: 3000;
+
+    top: 100%;
+    left: 0;
+    right: 0;
+
+    max-height: 240px;
+
+    overflow-y: auto;
+
+    background: #ffffff;
+
+    border: 1px solid #CBD5E1;
+
+    border-radius: 7px;
+
+    box-shadow:
+        0 10px 30px rgba(15, 23, 42, .12);
+
+    display: none;
+}
+
+
+#modalAddCustomer .search-select .search-list li {
+    padding: 9px 11px;
+    font-size: 11px;
+    cursor: pointer;
+    border-bottom: 1px solid #F1F5F9;
+    color: #334155;
+    transition: background-color .1s ease;
+}
+
+
+#modalAddCustomer .search-select .search-list li:last-child {
+    border-bottom: none;
+}
+
+
+#modalAddCustomer .search-select .search-list li:hover {
+    background: #EFF6FF;
+    color: #1D4ED8;
+}
+
+
+/* =========================================================
+   Add Order Button
+   ========================================================= */
+
+#modalAddCustomer .btn-outline-primary {
+    border-color: #2563EB;
+    color: #2563EB;
+    background: #ffffff;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    min-height: 40px;
+
+    transition:
+        background-color .15s ease,
+        border-color .15s ease,
+        color .15s ease;
+}
+
+
+#modalAddCustomer .btn-outline-primary:hover {
+    background: #EFF6FF;
+    border-color: #2563EB;
+    color: #1D4ED8;
+}
+
+
+#modalAddCustomer .customer-add-order-icon {
+    font-size: 16px;
+    font-weight: 500;
+    margin-left: 3px;
+}
+
+
+/* =========================================================
+   Footer
+   ========================================================= */
+
+#modalAddCustomer .modal-footer, #modalOrder .modal-footer {
+    padding: 14px 18px;
+
+    background: #ffffff;
+
+    border-top: 1px solid #E2E8F0;
+
+    gap: 9px;
+    display: flex;
+    flex-direction: row-reverse;
+    flex-wrap: nowrap;
+}
+
+
+/* =========================================================
+   Save Button
+   ========================================================= */
+
+#modalAddCustomer .modal-footer .btn-primary , #modalOrder .modal-footer .btn-primary{
+    background: #16A34A;
+    border-color: #16A34A;
+
+    color: #ffffff;
+
+    min-height: 40px;
+
+    border-radius: 6px;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    transition:
+        background-color .15s ease,
+        border-color .15s ease,
+        box-shadow .15s ease;
+}
+
+
+#modalAddCustomer .modal-footer .btn-primary:hover ,#modalOrder .modal-footer .btn-primary:hover {
+    background: #15803D;
+    border-color: #15803D;
+}
+
+
+#modalAddCustomer .modal-footer .btn-primary:focus ,#modalOrder .modal-footer .btn-primary:focus  {
+    box-shadow:
+        0 0 0 .15rem rgba(22, 163, 74, .18);
+}
+
+
+/* =========================================================
+   Cancel Button
+   ========================================================= */
+
+#modalAddCustomer .modal-footer .btn-secondary ,#modalOrder .modal-footer .btn-secondary {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+
+    color: #475569;
+
+    min-height: 40px;
+
+    border-radius: 6px;
+
+    font-size: 13px;
+    font-weight: 600;
+
+    transition:
+        background-color .15s ease,
+        border-color .15s ease,
+        color .15s ease;
+}
+
+
+#modalAddCustomer .modal-footer .btn-secondary:hover ,#modalOrder .modal-footer .btn-secondary:hover {
+    background: #E2E8F0;
+    border-color: #CBD5E1;
+    color: #334155;
+}
+
+
+/* =========================================================
+   Validation
+   ========================================================= */
+
+#modalAddCustomer .input-error {
+    border-color: #DC2626 !important;
+
+    box-shadow:
+        0 0 0 .15rem rgba(220, 38, 38, .10) !important;
+}
+
+
+#modalAddCustomer .aut-error,
+#modalAddCustomer .text-danger.small {
+    font-size: .82rem;
+    margin-bottom: 6px;
+}
+
+
+/* =========================================================
+   Responsive
+   ========================================================= */
+
+@media (max-width: 575.98px) {
+
+    #modalAddCustomer .modal-body {
+        padding: 12px;
+    }
+
+    #modalAddCustomer #firstFields,
+    #modalAddCustomer #extraFields {
+        padding: 13px;
+    }
+
+    #modalAddCustomer .modal-footer {
+        padding: 12px;
+    }
+
+    #modalAddCustomer .modal-footer .btn {
+        width: 100%;
+    }
+
+}
+#modalOrder .section-card {
+    border-radius: 10px;
+    overflow: visible;
+}
+
+#modalOrder .section-card > .card-header {
+    background: #f8f9fb;
+    border-bottom: 1px solid #e3e6eb;
+    padding: .85rem 1rem;
+}
+
+#modalOrder .section-card > .card-body {
+    padding: 1rem;
+}
+
+#modalOrder .form-label {
+    margin-bottom: .45rem;
+}
+
+#modalOrder .search-select-placeholder {
+    min-height: 34px;
+}
+
+#modalOrder .customer-chip {
+    background: #eaf1ff;
+    color: #375ee0;
+    font-size: .82rem;
+    font-weight: 600;
+    padding: .3rem .75rem;
+    border-radius: 20px;
+    width: fit-content;
+}
+/* ========================= Search / product containers ========================= */
+.search-select-placeholder,
+.categoryContainer,
+.product,
+.organization {
+    min-height: 46px;
+    border: 1px solid #ced4da;
+    border-radius: .375rem;
+    background: #fff;
+    padding: 0;
+}
+
+/* عنصرهایی که createSearchSelect به‌صورت داینامیک می‌سازد */
+.search-select {
+    position: relative;
+    width: 100%;
+}
+
+.search-select .search-input {
+    width: 100%;
+    border: none;
+    outline: none;
+    padding: .55rem .75rem;
+    border-radius: .375rem;
+    background: transparent;
+    font-size: 1.3rem;
+}
+
+.search-select .search-input:focus {
+    box-shadow: inset 0 0 0 2px #5b8def;
+    border-radius: .375rem;
+}
+
+.search-select .search-list {
+    list-style: none;
+    margin: 2px 0 0;
+    padding: 0;
+    position: absolute;
+    z-index: 3000;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: 240px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: .375rem;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12);
+    display: none;
+}
+
+.search-select .search-list li {
+    padding: .5rem .75rem;
+    font-size: 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f1f1;
+}
+
+.search-select .search-list li:last-child {
+    border-bottom: none;
+}
+
+.search-select .search-list li:hover {
+    background: #eef2ff;
+}
+

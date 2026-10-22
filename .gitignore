@@ -1,0 +1,21 @@
+# Secrets and environment configuration
+config/.env
+config/.env.*
+!.env.example
+
+# Logs
+storage/logs/
+*.log
+
+# Local dependencies and temporary files
+vendor/
+node_modules/
+tmp/
+temp/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+!config/.env.example

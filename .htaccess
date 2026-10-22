@@ -1,0 +1,21 @@
+RewriteEngine On
+
+
+
+# Redirect /admin to /dashboard
+RewriteRule ^/?$ /dashboard [R=302,L]
+
+
+# اگر فایل یا پوشه واقعی بود، دست نزن
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# همه چیز بره به routing.php
+RewriteRule ^ routing.php [QSA,L]
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php82” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit

@@ -1,0 +1,382 @@
+        /* مربوط به سلکتور های سرچ پذیر
+         */
+        .searchable-select {
+            position: relative;
+            min-width: 150px;
+            width: 100%;
+        }
+
+        .searchable-select-input-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .searchable-select-input {
+            width: 100%;
+            padding-left: 34px;
+        }
+
+        .searchable-select-clear {
+            position: absolute;
+
+            left: 8px;
+            top: 50%;
+
+            transform: translateY(-50%);
+
+            border: none;
+            background: transparent;
+
+            color: #777;
+
+            font-size: 21px;
+            line-height: 1;
+
+            cursor: pointer;
+
+            padding: 0;
+
+            width: 24px;
+            height: 24px;
+        }
+
+        .searchable-select-clear:hover {
+            color: #dc3545;
+        }
+
+        .searchable-select-dropdown {
+            position: absolute;
+            font-weight: normal;
+            font-size: 12px;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+
+            z-index: 99999;
+
+            background: #fff;
+
+            border: 1px solid #ced4da;
+
+            border-radius: 0.375rem;
+
+            box-shadow:
+                0 4px 12px rgba(0, 0, 0, 0.12);
+
+            max-height: 300px;
+
+            overflow-y: auto;
+
+            direction: rtl;
+
+            text-align: right;
+        }
+
+        .searchable-select-option {
+            padding: 8px 12px;
+
+            cursor: pointer;
+
+            border-bottom: 1px solid #f1f1f1;
+
+            background: #fff;
+
+            transition:
+                background-color 0.1s ease;
+        }
+
+        .searchable-select-option:last-child {
+            border-bottom: none;
+        }
+
+        .searchable-select-option:hover,
+        .searchable-select-option.active {
+            background: #e9ecef;
+        }
+
+        .searchable-select-option.selected {
+            font-weight: 600;
+        }
+
+        .searchable-select-option.active {
+            outline: 1px solid #adb5bd;
+            outline-offset: -1px;
+        }
+
+        .searchable-select-empty {
+            padding: 12px;
+
+            text-align: center;
+
+            color: #777;
+
+            font-size: 13px;
+        }
+
+            .dashboard-card {
+                position: relative;
+                cursor: pointer;
+                transition: transform 0.2s;
+            }
+
+            .dashboard-card:hover {
+                transform: translateY(-3px);
+            }
+
+            .custom-tooltip-content {
+                display: none;
+                position: absolute;
+                bottom: 105%;
+                left: 50%;
+                transform: translateX(-50%);
+                background-color: rgba(33, 37, 41, 0.95);
+                color: #fff;
+                padding: 10px 15px;
+                border-radius: 8px;
+                width: 250px;
+                z-index: 1000;
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+                font-size: 0.85rem;
+                text-align: right;
+                direction: rtl;
+            }
+
+            .custom-tooltip-content::after {
+                content: "";
+                position: absolute;
+                top: 100%;
+                left: 50%;
+                margin-left: -5px;
+                border-width: 5px;
+                border-style: solid;
+                border-color: rgba(33, 37, 41, 0.95) transparent transparent transparent;
+            }
+
+            .dashboard-card:hover .custom-tooltip-content {
+                display: block;
+            }
+
+        /* فایل style.css */
+
+        /* تنظیمات اولیه برای دکمه ها */
+        .order-actions .btn-action {
+            min-width: 90px;
+            /* حداقل عرض برای خوانایی متن */
+            height: 80px;
+            /* ارتفاع ثابت برای همه دکمه ها */
+            display: inline-flex;
+            /* استفاده از فلکس باکس برای تراز کردن */
+            align-items: center;
+            /* تراز عمودی در مرکز */
+            justify-content: center;
+            /* تراز افقی در مرکز */
+            margin: 5px;
+            /* فاصله بین دکمه ها */
+            padding: 15px 5px;
+            /* فضای داخلی دکمه */
+            border: none;
+            /* حذف حاشیه پیش فرض */
+            border-radius: 8px;
+            /* گرد کردن گوشه ها */
+            font-family: 'IRANSans', sans-serif;
+            /* فونت فارسی */
+            font-size: 14px;
+            /* اندازه فونت متن */
+            color: #fff;
+            /* رنگ متن سفید */
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.2s ease;
+            /* افکت نرم هنگام هاور */
+            position: relative;
+            /* برای موقعیت دهی آیکون در آینده */
+            overflow: hidden;
+            /* برای اینکه محتوای اضافی بیرون نزند */
+            text-decoration: none;
+            /* حذف خط زیر لینک */
+        }
+
+        /* استایل آیکون */
+        .order-actions .btn-action .fa {
+            font-size: 40px;
+            /* اندازه فونت آیکون */
+            margin-left: 10px;
+            /* فاصله آیکون از متن */
+            /* برای محو کردن آیکون، می توانید از opacity استفاده کنید: */
+            /* opacity: 0.6; */
+            /* برای قرار دادن آیکون در مرکز و پس زمینه، نیاز به تکنیک های پیشرفته تر است */
+        }
+
+        /* استایل های اختصاصی برای رنگ دکمه ها */
+        .order-actions .btn-add {
+            background-color: #28a745;
+            /* سبز */
+        }
+
+        .order-actions .btn-add:hover {
+            background-color: #218838;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-delete-customer {
+            background-color: #dc3545;
+            /* قرمز */
+        }
+
+        .order-actions .btn-delete-customer:hover {
+            background-color: #c82333;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-edit {
+            background-color: #007bff;
+            /* آبی */
+        }
+
+        .order-actions .btn-edit:hover {
+            background-color: #0056b3;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-save {
+            background-color: #ffc107;
+            /* نارنجی */
+            color: #212529;
+            /* رنگ متن تیره برای دکمه نارنجی */
+        }
+
+        .order-actions .btn-save:hover {
+            background-color: #e0a800;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-save .fa {
+            color: #212529;
+            /* رنگ آیکون تیره */
+        }
+
+
+        .order-actions .btn-view {
+            background-color: #17a2b8;
+            /* فیروزه ای */
+        }
+
+        .order-actions .btn-view:hover {
+            background-color: #117a8b;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-settings {
+            background-color: #6f42c1;
+            /* بنفش */
+        }
+
+        .order-actions .btn-settings:hover {
+            background-color: #5a32a3;
+            transform: translateY(-2px);
+        }
+
+        .order-actions .btn-info {
+            background-color: #6c757d;
+            /* خاکستری */
+        }
+
+        .order-actions .btn-info:hover {
+            background-color: #5a6268;
+            transform: translateY(-2px);
+        }
+
+
+        /* چیدمان کلی دکمه ها در یک بخش */
+        .order-actions {
+            display: flex;
+            flex-wrap: wrap;
+            /* اجازه می دهد دکمه ها به خط بعد بروند */
+            gap: 10px;
+            /* فاصله بین دکمه ها */
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 10px;
+            background-color: #f8f9fa;
+        }
+
+        /* --- کدهای کامنت شده برای حالت دکمه فقط آیکون با ابعاد ثابت --- */
+        /*
+        .order-actions .btn-icon-only {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            font-size: 16px;
+        }
+        .order-actions .btn-icon-only .fa {
+            margin-left: 0;
+        }
+        */
+
+        /* --- تنظیمات فونت فارسی (مثال) --- */
+        /*
+        @font-face {
+            font-family: 'IRANSans';
+            src: url('path/to/IRANSansWeb.woff2') format('woff2'),
+                url('path/to/IRANSansWeb.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+        */
+
+
+
+
+        body {
+            font-family: sans-serif;
+            direction: rtl;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        table th,
+        table td {
+            border: 1px solid #c1c1c1;
+            padding: 8px;
+            text-align: center;
+        }
+
+        table th {
+            background: #33b3ea;
+        }
+
+        #pagination {
+            margin-top: 15px;
+            display: flex;
+            gap: 6px;
+        }
+
+        button {
+            padding: 5px 10px;
+            border: 1px solid #0bafff;
+            background: #eee;
+            cursor: pointer;
+        }
+
+        button.active {
+            background: #007bff;
+            color: #fff;
+        }
+
+        .filter-input {
+            width: 90%;
+            padding: 4px;
+            box-sizing: border-box;
+            margin-bottom: 5px;
+            font-size: 13px;
+        }
+
+        #customersDailyChart,
+        #customersSourceChart,
+        #customersOrganizationChart,
+        #ordersDailyChart {
+            min-height: 320px;
+        }

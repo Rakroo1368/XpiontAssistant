@@ -1,0 +1,851 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+?>
+<link rel="stylesheet" href="<?= BASE_URL ?>build/css/pages/roles-management.css" />
+
+
+<?php if (can('manage_roles')): ?>
+<div class="col-12">
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="fw-semibold">لیست نقش‌ها</div>
+            <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#roleModal" data-mode="create">
+                <i class="bi bi-plus-lg"></i> افزودن نقش
+            </button>
+        </div>
+
+        <div class="card-body p-0">
+            <div class="mb-3">
+
+                <input type="text" id="rolesSearch" class="form-control" placeholder="جستجوی نقش ...">
+
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="rolesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 80px;">#</th>
+                            <th>نام نقش</th>
+                            <th>نقش والد</th>
+                            <th>واحد</th>
+                            <th>Slug</th>
+                            <th style="width: 220px;" class="text-end">عملیات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!empty($rolesRows)): ?>
+                        <?php foreach ($rolesRows as $index => $role): ?>
+                        <?php
+                                    $id = (int)$role['id'];
+                                    $name = $role['role_name'] ?? '';
+                                    $parent_id = $role['parent_role_id'] ?? '';
+                                    $unit_name = $role['unit_name'] ?? '';
+                                    $unit_id = $role['unit_id'] ?? '';
+                                    $parent_name = $role['parent_role_name'] ?? '';
+                                    $slug = $role['role_slug'] ?? '';
+
+                                    $roleJson = htmlspecialchars(json_encode([
+                                        'id'             => $id,
+                                        'role_name'      => $name,
+                                        'role_slug'      => $slug,
+                                        'unit_id'        => $unit_id,
+                                        'parent_role_id' => $parent_id,
+                                    ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+                                    ?>
+                        <tr data-row>
+                            <td class="text-muted"><?= $index + 1 ?></td>
+                            <td data-name><?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td data-name><?= htmlspecialchars($parent_name, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td data-name><?= htmlspecialchars($unit_name, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?= htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal"
+                                        data-bs-target="#roleModal" data-mode="edit" data-role='<?= $roleJson ?>'>
+                                        ویرایش
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger" data-action="delete"
+                                        data-id="<?= $id ?>"
+                                        data-name="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>">
+                                        حذف
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                        <?php else: ?>
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-4">هیچ نقشی ثبت نشده است.</td>
+                        </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <div id="rolesPagination" class="mt-3"></div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- Hidden action form -->
+<form id="roleActionForm" method="post" action="">
+    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+    <input type="hidden" name="id" id="actionRoleId" value="">
+</form>
+
+<!-- Create/Edit Modal -->
+<div class="modal fade" id="roleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="direction: rtl;">
+            <div
+                class="modal-header bg-danger text-white d-flex justify-content-between align-items-center flex-row-reverse">
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title" id="roleModalTitle"><i class="fas fa-plus-circle me-2"></i>ایجاد نقش</h5>
+            </div>
+            <form id="roleForm" method="post" action="">
+                <div class="modal-body">
+                    <input type="hidden" name="_csrf_token"
+                        value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="id" id="roleId" value="">
+                    <div class="mb-3">
+                        <label for="roleName" class="form-label">نام نقش</label>
+                        <input type="text" class="form-control" id="roleName" name="role_name" required maxlength="100">
+                    </div>
+                    <div class="mb-3">
+                        <label for="roleSlug" class="form-label">Slug</label>
+                        <input type="text" class="form-control" id="roleSlug" name="role_slug" required maxlength="100">
+                    </div>
+                    <div class="mb-3">
+
+                        <label class="form-label">
+
+                            واحد
+
+                        </label>
+
+                        <select class="form-select" id="unitId" name="unit_id">
+
+                            <option value="">
+                                بدون واحد
+                            </option>
+
+                            <?php foreach ($units as $unit): ?>
+
+                            <option value="<?= $unit['id'] ?>">
+
+                                <?= htmlspecialchars(
+                                            $unit['name']
+                                        ) ?>
+
+                            </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+
+                            نقش والد
+
+                        </label>
+
+                        <select class="form-select" id="parentId" name="parent_role_id">
+
+                            <option value="">
+                                بدون والد
+                            </option>
+
+                            <?php foreach ($rolesRows as $parent): ?>
+                            <option value="<?= $parent['id'] ?>">
+
+                                <?= htmlspecialchars(
+                                            $parent['role_name']
+                                        ) ?>
+
+                            </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+                        <p>در صورتیکه مدیر واحد است خالی بگذارید</p>
+                    </div>
+
+
+                </div>
+                <div class="modal-footer d-flex justify-content-start">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="roleSubmitBtn">ذخیره</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php endif; ?>
+
+
+<?php if (can('manage_permissions')): ?>
+
+<div class="row">
+
+    <div class="col-12">
+
+        <div class="card">
+
+            <div class="card-header d-flex justify-content-between align-items-center">
+
+                <h5 class="mb-0">مدیریت دسترسی‌ها</h5>
+
+                <?php if (can('manage_permissions')): ?>
+                <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#permissionModal"
+                    data-mode="create">
+
+                    <i class="bi bi-plus-lg"></i>
+                    افزودن دسترسی
+
+                </button>
+                <?php endif; ?>
+
+            </div>
+
+            <div class="card-body p-0">
+                <div class="mb-3">
+
+                    <input type="text" id="permissionsSearch" class="form-control" placeholder="جستجوی دسترسی ...">
+
+                </div>
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle mb-0" id="permissionsTable">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th width="70">#</th>
+                                <th>عنوان دسترسی</th>
+                                <th>Slug</th>
+                                <th>ماژول</th>
+                                <th width="200" class="text-end">عملیات</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            <?php if (!empty($permissionsRows)): ?>
+
+                            <?php foreach ($permissionsRows as $index => $row): ?>
+
+                            <?php
+                                        $json = htmlspecialchars(
+                                            json_encode($row, JSON_UNESCAPED_UNICODE),
+                                            ENT_QUOTES,
+                                            'UTF-8'
+                                        );
+                                        ?>
+
+                            <tr>
+                                <td><?= $index + 1 ?></td>
+                                <td><?= htmlspecialchars($row['permissions_name']) ?></td>
+                                <td><code><?= htmlspecialchars($row['permissions_slug']) ?></code></td>
+                                <td><?= htmlspecialchars($row['permissions_module']) ?></td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <?php if (can('manage_permissions')): ?>
+                                        <button class="btn btn-outline-primary" data-bs-toggle="modal"
+                                            data-bs-target="#permissionModal" data-mode="edit"
+                                            data-permission='<?= $json ?>'>
+                                            ویرایش
+                                        </button>
+                                        <?php endif; ?>
+
+                                        <?php if (can('manage_permissions')): ?>
+                                        <button class="btn btn-outline-danger" data-action="delete"
+                                            data-id="<?= $row['id'] ?>"
+                                            data-name="<?= htmlspecialchars($row['permissions_name']) ?>">
+                                            حذف
+                                        </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <?php endforeach; ?>
+
+                            <?php else: ?>
+
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    هیچ دسترسی ثبت نشده است
+                                </td>
+                            </tr>
+
+                            <?php endif; ?>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+                <div id="permissionsPagination" class="mt-3"></div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<form id="permissionActionForm" method="post" action="">
+    <input type="hidden" name="_csrf_token" value="<?= csrf_token() ?>">
+    <input type="hidden" name="id" id="actionPermissionId">
+</form>
+
+<div class="modal fade" id="permissionModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="permissionModalTitle">ایجاد دسترسی</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <form id="permissionForm" method="post">
+                <div class="modal-body">
+
+                    <input type="hidden" name="_csrf_token" value="<?= csrf_token() ?>">
+                    <input type="hidden" id="permissionId" name="id">
+
+                    <div class="mb-3">
+                        <label class="form-label">عنوان دسترسی</label>
+                        <input type="text" class="form-control" id="permissionName" name="permissions_name" required
+                            maxlength="255">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Slug</label>
+                        <input type="text" class="form-control" id="permissionSlug" name="permissions_slug" required
+                            maxlength="255">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">ماژول</label>
+                        <input type="text" class="form-control" id="permissionModule" name="permissions_module"
+                            maxlength="100">
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
+                    <button type="submit" class="btn btn-primary" id="permissionSubmitBtn">ذخیره</button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+
+<?php endif; ?>
+
+<?php if (can('apply_permissions')): ?>
+
+
+<div class="row">
+
+    <div class="col-12">
+        <div class="card">
+
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <h5 class="mb-0">تخصیص دسترسی‌ها به نقش‌ها</h5>
+
+                <!-- 🔍 Search -->
+                <input type="text" id="permSearch" class="form-control" style="max-width:250px"
+                    placeholder="جستجوی دسترسی...">
+            </div>
+
+            <div class="card-body">
+
+                <form id="rolePermissionsForm" method="post" action="/role/updatePermissionsAccess">
+
+                    <!-- Role Select -->
+                    <div class="mb-3">
+                        <label class="form-label">انتخاب نقش</label>
+                        <select class="form-select" name="role_id" id="roleSelect" required>
+                            <option value="">-- انتخاب نقش --</option>
+                            <?php foreach ($roles as $role): ?>
+                            <option value="<?= $role['id'] ?>">
+                                <?= htmlspecialchars($role['role_name']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <!-- Accordion -->
+                    <div class="accordion" id="permAccordion">
+
+                        <?php
+                            $modules = [];
+                            foreach ($permissions as $p) {
+                                $modules[$p['permissions_module']][] = $p;
+                            }
+                            $i = 0;
+                            ?>
+
+                        <?php foreach ($modules as $module => $perms): ?>
+
+                        <?php
+                                $collapseId = "collapse_" . $i;
+                                $headingId  = "heading_" . $i;
+                                $i++;
+                                ?>
+
+                        <div class="accordion-item" data-module-item>
+
+                            <h2 class="accordion-header" id="<?= $headingId ?>">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#<?= $collapseId ?>">
+                                    <?= htmlspecialchars($module ?: 'سایر') ?>
+
+                                    <span class="badge bg-secondary ms-2">
+                                        <?= count($perms) ?>
+                                    </span>
+
+                                    <!-- ☑ Select All -->
+                                    <div class="ms-auto me-3">
+                                        <input type="checkbox" class="form-check-input select-all-module"
+                                            data-module="<?= htmlspecialchars($module) ?>">
+                                        <small>انتخاب همه</small>
+                                    </div>
+
+                                </button>
+                            </h2>
+
+                            <div id="<?= $collapseId ?>" class="accordion-collapse collapse"
+                                data-bs-parent="#permAccordion">
+
+                                <div class="accordion-body p-0">
+
+                                    <table class="table table-hover mb-0">
+
+                                        <tbody>
+
+                                            <?php foreach ($perms as $perm): ?>
+
+                                            <tr class="perm-row"
+                                                data-name="<?= htmlspecialchars($perm['permissions_name']) ?>"
+                                                data-slug="<?= htmlspecialchars($perm['permissions_slug']) ?>"
+                                                data-module="<?= htmlspecialchars($module) ?>">
+
+                                                <td>
+                                                    <div class="fw-semibold">
+                                                        <?= htmlspecialchars($perm['permissions_name']) ?>
+                                                    </div>
+                                                    <small class="text-muted">
+                                                        <?= htmlspecialchars($perm['permissions_slug']) ?>
+                                                    </small>
+                                                </td>
+
+                                                <td class="text-end" style="width:80px">
+
+                                                    <input type="checkbox" class="form-check-input perm-checkbox"
+                                                        name="permissions[]" value="<?= $perm['id'] ?>">
+
+                                                </td>
+
+                                            </tr>
+
+                                            <?php endforeach; ?>
+
+                                        </tbody>
+
+                                    </table>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
+                    <div class="mt-3 text-start">
+                        <button class="btn btn-danger">ذخیره دسترسی‌ها</button>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<?php endif; ?>
+
+
+
+
+
+
+
+<?php
+
+?>
+<?php if (can('manage_roles')): ?>
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h2><?= $totalRoles ?></h2>
+                <div class="text-muted">
+                    تعداد نقش‌ها
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h2><?= $totalUsers ?></h2>
+                <div class="text-muted">
+                    تعداد کاربران
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center">
+                <h2><?= $permissionsCount ?></h2>
+                <div class="text-muted">
+                    تعداد دسترسی‌ها
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="card shadow-sm">
+
+    <div class="card-header bg-danger text-white">
+
+        <div class="d-flex justify-content-between align-items-center">
+
+            <h5 class="mb-0">
+                ساختار سازمانی نقش‌ها
+            </h5>
+
+        </div>
+
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            ...
+        </div>
+
+        <div class="card-body">
+
+            <div class="role-tree-scroll">
+
+                <?php renderRoleTree($tree); ?>
+
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- //-------------------مودال ها  -->
+<!-- // 1- مودال جزئیات نقش -->
+<div class="modal fade" id="roleDetailsModal" tabindex="-1">
+
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+
+        <div class="modal-content">
+
+            <div class="modal-header bg-info text-white">
+
+                <h5 class="modal-title">
+                    جزئیات نقش
+                </h5>
+
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <div id="roleDetailsLoader" class="text-center py-5">
+
+                    <div class="spinner-border text-info"></div>
+
+                    <div class="mt-3">
+                        در حال دریافت اطلاعات...
+                    </div>
+
+                </div>
+
+                <div id="roleDetailsBody" class="d-none">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+
+                            <div class="card">
+
+                                <div class="card-body">
+
+                                    <div class="fw-bold">
+                                        نام نقش
+                                    </div>
+
+                                    <div id="detailRoleName"></div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <div class="card">
+
+                                <div class="card-body">
+
+                                    <div class="fw-bold">
+                                        شناسه سیستمی
+                                    </div>
+
+                                    <div id="detailRoleSlug"></div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <div class="card">
+
+                                <div class="card-body">
+
+                                    <div class="fw-bold">
+                                        نقش والد
+                                    </div>
+
+                                    <div id="detailParentRole"></div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <div class="card">
+
+                                <div class="card-body">
+
+                                    <div class="fw-bold">
+                                        تعداد کاربران
+                                    </div>
+
+                                    <div id="detailUsersCount"></div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <hr>
+
+                    <h6>
+                        کاربران نقش
+                    </h6>
+
+                    <div id="roleUsersContainer"></div>
+
+                    <hr>
+
+                    <h6>
+                        زیرنقش ها
+                    </h6>
+
+                    <div id="roleChildrenContainer"></div>
+
+                    <hr>
+
+                    <h6>
+                        دسترسی ها
+                    </h6>
+
+                    <div id="rolePermissionsContainer"></div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+<div class="modal fade" id="treeRoleModal" tabindex="-1">
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <form id="treeRoleForm" method="post">
+
+                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>">
+
+                <input type="hidden" name="id" id="treeRoleId">
+
+                <input type="hidden" name="parent_role_id" id="treeParentRoleId">
+
+                <div class="modal-header bg-primary text-white">
+
+                    <h5 class="modal-title" id="treeRoleModalTitle">
+                        ایجاد زیر نقش
+                    </h5>
+
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal">
+                    </button>
+
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="alert alert-info py-2">
+
+                        نقش والد:
+                        <strong id="treeParentRoleName">
+                            -
+                        </strong>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+                            نام نقش
+                        </label>
+
+                        <input type="text" class="form-control" id="treeRoleName" name="role_name" required>
+
+                    </div>
+
+                    <div class="mb-3">
+
+                        <label class="form-label">
+                            Slug
+                        </label>
+
+                        <input type="text" class="form-control" id="treeRoleSlug" name="role_slug" required>
+
+                    </div>
+                    <div class="mb-3 d-none" id="unitWrapper">
+
+                        <label class="form-label">
+                            واحد
+                        </label>
+
+                        <select class="form-select" id="treeUnitId" name="unit_id">
+
+                            <option value="">
+                                انتخاب واحد
+                            </option>
+
+                            <?php foreach ($units as $unit): ?>
+
+                            <option value="<?= $unit['id'] ?>">
+                                <?= htmlspecialchars($unit['name']) ?>
+                            </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                        انصراف
+                    </button>
+
+                    <button type="submit" class="btn btn-primary" id="treeRoleSubmitBtn">
+                        ذخیره
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+<?php endif; ?>
+
+<?php
+require_once BASE_PATH . '/app/views/includes/footer.php';
+?>
+<script>
+window.AppData = {
+
+    allRoles: <?= json_encode(
+                        array_map(function ($role) {
+                            return [
+                                'id' => (int)$role['id'],
+                                'role_name' => $role['role_name'],
+                                'unit_id' => (int)$role['unit_id']
+                            ];
+                        }, $rolesRows),
+                        JSON_UNESCAPED_UNICODE
+                    ); ?>,
+
+    rolePermMap: <?= json_encode(
+                            $rolePermMap,
+                            JSON_UNESCAPED_UNICODE
+                        ); ?>,
+
+    treeRoles: <?= json_encode(
+                        array_values($indexed),
+                        JSON_UNESCAPED_UNICODE
+                    ); ?>
+
+};
+</script>
+<script src="<?= BASE_URL ?>build/js/ClientTable.js"></script>
+
+<script src="<?= BASE_URL ?>build/js/pages/roles-management.js"></script>
