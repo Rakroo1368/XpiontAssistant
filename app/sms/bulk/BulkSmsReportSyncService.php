@@ -215,5 +215,49 @@ final class BulkSmsReportSyncService
             throw new RuntimeException('به‌روزرسانی آمار ناموفق بود: ' . $error);
         }
         $stmt->close();
+
+        $countsStmt = $this->db->prepare("SELECT
+            COUNT(*) AS total_count,
+            SUM(status IN ('pending','processing','submitted','sent','unknown')) AS active_count,
+            SUM(status = 'delivered') AS delivered_count,
+            SUM(status IN ('failed','not_sent','cancelled')) AS failed_count,
+            SUM(status = 'blacklisted') AS blacklisted_count
+            FROM sms_bulk_message_reports WHERE dispatch_id = ?");
+        if (!$countsStmt) {
+            throw new RuntimeException('آماده‌سازی بررسی تکمیل عملیات ناموفق بود: ' . $this->db->error);
+        }
+        $countsStmt->bind_param('i', $dispatchId);
+        $countsStmt->execute();
+        $counts = $countsStmt->get_result()->fetch_assoc() ?: [];
+        $countsStmt->close();
+
+        $total = (int)($counts['total_count'] ?? 0);
+        $active = (int)($counts['active_count'] ?? 0);
+        $delivered = (int)($counts['delivered_count'] ?? 0);
+        $failed = (int)($counts['failed_count'] ?? 0);
+        $blacklisted = (int)($counts['blacklisted_count'] ?? 0);
+
+        if ($total > 0 && $active === 0) {
+            if ($failed === $total) {
+                $newStatus = 'failed';
+            } elseif ($delivered === $total) {
+                $newStatus = 'completed';
+            } else {
+                $newStatus = 'partial';
+            }
+            $statusStmt = $this->db->prepare("UPDATE sms_bulk_dispatches SET status = ?, completed_at = COALESCE(completed_at, NOW()) WHERE id = ?");
+            if ($statusStmt) {
+                $statusStmt->bind_param('si', $newStatus, $dispatchId);
+                $statusStmt->execute();
+                $statusStmt->close();
+            }
+        } else {
+            $statusStmt = $this->db->prepare("UPDATE sms_bulk_dispatches SET status = 'checking' WHERE id = ? AND status IN ('submitted','processing')");
+            if ($statusStmt) {
+                $statusStmt->bind_param('i', $dispatchId);
+                $statusStmt->execute();
+                $statusStmt->close();
+            }
+        }
     }
 }
