@@ -76,7 +76,10 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
             'http_code' => $result['http_code'],
             'provider_error_code' => $result['error_code'],
             'references' => $references,
-            'references_match_recipients' => count($references) === count($recipients),
+            'reference_count_matches_recipients' => count($references) === count($recipients),
+            // API documentation does not explicitly guarantee reference ordering.
+            // Do not map references to phone numbers until this is confirmed with a test.
+            'reference_mapping_confirmed' => false,
             'data' => $result['data'],
             'raw' => $result['raw'],
             'message' => $result['message'],
