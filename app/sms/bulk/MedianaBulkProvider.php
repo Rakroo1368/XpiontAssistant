@@ -165,7 +165,9 @@ final class MedianaBulkProvider implements BulkSmsProviderInterface
 
     public function maxRecipientsPerRequest(): int
     {
-        return 1000000;
+        // The documented web-service path is intended for batches up to 1,000;
+        // file sending is handled as one upload and is not split by this limit.
+        return 1000;
     }
 
     public function normalizeRecipientStatus($status): string
