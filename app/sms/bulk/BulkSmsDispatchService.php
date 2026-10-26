@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/BulkSmsProviderFactory.php';
+require_once __DIR__ . '/BulkSmsPhoneNormalizer.php';
 require_once __DIR__ . '/BulkSmsDispatchRepository.php';
 
 /**
@@ -158,9 +159,14 @@ final class BulkSmsDispatchService
 
     private function makeProviderCsv(array $recipients): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'bulk_sms_');
-        if ($path === false) {
+        $temporaryPath = tempnam(sys_get_temp_dir(), 'bulk_sms_');
+        if ($temporaryPath === false) {
             throw new RuntimeException('ساخت فایل موقت CSV ناموفق بود');
+        }
+        $path = $temporaryPath . '.csv';
+        if (!rename($temporaryPath, $path)) {
+            @unlink($temporaryPath);
+            throw new RuntimeException('آماده‌سازی نام فایل CSV ناموفق بود');
         }
         $handle = fopen($path, 'wb');
         if (!$handle) {
