@@ -193,7 +193,7 @@ final class BulkSmsDispatchService
         $references = array_values(array_map('strval', $result['references'] ?? []));
         $raw = $result['raw'] ?? null;
         $success = !empty($result['success']);
-        $referenceMappingIsSafe = count($references) === count($chunk);
+        $referenceMappingIsSafe = !empty($result['reference_mapping_confirmed']) && count($references) === count($chunk);
 
         $stmt = $this->db->prepare("UPDATE sms_bulk_message_reports
             SET status = ?, provider_bulk_id = ?, provider_reference = ?,
