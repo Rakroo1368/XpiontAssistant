@@ -121,7 +121,7 @@ final class BulkSmsReportSyncService
             $data['data'] ?? null,
         ];
         foreach ($candidates as $candidate) {
-            if (is_array($candidate) && array_is_list($candidate)) {
+            if (is_array($candidate) && (function_exists('array_is_list') ? array_is_list($candidate) : (array_keys($candidate) === range(0, count($candidate) - 1)))) {
                 return $candidate;
             }
         }
