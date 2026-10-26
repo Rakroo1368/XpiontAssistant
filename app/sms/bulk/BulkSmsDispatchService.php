@@ -37,6 +37,10 @@ final class BulkSmsDispatchService
             throw new InvalidArgumentException('متن پیامک الزامی است');
         }
 
+        if (!empty($options['scheduled_at'])) {
+            throw new InvalidArgumentException('ارسال زمان‌بندی‌شده در این مرحله هنوز به Worker/صف زمان‌بندی متصل نشده است؛ برای جلوگیری از ارسال زودهنگام، عملیات زمان‌بندی‌شده پذیرفته نمی‌شود');
+        }
+
         $method = (string)($options['send_method'] ?? 'webservice');
         if (!in_array($method, ['file', 'webservice', 'group'], true)) {
             throw new InvalidArgumentException('روش ارسال نامعتبر است');
