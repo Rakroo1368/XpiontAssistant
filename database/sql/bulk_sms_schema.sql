@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS sms_bulk_dispatches (
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_sms_bulk_dispatch_sender_number
         FOREIGN KEY (sender_number_id) REFERENCES sms_numbers (id)
-        ON UPDATE CASCADE ON DELETE SET NULL,
+        ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_sms_bulk_dispatch_retry
         FOREIGN KEY (retry_of_dispatch_id) REFERENCES sms_bulk_dispatches (id)
         ON UPDATE CASCADE ON DELETE SET NULL
