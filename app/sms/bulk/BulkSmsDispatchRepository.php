@@ -37,7 +37,7 @@ final class BulkSmsDispatchRepository
         $createdBy = isset($data['created_by']) ? (int)$data['created_by'] : null;
 
         $stmt->bind_param(
-            'iiiisssiiiisiii',
+            'iiiisssiiiisii',
             $organizationId, $panelId, $accountId, $senderId, $senderNumber,
             $method, $message, $recipientCount, $validCount, $invalidCount,
             $duplicateCount, $scheduledAt, $retryOf, $createdBy
