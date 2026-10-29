@@ -83,6 +83,7 @@ final class BulkSmsController
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
+        $NAV = 'ارسال پیامک انبوه';
         include BASE_PATH . '/app/views/sms/bulk/index.php';
     }
 
@@ -255,8 +256,10 @@ final class BulkSmsController
             $this->flashAndGo('error', 'عملیات پیدا نشد.');
         }
         $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
+        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
+        $NAV = 'گزارش پیامک انبوه';
         include BASE_PATH . '/app/views/sms/bulk/dispatch-detail.php';
     }
 
