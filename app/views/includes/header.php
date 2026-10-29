@@ -239,6 +239,17 @@
                             </ul>
                         </li>
                     <?php endif ?>
+                    <?php if (can(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports'])): ?>
+                        <li class="treeview">
+                            <a href="#"><i class="fa fa-paper-plane"></i> <span>پیامک انبوه</span> <i class="fa fa-angle-left pull-right"></i></a>
+                            <ul class="treeview-menu">
+                                <?php if (can(['view_bulk_sms', 'send_bulk_sms'])): ?>
+                                    <li><a href="<?= BASE_URL ?>bulk-sms">مدیریت و ارسال انبوه</a></li>
+                                <?php endif ?>
+                            </ul>
+                        </li>
+                    <?php endif ?>
+
                     <?php if (can(['view_sms_log', 'edite_sms_panel_details', 'manage_sms_templates'])): ?>
 
                         <li class="treeview">
