@@ -41,7 +41,12 @@ final class BulkSmsController
         if (!$stmt) {
             throw new RuntimeException('خطا در آماده‌سازی پرس‌وجو: ' . $this->db->error);
         }
-        $stmt->bind_param($types, ...$params);
+        $bind = [$types];
+        foreach ($params as $index => &$value) {
+            $bind[] = &$value;
+        }
+        call_user_func_array([$stmt, 'bind_param'], $bind);
+        unset($value);
         $stmt->execute();
         $result = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
