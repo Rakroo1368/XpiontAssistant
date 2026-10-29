@@ -15,7 +15,7 @@ final class BulkSmsController
         $this->db = $mysqli;
     }
 
-    private function guard(string $permission): void
+    private function guard(string|array $permission): void
     {
         require_login();
         abort_if_cannot($permission);
@@ -62,7 +62,7 @@ final class BulkSmsController
 
     public function index(): void
     {
-        $this->guard('view_bulk_sms');
+        $this->guard(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports']);
         $organizations = $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
             COUNT(n.id) AS number_count,
             SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
