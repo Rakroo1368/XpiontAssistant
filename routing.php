@@ -44,6 +44,48 @@ $parts = array_values(
 
 // if (str_starts_with($uri, '')) {
 switch ($uri) {
+    case 'bulk-sms':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->index();
+        break;
+    case 'bulk-sms/organizations/store':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->organizationStore();
+        break;
+    case 'bulk-sms/organizations/delete':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->organizationDelete();
+        break;
+    case 'bulk-sms/numbers/store':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->numberStore();
+        break;
+    case 'bulk-sms/numbers/toggle':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->numberToggle();
+        break;
+    case 'bulk-sms/numbers/import':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->importNumbers();
+        break;
+    case 'bulk-sms/send':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->send();
+        break;
+    case 'bulk-sms/dispatch':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->dispatchDetail();
+        break;
+    case 'bulk-sms/reports/sync':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->syncReports();
+        break;
+    case 'bulk-sms/retry':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->retryFailed();
+        break;
+
+
     case 'dashboard':
         require_once BASE_PATH . '/app/controllers/DashboardController.php';
         (new DashboardController($mysqli))->index();
