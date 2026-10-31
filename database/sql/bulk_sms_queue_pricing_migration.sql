@@ -7,10 +7,12 @@ ALTER TABLE sms_bulk_numbers
     ADD COLUMN fullname VARCHAR(200) NULL AFTER normalized_phone;
 
 ALTER TABLE sms_panels
-    ADD COLUMN price DECIMAL(18,4) NOT NULL DEFAULT 0
-        COMMENT 'Price per SMS segment per recipient',
     ADD COLUMN max_recipients_per_request INT UNSIGNED NOT NULL DEFAULT 499
         COMMENT 'Maximum recipients accepted in one API request';
+
+ALTER TABLE sms_panel_accounts
+    ADD COLUMN price DECIMAL(18,4) NOT NULL DEFAULT 0
+        COMMENT 'Price per SMS segment per recipient for this sender account';
 
 ALTER TABLE sms_bulk_dispatches
     ADD COLUMN send_description VARCHAR(500) NULL AFTER message_text,
