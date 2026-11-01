@@ -57,18 +57,19 @@ final class BulkSmsDispatchRepository
         $this->db->begin_transaction();
         try {
             $stmt = $this->db->prepare("INSERT INTO sms_bulk_message_reports
-                (dispatch_id, bulk_number_id, recipient_number, message_text, status)
-                VALUES (?, ?, ?, ?, 'pending')");
+                (dispatch_id, bulk_number_id, recipient_number, recipient_fullname, message_text, status)
+                VALUES (?, ?, ?, ?, ?, 'pending')");
             if (!$stmt) {
                 throw new RuntimeException('آماده‌سازی گیرندگان ناموفق بود: ' . $this->db->error);
             }
             foreach ($recipients as $recipient) {
                 $bulkNumberId = isset($recipient['bulk_number_id']) ? (int)$recipient['bulk_number_id'] : null;
                 $phone = (string)($recipient['phone'] ?? '');
+                $fullname = trim((string)($recipient['fullname'] ?? ''));
                 if ($phone === '') {
                     continue;
                 }
-                $stmt->bind_param('iiss', $dispatchId, $bulkNumberId, $phone, $message);
+                $stmt->bind_param('iisss', $dispatchId, $bulkNumberId, $phone, $fullname, $message);
                 if (!$stmt->execute()) {
                     throw new RuntimeException('ثبت گیرنده ناموفق بود: ' . $stmt->error);
                 }
