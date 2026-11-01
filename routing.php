@@ -73,8 +73,8 @@ switch ($uri) {
         (new BulkSmsQueuedSubmitController($mysqli))->submit();
         break;
     case 'bulk-sms/send':
-        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
-        (new BulkSmsController($mysqli))->send();
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedSubmitController.php';
+        (new BulkSmsQueuedSubmitController($mysqli))->submit();
         break;
     case 'bulk-sms/dispatch':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
