@@ -156,6 +156,12 @@ final class BulkSmsQueueWorker
             SET status='unknown', last_error='Worker قبل از ثبت نتیجه متوقف شده است؛ ارسال خودکار تکرار نمی‌شود',
                 completed_at=NOW(), lock_token=NULL
             WHERE status='processing' AND locked_at < NOW() - INTERVAL 10 MINUTE");
+        $this->db->query("UPDATE sms_bulk_dispatches d
+            SET status=CASE
+                WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')) THEN 'queued'
+                ELSE 'unknown' END
+            WHERE d.status IN ('queued','processing')
+              AND EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status='unknown')");
     }
 
     private function makeCsv(array $phones): string
