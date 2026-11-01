@@ -68,6 +68,8 @@ final class BulkSmsController
 
     public function index(): void
     {
+        $userId = $_SESSION['user_id'];
+        $user_info = current_user();
         $this->guard(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports']);
         $organizations = $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
             COUNT(n.id) AS number_count,
