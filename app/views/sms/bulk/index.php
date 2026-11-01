@@ -66,7 +66,7 @@ $statusLabels = [
           <textarea name="manual_recipients" id="bulkManualRecipients" rows="3" placeholder="0912xxxxxxx&#10;0935xxxxxxx"></textarea>
         </label>
         <div class="bulk-warning"><i class="fa fa-info-circle"></i> هر عملیات فقط از یک پنل انتخاب‌شده ارسال می‌شود. قبل از ارسال، پنل، حساب و سرشماره را بررسی کنید.</div>
-        <button class="btn btn-primary bulk-submit" type="submit" onclick="return confirm('ارسال پیامک برای گیرندگان انتخاب‌شده شروع شود؟')"><i class="fa fa-paper-plane"></i> شروع ارسال</button>
+        <button class="btn btn-primary bulk-submit" type="submit" onclick="return confirm('ارسال پیامک برای گیرندگان انتخاب‌شده شروع شود؟')"><i class="fa fa-paper-plane"></i> ثبت کمپین در صف</button>
       </form>
     </div>
   </section>
