@@ -44,7 +44,7 @@ final class BulkSmsDispatchRepository
         $estimatedCost = (string)($data['estimated_cost'] ?? '0');
 
         $stmt->bind_param(
-            'iiiisssiiiisiiisiiiss',
+            'iiiisssiiiisiisiiiss',
             $organizationId, $panelId, $accountId, $senderId, $senderNumber,
             $method, $message, $recipientCount, $validCount, $invalidCount,
             $duplicateCount, $scheduledAt, $retryOf, $createdBy, $description,
