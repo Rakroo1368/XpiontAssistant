@@ -20,6 +20,7 @@ final class MedianaBulkProvider implements BulkSmsProviderInterface
         $this->apiKey = trim($apiKey);
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->fileSendMode = $fileSendMode;
+        $this->requestLimit = max(1, $requestLimit);
     }
 
     private function request(string $method, string $uri, ?array $payload = null): array
