@@ -74,7 +74,7 @@ final class BulkSmsController
             FROM sms_bulk_organizations o
             LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
             GROUP BY o.id ORDER BY o.id DESC");
-        $numbers = $this->rows("SELECT n.id, n.phone_number, n.normalized_phone, n.description, n.is_active,
+        $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
             n.source, o.organization_name
             FROM sms_bulk_numbers n JOIN sms_bulk_organizations o ON o.id=n.organization_id
             ORDER BY n.id DESC LIMIT 250");
@@ -140,15 +140,16 @@ final class BulkSmsController
         $this->csrf();
         $organizationId = (int)($_POST['organization_id'] ?? 0);
         $raw = trim((string)($_POST['phone_number'] ?? ''));
+        $fullname = trim((string)($_POST['fullname'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $normalized = BulkSmsPhoneNormalizer::normalize($raw);
         if ($organizationId < 1 || !$normalized['valid']) {
             $this->flashAndGo('error', $normalized['valid'] ? 'گروه را انتخاب کنید.' : 'شماره معتبر نیست: ' . ($normalized['reason'] ?? ''));
         }
-        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, normalized_phone, source, description, created_by) VALUES (?, ?, ?, 'manual', ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, description, created_by) VALUES (?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $phone = $normalized['phone'];
-        $stmt->bind_param('isssi', $organizationId, $raw, $phone, $description, $userId);
+        $stmt->bind_param('issssi', $organizationId, $raw, $fullname, $phone, $description, $userId);
         if (!$stmt->execute()) {
             $message = $stmt->errno === 1062 ? 'این شماره قبلاً در همین گروه ثبت شده است.' : 'ثبت شماره ناموفق بود: ' . $stmt->error;
             $stmt->close();
@@ -222,7 +223,7 @@ final class BulkSmsController
         }
         try {
             if ($organizationId > 0) {
-                $recipients = $this->rows("SELECT id AS bulk_number_id, normalized_phone AS phone FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1 ORDER BY id", 'i', [$organizationId]);
+                $recipients = $this->rows("SELECT id AS bulk_number_id, normalized_phone AS phone, fullname FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1 ORDER BY id", 'i', [$organizationId]);
             } else {
                 $recipients = [];
                 foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
@@ -292,7 +293,7 @@ final class BulkSmsController
             if (!$original) {
                 throw new InvalidArgumentException('عملیات اصلی پیدا نشد.');
             }
-            $recipients = $this->rows("SELECT recipient_number AS phone, bulk_number_id FROM sms_bulk_message_reports
+            $recipients = $this->rows("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname FROM sms_bulk_message_reports
                 WHERE dispatch_id=? AND status IN ('failed','blacklisted','not_sent') ORDER BY id", 'i', [$id]);
             if (!$recipients) {
                 throw new InvalidArgumentException('گیرنده ناموفق یا مسدود برای تلاش مجدد وجود ندارد.');
