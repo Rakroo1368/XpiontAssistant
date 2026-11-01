@@ -2,6 +2,7 @@
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsPhoneNormalizer.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsDispatchService.php';
+require_once BASE_PATH . '/app/sms/bulk/BulkSmsCampaignService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsCsvImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsExcelImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsReportSyncService.php';
@@ -83,8 +84,8 @@ final class BulkSmsController
             LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
             LEFT JOIN sms_panels p ON p.id=d.panel_id
             ORDER BY d.id DESC LIMIT 100");
-        $panels = $this->rows("SELECT id, panel_name, class_name FROM sms_panels WHERE is_active=1 ORDER BY panel_name");
-        $accounts = $this->rows("SELECT id, panel_id, username, api_key FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
+        $panels = $this->rows("SELECT id, panel_name, class_name, max_recipients_per_request FROM sms_panels WHERE is_active=1 ORDER BY panel_name");
+        $accounts = $this->rows("SELECT id, panel_id, account_name, username, api_key, price FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
