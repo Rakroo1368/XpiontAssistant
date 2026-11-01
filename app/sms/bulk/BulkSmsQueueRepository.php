@@ -23,7 +23,7 @@ final class BulkSmsQueueRepository
             foreach ($batches as $phones) {
                 $sequence++;
                 $count = count($phones);
-                $job->bind_param('isiss', $dispatchId, $sequence, $jobType, $count, $availableAt);
+                $job->bind_param('iisis', $dispatchId, $sequence, $jobType, $count, $availableAt);
                 if (!$job->execute()) {
                     throw new RuntimeException('ثبت کار در صف ناموفق بود: ' . $job->error);
                 }
