@@ -12,13 +12,15 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
     private string $password;
     private string $originator;
     private string $baseUrl;
+    private int $requestLimit;
 
-    public function __construct(string $username, string $password, string $originator, string $baseUrl = 'https://negar.armaghan.net')
+    public function __construct(string $username, string $password, string $originator, string $baseUrl = 'https://negar.armaghan.net', int $requestLimit = 499)
     {
         $this->username = $username;
         $this->password = $password;
         $this->originator = $originator;
         $this->baseUrl = rtrim($baseUrl, '/');
+        $this->requestLimit = max(1, $requestLimit);
     }
 
     private function request(string $endpoint, array $payload): array
@@ -58,7 +60,7 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
             return ['success' => false, 'safe_to_retry' => true, 'message' => 'گیرنده و متن پیام الزامی است'];
         }
         if (count($recipients) > $this->maxRecipientsPerRequest()) {
-            return ['success' => false, 'safe_to_retry' => true, 'message' => 'حداکثر بسته نگار ۴۹۹ شماره است'];
+            return ['success' => false, 'safe_to_retry' => true, 'message' => 'تعداد گیرندگان از سقف درخواست تنظیم‌شده برای این پنل بیشتر است'];
         }
         if (!empty($options['send_time'])) {
             return ['success' => false, 'safe_to_retry' => true, 'message' => 'ارسال زمان‌بندی‌شده در این Adapter پشتیبانی نمی‌شود'];
@@ -152,6 +154,6 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
     public function maxRecipientsPerRequest(): int
     {
         // The project's agreed operating limit is fewer than 500 destinations.
-        return 499;
+        return $this->requestLimit;
     }
 }
