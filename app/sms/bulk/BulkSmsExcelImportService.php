@@ -53,7 +53,7 @@ final class BulkSmsExcelImportService
 
         if ($phoneIndex === null) {
             foreach ($header as $i => $column) {
-                if (in_array($this->normalizeHeader($column), self::PHONE_HEADERS, true)) {
+                if (in_array($this->normalizeHeader($column), array_map([$this, 'normalizeHeader'], self::PHONE_HEADERS), true)) {
                     $phoneIndex = $i;
                     break;
                 }
@@ -75,7 +75,7 @@ final class BulkSmsExcelImportService
 
         $fullnameIndex = null;
         foreach ($header as $i => $column) {
-            if (in_array($this->normalizeHeader($column), self::NAME_HEADERS, true)) {
+            if (in_array($this->normalizeHeader($column), array_map([$this, 'normalizeHeader'], self::NAME_HEADERS), true)) {
                 $fullnameIndex = $i;
                 break;
             }
