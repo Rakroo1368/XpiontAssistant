@@ -27,7 +27,7 @@ $statusLabels = [
   <section class="bulk-panel active" data-bulk-panel="send">
     <div class="bulk-card">
       <h2><i class="fa fa-envelope"></i> آماده‌سازی پیامک</h2>
-      <form method="post" action="/bulk-sms/send" id="bulkSendForm">
+      <form method="post" action="/bulk-sms/send-queued" id="bulkSendForm">
         <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
         <div class="bulk-form-grid">
           <label>گروه گیرندگان
