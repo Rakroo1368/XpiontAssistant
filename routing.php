@@ -68,6 +68,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->importNumbers();
         break;
+    case 'bulk-sms/send-queued':
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedSubmitController.php';
+        (new BulkSmsQueuedSubmitController($mysqli))->submit();
+        break;
     case 'bulk-sms/send':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->send();
