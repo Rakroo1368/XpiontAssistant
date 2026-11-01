@@ -13,7 +13,6 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
     private string $originator;
     private string $baseUrl;
     private int $requestLimit;
-    private int $requestLimit;
 
     public function __construct(string $username, string $password, string $originator, string $baseUrl = 'https://negar.armaghan.net', int $requestLimit = 499)
     {
@@ -21,7 +20,6 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
         $this->password = $password;
         $this->originator = $originator;
         $this->baseUrl = rtrim($baseUrl, '/');
-        $this->requestLimit = max(1, $requestLimit);
         $this->requestLimit = max(1, $requestLimit);
     }
 
