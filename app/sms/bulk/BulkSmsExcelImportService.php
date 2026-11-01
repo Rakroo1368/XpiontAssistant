@@ -25,10 +25,10 @@ final class BulkSmsExcelImportService
             throw new InvalidArgumentException('فایل اکسل قابل خواندن نیست');
         }
 
-        $xlsx = \\Shuchkin\\SimpleXLSX::parse($path);
+        $xlsx = \Shuchkin\SimpleXLSX::parse($path);
         if (!$xlsx) {
-            $detail = method_exists('\\Shuchkin\\SimpleXLSX', 'parseError')
-                ? \\Shuchkin\\SimpleXLSX::parseError()
+            $detail = method_exists('\Shuchkin\SimpleXLSX', 'parseError')
+                ? \Shuchkin\SimpleXLSX::parseError()
                 : '';
             throw new InvalidArgumentException('خواندن فایل XLSX ناموفق بود' . ($detail ? ': ' . $detail : ''));
         }
