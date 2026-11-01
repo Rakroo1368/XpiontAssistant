@@ -99,8 +99,9 @@ final class BulkSmsQueueWorker
             $update = $this->db->prepare("UPDATE sms_bulk_message_reports
                 SET status=?, provider_bulk_id=?, provider_reference=?, error_message=?, provider_response=?, attempt_count=attempt_count+1
                 WHERE queue_id=?");
-            $status = $success ? (($jobType === 'webservice_chunk' && $selected['class_name'] === 'negar' && !$mapping) ? 'unknown' : 'submitted') : ($safeRetry ? 'failed' : 'unknown');
-            $error = $success ? null : (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص');
+            $untrackableSuccess = $success && (($selected['class_name'] === 'negar' && !$mapping) || ($selected['class_name'] === 'mediana' && !$providerId));
+            $status = !$success ? ($safeRetry ? 'failed' : 'unknown') : ($untrackableSuccess ? 'unknown' : 'submitted');
+            $error = !$success ? (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص') : ($untrackableSuccess ? 'پذیرش درخواست قطعی است، اما شناسه قابل پیگیری به دست نیامد؛ بررسی دستی لازم است' : null);
             $response = json_encode($result['data'] ?? $result['raw'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             foreach ($reports as $i => $report) {
                 $ref = $mapping ? ($references[$i] ?? null) : null;
@@ -112,7 +113,7 @@ final class BulkSmsQueueWorker
             $update->close();
 
             $bulkJson = json_encode($bulkIds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $queueStatus = $success ? 'submitted' : ($safeRetry ? 'failed' : 'unknown');
+            $queueStatus = !$success ? ($safeRetry ? 'failed' : 'unknown') : ($untrackableSuccess ? 'unknown' : 'submitted');
             $queueUpdate = $this->db->prepare("UPDATE sms_bulk_queue
                 SET status=?, provider_bulk_ids=?, last_error=?, completed_at=NOW(), lock_token=NULL
                 WHERE id=? AND lock_token=?");
