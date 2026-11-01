@@ -15,7 +15,7 @@ final class MedianaBulkProvider implements BulkSmsProviderInterface
     private string $fileSendMode;
     private int $requestLimit;
 
-    public function __construct(string $apiKey, string $baseUrl = 'https://edge.ippanel.com/v1', string $fileSendMode = 'file')
+    public function __construct(string $apiKey, string $baseUrl = 'https://edge.ippanel.com/v1', string $fileSendMode = 'file', int $requestLimit = 1000)
     {
         $this->apiKey = trim($apiKey);
         $this->baseUrl = rtrim($baseUrl, '/');
