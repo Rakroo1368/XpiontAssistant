@@ -119,6 +119,22 @@ final class BulkSmsQueueWorker
             $queueUpdate->execute();
             $queueUpdate->close();
 
+            $existingStmt = $this->db->prepare("SELECT provider_bulk_ids FROM sms_bulk_dispatches WHERE id=?");
+            $existingStmt->bind_param('i', $dispatchId);
+            $existingStmt->execute();
+            $existingRaw = $existingStmt->get_result()->fetch_assoc()['provider_bulk_ids'] ?? null;
+            $existingStmt->close();
+            $allIds = json_decode((string)$existingRaw, true);
+            if (!is_array($allIds)) $allIds = [];
+            foreach ($bulkIds as $bulkId) {
+                if ($bulkId !== '' && !in_array($bulkId, $allIds, true)) $allIds[] = $bulkId;
+            }
+            $allIdsJson = json_encode($allIds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $saveIds = $this->db->prepare("UPDATE sms_bulk_dispatches SET provider_bulk_ids=? WHERE id=?");
+            $saveIds->bind_param('si', $allIdsJson, $dispatchId);
+            $saveIds->execute();
+            $saveIds->close();
+
             $this->refreshDispatch($dispatchId);
             $this->db->commit();
             return ['worked' => true, 'queue_id' => $queueId, 'dispatch_id' => $dispatchId, 'status' => $queueStatus];
