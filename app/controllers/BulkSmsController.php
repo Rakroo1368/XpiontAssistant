@@ -192,7 +192,7 @@ final class BulkSmsController
             } else {
                 throw new InvalidArgumentException('فقط فایل CSV یا XLSX پذیرفته می‌شود.');
             }
-            $stmt = $this->db->prepare("INSERT IGNORE INTO sms_bulk_numbers (organization_id, phone_number, normalized_phone, source, created_by) VALUES (?, ?, ?, 'excel', ?)");
+            $stmt = $this->db->prepare("INSERT IGNORE INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, created_by) VALUES (?, ?, ?, ?, 'excel', ?)");
             $userId = (int)($_SESSION['user_id'] ?? 0);
             $inserted = 0;
             foreach ($preview['valid'] as $item) {
