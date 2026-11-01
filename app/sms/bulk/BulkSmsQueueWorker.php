@@ -13,6 +13,7 @@ final class BulkSmsQueueWorker
 
     public function runOne(): array
     {
+        $this->closeExpiredLocksAsUnknown();
         $token = $this->uuid();
         $this->db->begin_transaction();
         try {
@@ -143,6 +144,18 @@ final class BulkSmsQueueWorker
             $this->markUnknown($queueId, $token, $e->getMessage());
             throw $e;
         }
+    }
+
+    private function closeExpiredLocksAsUnknown(): void
+    {
+        $this->db->query("UPDATE sms_bulk_message_reports r
+            INNER JOIN sms_bulk_queue q ON q.id=r.queue_id
+            SET r.status='unknown', r.error_message='Worker قبل از ثبت نتیجه متوقف شده است؛ برای جلوگیری از ارسال تکراری، نیاز به بررسی دستی دارد'
+            WHERE q.status='processing' AND q.locked_at < NOW() - INTERVAL 10 MINUTE");
+        $this->db->query("UPDATE sms_bulk_queue
+            SET status='unknown', last_error='Worker قبل از ثبت نتیجه متوقف شده است؛ ارسال خودکار تکرار نمی‌شود',
+                completed_at=NOW(), lock_token=NULL
+            WHERE status='processing' AND locked_at < NOW() - INTERVAL 10 MINUTE");
     }
 
     private function makeCsv(array $phones): string
