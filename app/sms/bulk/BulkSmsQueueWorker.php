@@ -103,7 +103,7 @@ final class BulkSmsQueueWorker
             $response = json_encode($result['data'] ?? $result['raw'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             foreach ($reports as $i => $report) {
                 $ref = $mapping ? ($references[$i] ?? null) : null;
-                $update->bind_param('ssssis', $status, $providerId, $ref, $error, $response, $queueId);
+                $update->bind_param('sssssi', $status, $providerId, $ref, $error, $response, $queueId);
             }
             if (!$update->execute()) {
                 throw new RuntimeException('ثبت نتیجه گیرندگان ناموفق بود: ' . $update->error);
@@ -115,7 +115,7 @@ final class BulkSmsQueueWorker
             $queueUpdate = $this->db->prepare("UPDATE sms_bulk_queue
                 SET status=?, provider_bulk_ids=?, last_error=?, completed_at=NOW(), lock_token=NULL
                 WHERE id=? AND lock_token=?");
-            $queueUpdate->bind_param('sss is', $queueStatus, $bulkJson, $error, $queueId, $token);
+            $queueUpdate->bind_param('sssis', $queueStatus, $bulkJson, $error, $queueId, $token);
             $queueUpdate->execute();
             $queueUpdate->close();
 
