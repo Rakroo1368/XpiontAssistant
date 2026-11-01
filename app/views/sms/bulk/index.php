@@ -19,6 +19,59 @@ $statusLabels = [
     <div><span>شماره‌های ثبت‌شده</span><strong><?= count($numbers) ?> <small>(نمایش حداکثر ۲۵۰)</small></strong></div>
     <div><span>عملیات اخیر</span><strong><?= count($dispatches) ?></strong></div>
   </div>
+  <?php if (!empty($importPreview)): ?>
+    <div class="bulk-card" id="bulkImportPreview" style="margin: 18px 0; border: 2px solid #0d6efd;">
+      <h2><i class="fa fa-clipboard-check"></i> پیش‌نمایش درون‌ریزی مخاطبان</h2>
+      <p>فایل: <strong><?= bulk_h($importPreview['filename'] ?? '') ?></strong> | گروه مقصد: <strong><?= bulk_h($importPreview['organization_name'] ?? '') ?></strong></p>
+      <p>ستون شماره: <strong><?= bulk_h($importPreview['phone_column'] ?? '') ?></strong>
+        | ستون نام: <strong><?= bulk_h($importPreview['fullname_column'] ?? 'وجود ندارد') ?></strong></p>
+      <div class="bulk-stats">
+        <div><span>ردیف‌های بررسی‌شده</span><strong><?= (int)$importPreview['processed_rows'] ?></strong></div>
+        <div><span>شماره‌های معتبر و یکتا</span><strong><?= (int)$importPreview['valid_count'] ?></strong></div>
+        <div><span>نامعتبر</span><strong><?= (int)$importPreview['invalid_count'] ?></strong></div>
+        <div><span>تکراری در فایل</span><strong><?= (int)$importPreview['duplicate_count'] ?></strong></div>
+      </div>
+      <div class="bulk-warning"><i class="fa fa-info-circle"></i> تا این لحظه هیچ شماره‌ای ثبت نشده است. فقط با انتخاب «تأیید و ثبت شماره‌ها» اطلاعات معتبر در گروه مقصد ذخیره می‌شوند. شماره‌های تکراری و نامعتبر ثبت نخواهند شد. حداکثر ۱۰۰ ردیف نمونه نمایش داده می‌شود.</div>
+      <?php if (!empty($importPreview['valid_sample'])): ?>
+        <h3>نمونه شماره‌های قابل ثبت</h3>
+        <div class="table-responsive"><table class="table table-sm table-hover"><thead><tr><th>ردیف فایل</th><th>نام مخاطب</th><th>شماره موبایل</th></tr></thead><tbody>
+          <?php foreach ($importPreview['valid_sample'] as $item): ?>
+            <tr><td><?= (int)$item['row'] ?></td><td><?= bulk_h($item['fullname'] ?? '') ?></td><td dir="ltr"><?= bulk_h($item['phone']) ?></td></tr>
+          <?php endforeach; ?>
+        </tbody></table></div>
+      <?php else: ?>
+        <p>هیچ شماره معتبر و یکتایی برای ثبت پیدا نشد.</p>
+      <?php endif; ?>
+      <?php if (!empty($importPreview['invalid_sample'])): ?>
+        <details><summary>مشاهده نمونه شماره‌های نامعتبر (حداکثر ۱۰۰ مورد)</summary>
+          <div class="table-responsive"><table class="table table-sm"><thead><tr><th>ردیف</th><th>مقدار فایل</th><th>علت</th></tr></thead><tbody>
+            <?php foreach ($importPreview['invalid_sample'] as $item): ?>
+              <tr><td><?= (int)$item['row'] ?></td><td dir="ltr"><?= bulk_h($item['input']) ?></td><td><?= bulk_h($item['reason']) ?></td></tr>
+            <?php endforeach; ?>
+          </tbody></table></div>
+        </details>
+      <?php endif; ?>
+      <?php if (!empty($importPreview['duplicate_sample'])): ?>
+        <details><summary>مشاهده نمونه شماره‌های تکراری (حداکثر ۱۰۰ مورد)</summary>
+          <div class="table-responsive"><table class="table table-sm"><thead><tr><th>ردیف تکراری</th><th>شماره</th><th>اولین ردیف</th></tr></thead><tbody>
+            <?php foreach ($importPreview['duplicate_sample'] as $item): ?>
+              <tr><td><?= (int)$item['row'] ?></td><td dir="ltr"><?= bulk_h($item['phone']) ?></td><td><?= (int)$item['first_row'] ?></td></tr>
+            <?php endforeach; ?>
+          </tbody></table></div>
+        </details>
+      <?php endif; ?>
+      <div class="bulk-inline" style="display:flex; gap:10px; margin-top:16px;">
+        <form method="post" action="/bulk-sms/numbers/import/confirm" onsubmit="return confirm('فقط شماره‌های معتبر و یکتای نمایش‌داده‌شده در پیش‌نمایش در گروه مقصد ثبت شوند؟')">
+          <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+          <button class="btn btn-primary" type="submit" <?= empty($importPreview['valid_count']) ? 'disabled' : '' ?>>تأیید و ثبت شماره‌ها</button>
+        </form>
+        <form method="post" action="/bulk-sms/numbers/import/cancel">
+          <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+          <button class="btn btn-outline-secondary" type="submit">لغو و عدم ثبت</button>
+        </form>
+      </div>
+    </div>
+  <?php endif; ?>
   <div class="bulk-tabs" role="tablist">
     <button class="active" data-bulk-tab="send">ارسال پیامک</button>
     <button data-bulk-tab="groups">گروه‌ها و شماره‌ها</button>
@@ -85,7 +138,7 @@ $statusLabels = [
           <label>گروه مقصد<select name="organization_id" required><option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?></option><?php endforeach; ?></select></label>
           <label>فایل CSV یا XLSX<input type="file" name="contacts_file" accept=".csv,.xlsx" required></label>
           <small>فایل باید ردیف عنوان داشته باشد؛ ستون شماره می‌تواند phone_number، mobile، «شماره موبایل» یا «تلفن» باشد. سقف حجم ۱۵ مگابایت است.</small>
-          <button class="btn btn-outline-primary">اعتبارسنجی و ثبت شماره‌ها</button>
+          <button class="btn btn-outline-primary">ایجاد پیش‌نمایش</button>
         </form>
       </div>
       <div class="bulk-card"><h2>افزودن شماره دستی</h2>
