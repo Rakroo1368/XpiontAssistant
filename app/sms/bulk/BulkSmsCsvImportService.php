@@ -53,6 +53,10 @@ final class BulkSmsCsvImportService
                 }
             }
 
+                        $fullnameIndex = null;
+            foreach ($header as $i => $column) {
+                if (in_array(mb_strtolower(trim($column)), ['fullname', 'full_name', 'name', 'نام', 'نام مخاطب', 'نام و نام خانوادگی'], true)) { $fullnameIndex = $i; break; }
+            }
             $seen = [];
             $valid = [];
             $invalid = [];
@@ -80,13 +84,14 @@ final class BulkSmsCsvImportService
                     continue;
                 }
                 $seen[$phone] = $rowNumber;
-                $valid[] = ['row' => $rowNumber, 'phone' => $phone];
+                $valid[] = ['row' => $rowNumber, 'phone' => $phone, 'fullname' => $fullnameIndex !== null ? trim((string)($row[$fullnameIndex] ?? '')) : null];
             }
 
             return [
                 'success' => true,
                 'header' => $header,
                 'phone_column' => $header[$phoneIndex],
+                'fullname_column' => $fullnameIndex !== null ? $header[$fullnameIndex] : null,
                 'processed_rows' => $processed,
                 'valid_count' => count($valid),
                 'invalid_count' => count($invalid),

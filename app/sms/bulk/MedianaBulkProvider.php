@@ -13,12 +13,14 @@ final class MedianaBulkProvider implements BulkSmsProviderInterface
     private string $apiKey;
     private string $baseUrl;
     private string $fileSendMode;
+    private int $requestLimit;
 
-    public function __construct(string $apiKey, string $baseUrl = 'https://edge.ippanel.com/v1', string $fileSendMode = 'file')
+    public function __construct(string $apiKey, string $baseUrl = 'https://edge.ippanel.com/v1', string $fileSendMode = 'file', int $requestLimit = 1000)
     {
         $this->apiKey = trim($apiKey);
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->fileSendMode = $fileSendMode;
+        $this->requestLimit = max(1, $requestLimit);
     }
 
     private function request(string $method, string $uri, ?array $payload = null): array
@@ -167,7 +169,7 @@ final class MedianaBulkProvider implements BulkSmsProviderInterface
     {
         // The documented web-service path is intended for batches up to 1,000;
         // file sending is handled as one upload and is not split by this limit.
-        return 1000;
+        return $this->requestLimit;
     }
 
     public function normalizeRecipientStatus($status): string

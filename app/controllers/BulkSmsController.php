@@ -2,6 +2,7 @@
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsPhoneNormalizer.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsDispatchService.php';
+require_once BASE_PATH . '/app/sms/bulk/BulkSmsCampaignService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsCsvImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsExcelImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsReportSyncService.php';
@@ -74,7 +75,7 @@ final class BulkSmsController
             FROM sms_bulk_organizations o
             LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
             GROUP BY o.id ORDER BY o.id DESC");
-        $numbers = $this->rows("SELECT n.id, n.phone_number, n.normalized_phone, n.description, n.is_active,
+        $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
             n.source, o.organization_name
             FROM sms_bulk_numbers n JOIN sms_bulk_organizations o ON o.id=n.organization_id
             ORDER BY n.id DESC LIMIT 250");
@@ -83,8 +84,8 @@ final class BulkSmsController
             LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
             LEFT JOIN sms_panels p ON p.id=d.panel_id
             ORDER BY d.id DESC LIMIT 100");
-        $panels = $this->rows("SELECT id, panel_name, class_name FROM sms_panels WHERE is_active=1 ORDER BY panel_name");
-        $accounts = $this->rows("SELECT id, panel_id, username, api_key FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
+        $panels = $this->rows("SELECT id, panel_name, class_name, max_recipients_per_request FROM sms_panels WHERE is_active=1 ORDER BY panel_name");
+        $accounts = $this->rows("SELECT id, panel_id, account_name, username, api_key, price FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
@@ -140,15 +141,16 @@ final class BulkSmsController
         $this->csrf();
         $organizationId = (int)($_POST['organization_id'] ?? 0);
         $raw = trim((string)($_POST['phone_number'] ?? ''));
+        $fullname = trim((string)($_POST['fullname'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $normalized = BulkSmsPhoneNormalizer::normalize($raw);
         if ($organizationId < 1 || !$normalized['valid']) {
             $this->flashAndGo('error', $normalized['valid'] ? 'گروه را انتخاب کنید.' : 'شماره معتبر نیست: ' . ($normalized['reason'] ?? ''));
         }
-        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, normalized_phone, source, description, created_by) VALUES (?, ?, ?, 'manual', ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, description, created_by) VALUES (?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $phone = $normalized['phone'];
-        $stmt->bind_param('isssi', $organizationId, $raw, $phone, $description, $userId);
+        $stmt->bind_param('issssi', $organizationId, $raw, $fullname, $phone, $description, $userId);
         if (!$stmt->execute()) {
             $message = $stmt->errno === 1062 ? 'این شماره قبلاً در همین گروه ثبت شده است.' : 'ثبت شماره ناموفق بود: ' . $stmt->error;
             $stmt->close();
@@ -190,12 +192,13 @@ final class BulkSmsController
             } else {
                 throw new InvalidArgumentException('فقط فایل CSV یا XLSX پذیرفته می‌شود.');
             }
-            $stmt = $this->db->prepare("INSERT IGNORE INTO sms_bulk_numbers (organization_id, phone_number, normalized_phone, source, created_by) VALUES (?, ?, ?, 'excel', ?)");
+            $stmt = $this->db->prepare("INSERT IGNORE INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, created_by) VALUES (?, ?, ?, ?, 'excel', ?)");
             $userId = (int)($_SESSION['user_id'] ?? 0);
             $inserted = 0;
             foreach ($preview['valid'] as $item) {
                 $phone = $item['phone'];
-                $stmt->bind_param('issi', $organizationId, $phone, $phone, $userId);
+                $fullname = (string)($item['fullname'] ?? '');
+                $stmt->bind_param('isssi', $organizationId, $phone, $fullname, $phone, $userId);
                 if ($stmt->execute()) {
                     $inserted += $stmt->affected_rows;
                 }
@@ -222,7 +225,7 @@ final class BulkSmsController
         }
         try {
             if ($organizationId > 0) {
-                $recipients = $this->rows("SELECT id AS bulk_number_id, normalized_phone AS phone FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1 ORDER BY id", 'i', [$organizationId]);
+                $recipients = $this->rows("SELECT id AS bulk_number_id, normalized_phone AS phone, fullname FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1 ORDER BY id", 'i', [$organizationId]);
             } else {
                 $recipients = [];
                 foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
@@ -261,6 +264,7 @@ final class BulkSmsController
             $this->flashAndGo('error', 'عملیات پیدا نشد.');
         }
         $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
+        $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
@@ -292,7 +296,7 @@ final class BulkSmsController
             if (!$original) {
                 throw new InvalidArgumentException('عملیات اصلی پیدا نشد.');
             }
-            $recipients = $this->rows("SELECT recipient_number AS phone, bulk_number_id FROM sms_bulk_message_reports
+            $recipients = $this->rows("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname FROM sms_bulk_message_reports
                 WHERE dispatch_id=? AND status IN ('failed','blacklisted','not_sent') ORDER BY id", 'i', [$id]);
             if (!$recipients) {
                 throw new InvalidArgumentException('گیرنده ناموفق یا مسدود برای تلاش مجدد وجود ندارد.');

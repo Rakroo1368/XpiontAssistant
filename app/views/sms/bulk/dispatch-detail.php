@@ -19,11 +19,15 @@ $labels = ['pending'=>'در انتظار','processing'=>'در حال پرداز�
    <div><b>سرشماره:</b> <span dir="ltr"><?= bulk_detail_h($dispatch['sender_number']) ?></span></div>
    <div><b>تاریخ ایجاد:</b> <?= bulk_detail_h($dispatch['created_at']) ?></div>
    <div><b>روش ارسال:</b> <?= bulk_detail_h($dispatch['send_method']) ?></div>
+   <div><b>بخش پیام:</b> <?= (int)($dispatch['message_segments'] ?? 1) ?></div>
+   <div><b>قیمت هر بخش:</b> <?= number_format((float)($dispatch['unit_segment_price'] ?? 0), 4) ?></div>
+   <div><b>هزینه تخمینی:</b> <?= number_format((float)($dispatch['estimated_cost'] ?? 0), 2) ?></div>
+   <div><b>شرح:</b> <?= bulk_detail_h($dispatch['description'] ?? '-') ?></div>
   </div>
   <div class="bulk-warning"><b>متن پیام:</b><br><?= nl2br(bulk_detail_h($dispatch['message_text'])) ?></div>
   <div class="d-flex flex-wrap gap-2">
    <form method="post" action="/bulk-sms/reports/sync"><input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>"><input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>"><button class="btn btn-outline-primary">به‌روزرسانی وضعیت از پنل</button></form>
-   <form method="post" action="/bulk-sms/retry" class="d-flex flex-wrap gap-2" onsubmit="return confirm('ارسال مجدد گیرندگان ناموفق/مسدود با سرشماره انتخابی انجام شود؟')">
+   <form method="post" action="/bulk-sms/retry-queued" class="d-flex flex-wrap gap-2" onsubmit="return confirm('ارسال مجدد گیرندگان ناموفق/مسدود با سرشماره انتخابی انجام شود؟')">
     <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>"><input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
     <select name="sender_number_id" required><option value="">سرشماره برای ارسال مجدد</option><?php foreach ($senders as $sender): if ((int)$sender['panel_id'] === (int)$dispatch['panel_id']): ?><option value="<?= (int)$sender['id'] ?>"><?= bulk_detail_h($sender['number']) ?></option><?php endif; endforeach; ?></select>
     <button class="btn btn-warning">ارسال مجدد ناموفق‌ها</button>
@@ -31,10 +35,15 @@ $labels = ['pending'=>'در انتظار','processing'=>'در حال پرداز�
   </div>
   <?php if (!empty($dispatch['last_error'])): ?><div class="alert alert-warning mt-3"><?= bulk_detail_h($dispatch['last_error']) ?></div><?php endif; ?>
  </div>
+ <div class="bulk-card"><h2>وضعیت کارهای صف</h2>
+  <div class="table-responsive"><table class="table table-hover"><thead><tr><th>ردیف</th><th>نوع کار</th><th>گیرنده</th><th>وضعیت</th><th>زمان اجرا</th><th>تلاش</th></tr></thead><tbody>
+  <?php foreach (($queueJobs ?? []) as $job): ?><tr><td><?= (int)$job['sequence_no'] ?></td><td><?= bulk_detail_h($job['job_type']) ?></td><td><?= (int)$job['recipient_count'] ?></td><td><?= bulk_detail_h($job['status']) ?></td><td><?= bulk_detail_h($job['available_at']) ?></td><td><?= (int)$job['attempt_count'] ?></td></tr><?php endforeach; ?>
+  <?php if (empty($queueJobs)): ?><tr><td colspan="6" class="text-center">کار صفی ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div>
+ </div>
  <div class="bulk-card"><h2>گزارش هر گیرنده (حداکثر ۲۰۰۰ ردیف اخیر)</h2>
-  <div class="table-responsive"><table class="table table-hover"><thead><tr><th>شماره</th><th>وضعیت</th><th>کد پنل</th><th>شناسه مرجع</th><th>تلاش</th><th>پیام خطا</th><th>آخرین بررسی</th></tr></thead><tbody>
-  <?php foreach ($reports as $report): ?><tr><td dir="ltr"><?= bulk_detail_h($report['recipient_number']) ?></td><td><?= bulk_detail_h($labels[$report['status']] ?? $report['status']) ?></td><td><?= bulk_detail_h($report['provider_status_code'] ?? '-') ?></td><td><?= bulk_detail_h($report['provider_reference'] ?? $report['provider_bulk_id'] ?? '-') ?></td><td><?= (int)$report['attempt_count'] ?></td><td><?= bulk_detail_h($report['error_message'] ?? '') ?></td><td><?= bulk_detail_h($report['last_checked_at'] ?? '-') ?></td></tr><?php endforeach; ?>
-  <?php if (!$reports): ?><tr><td colspan="7" class="text-center">گزارشی برای گیرندگان ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div>
+  <div class="table-responsive"><table class="table table-hover"><thead><tr><th>نام مخاطب</th><th>شماره</th><th>وضعیت</th><th>کد پنل</th><th>شناسه مرجع</th><th>تلاش</th><th>پیام خطا</th><th>آخرین بررسی</th></tr></thead><tbody>
+  <?php foreach ($reports as $report): ?><tr><td><?= bulk_detail_h($report['recipient_fullname'] ?? '-') ?></td><td dir="ltr"><?= bulk_detail_h($report['recipient_number']) ?></td><td><?= bulk_detail_h($labels[$report['status']] ?? $report['status']) ?></td><td><?= bulk_detail_h($report['provider_status_code'] ?? '-') ?></td><td><?= bulk_detail_h($report['provider_reference'] ?? $report['provider_bulk_id'] ?? '-') ?></td><td><?= (int)$report['attempt_count'] ?></td><td><?= bulk_detail_h($report['error_message'] ?? '') ?></td><td><?= bulk_detail_h($report['last_checked_at'] ?? '-') ?></td></tr><?php endforeach; ?>
+  <?php if (!$reports): ?><tr><td colspan="8" class="text-center">گزارشی برای گیرندگان ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div>
  </div>
 </div>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

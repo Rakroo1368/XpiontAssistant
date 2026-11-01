@@ -13,8 +13,9 @@ final class BulkSmsDispatchRepository
         $sql = "INSERT INTO sms_bulk_dispatches
             (organization_id, panel_id, sms_account_id, sender_number_id, sender_number,
              send_method, message_text, status, recipient_count, valid_count, invalid_count,
-             duplicate_count, scheduled_at, retry_of_dispatch_id, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)";
+             duplicate_count, scheduled_at, retry_of_dispatch_id, created_by, description,
+             recipient_start, recipient_end, message_segments, unit_segment_price, estimated_cost)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         $stmt = $this->db->prepare($sql);
         if (!$stmt) {
@@ -35,12 +36,19 @@ final class BulkSmsDispatchRepository
         $scheduledAt = $data['scheduled_at'] ?? null;
         $retryOf = isset($data['retry_of_dispatch_id']) ? (int)$data['retry_of_dispatch_id'] : null;
         $createdBy = isset($data['created_by']) ? (int)$data['created_by'] : null;
+        $description = isset($data['description']) ? (string)$data['description'] : null;
+        $recipientStart = isset($data['recipient_start']) ? (int)$data['recipient_start'] : null;
+        $recipientEnd = isset($data['recipient_end']) ? (int)$data['recipient_end'] : null;
+        $messageSegments = max(1, (int)($data['message_segments'] ?? 1));
+        $unitPrice = (string)($data['unit_segment_price'] ?? '0');
+        $estimatedCost = (string)($data['estimated_cost'] ?? '0');
 
         $stmt->bind_param(
-            'iiiisssiiiisii',
+            'iiiisssiiiisiisiiiss',
             $organizationId, $panelId, $accountId, $senderId, $senderNumber,
             $method, $message, $recipientCount, $validCount, $invalidCount,
-            $duplicateCount, $scheduledAt, $retryOf, $createdBy
+            $duplicateCount, $scheduledAt, $retryOf, $createdBy, $description,
+            $recipientStart, $recipientEnd, $messageSegments, $unitPrice, $estimatedCost
         );
         if (!$stmt->execute()) {
             $error = $stmt->error;
@@ -57,18 +65,19 @@ final class BulkSmsDispatchRepository
         $this->db->begin_transaction();
         try {
             $stmt = $this->db->prepare("INSERT INTO sms_bulk_message_reports
-                (dispatch_id, bulk_number_id, recipient_number, message_text, status)
-                VALUES (?, ?, ?, ?, 'pending')");
+                (dispatch_id, bulk_number_id, recipient_number, recipient_fullname, message_text, status)
+                VALUES (?, ?, ?, ?, ?, 'pending')");
             if (!$stmt) {
                 throw new RuntimeException('آماده‌سازی گیرندگان ناموفق بود: ' . $this->db->error);
             }
             foreach ($recipients as $recipient) {
                 $bulkNumberId = isset($recipient['bulk_number_id']) ? (int)$recipient['bulk_number_id'] : null;
                 $phone = (string)($recipient['phone'] ?? '');
+                $fullname = trim((string)($recipient['fullname'] ?? ''));
                 if ($phone === '') {
                     continue;
                 }
-                $stmt->bind_param('iiss', $dispatchId, $bulkNumberId, $phone, $message);
+                $stmt->bind_param('iisss', $dispatchId, $bulkNumberId, $phone, $fullname, $message);
                 if (!$stmt->execute()) {
                     throw new RuntimeException('ثبت گیرنده ناموفق بود: ' . $stmt->error);
                 }

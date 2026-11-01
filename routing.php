@@ -68,9 +68,13 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->importNumbers();
         break;
+    case 'bulk-sms/send-queued':
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedSubmitController.php';
+        (new BulkSmsQueuedSubmitController($mysqli))->submit();
+        break;
     case 'bulk-sms/send':
-        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
-        (new BulkSmsController($mysqli))->send();
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedSubmitController.php';
+        (new BulkSmsQueuedSubmitController($mysqli))->submit();
         break;
     case 'bulk-sms/dispatch':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
@@ -79,6 +83,10 @@ switch ($uri) {
     case 'bulk-sms/reports/sync':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->syncReports();
+        break;
+    case 'bulk-sms/retry-queued':
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedRetryController.php';
+        (new BulkSmsQueuedRetryController($mysqli))->retry();
         break;
     case 'bulk-sms/retry':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';

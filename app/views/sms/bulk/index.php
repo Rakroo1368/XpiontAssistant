@@ -27,7 +27,7 @@ $statusLabels = [
   <section class="bulk-panel active" data-bulk-panel="send">
     <div class="bulk-card">
       <h2><i class="fa fa-envelope"></i> آماده‌سازی پیامک</h2>
-      <form method="post" action="/bulk-sms/send" id="bulkSendForm">
+      <form method="post" action="/bulk-sms/send-queued" id="bulkSendForm">
         <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
         <div class="bulk-form-grid">
           <label>گروه گیرندگان
@@ -42,7 +42,7 @@ $statusLabels = [
           </label>
           <label>حساب پنل
             <select name="sms_account_id" id="bulkAccount" required><option value="">ابتدا پنل را انتخاب کنید</option>
-              <?php foreach ($accounts as $account): ?><option value="<?= (int)$account['id'] ?>" data-panel="<?= (int)$account['panel_id'] ?>"><?= bulk_h($account['username'] ?: ('حساب #' . $account['id'])) ?></option><?php endforeach; ?>
+              <?php foreach ($accounts as $account): ?><option value="<?= (int)$account['id'] ?>" data-panel="<?= (int)$account['panel_id'] ?>"><?= bulk_h(($account['account_name'] ?? $account['username']) . ' - قیمت هر بخش: ' . number_format((float)$account['price'], 4)) ?></option><?php endforeach; ?>
             </select>
           </label>
           <label>سرشماره ارسال
@@ -54,6 +54,10 @@ $statusLabels = [
             <select name="send_method" id="bulkMethod"><option value="webservice">وب‌سرویس</option><option value="file">فایل CSV (مدیانا)</option></select>
           </label>
         </div>
+        <label>شرح کمپین<input name="description" maxlength="500"></label>
+        <label>از ردیف مخاطب<input type="number" name="recipient_start" min="1" value="1"></label>
+        <label>تا ردیف مخاطب<input type="number" name="recipient_end" min="0"></label>
+        <label>زمان ارسال<input type="datetime-local" name="scheduled_at"></label>
         <label class="bulk-wide-label">متن پیامک
           <textarea name="message_text" id="bulkMessage" rows="5" maxlength="3000" required placeholder="متن پیامک را اینجا بنویسید..."></textarea>
         </label>
@@ -62,7 +66,7 @@ $statusLabels = [
           <textarea name="manual_recipients" id="bulkManualRecipients" rows="3" placeholder="0912xxxxxxx&#10;0935xxxxxxx"></textarea>
         </label>
         <div class="bulk-warning"><i class="fa fa-info-circle"></i> هر عملیات فقط از یک پنل انتخاب‌شده ارسال می‌شود. قبل از ارسال، پنل، حساب و سرشماره را بررسی کنید.</div>
-        <button class="btn btn-primary bulk-submit" type="submit" onclick="return confirm('ارسال پیامک برای گیرندگان انتخاب‌شده شروع شود؟')"><i class="fa fa-paper-plane"></i> شروع ارسال</button>
+        <button class="btn btn-primary bulk-submit" type="submit" onclick="return confirm('کمپین در صف ثبت شود؟ ارسال توسط Worker انجام می‌شود.')"><i class="fa fa-paper-plane"></i> ثبت کمپین در صف</button>
       </form>
     </div>
   </section>
@@ -88,6 +92,7 @@ $statusLabels = [
         <form method="post" action="/bulk-sms/numbers/store" class="bulk-stacked">
           <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
           <label>گروه<select name="organization_id" required><option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?></option><?php endforeach; ?></select></label>
+          <label>نام مخاطب<input name="fullname" maxlength="200" placeholder="نام و نام خانوادگی (اختیاری)"></label>
           <label>شماره موبایل<input name="phone_number" inputmode="tel" required placeholder="0912xxxxxxx"></label>
           <label>یادداشت<input name="description" maxlength="255" placeholder="اختیاری"></label>
           <button class="btn btn-primary">افزودن شماره</button>
@@ -97,9 +102,9 @@ $statusLabels = [
     <div class="bulk-card"><h2>گروه‌های ثبت‌شده</h2><div class="table-responsive"><table class="table table-hover"><thead><tr><th>گروه</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th><th>عملیات</th></tr></thead><tbody>
     <?php foreach ($organizations as $org): ?><tr><td><?= bulk_h($org['organization_name']) ?></td><td><?= (int)$org['number_count'] ?></td><td><?= (int)$org['active_count'] ?></td><td><?= bulk_h($org['description']) ?></td><td><form method="post" action="/bulk-sms/organizations/delete" onsubmit="return confirm('گروه حذف شود؟')" class="bulk-inline"><input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>"><input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>"><button class="btn btn-sm btn-outline-danger">حذف</button></form></td></tr><?php endforeach; ?>
     <?php if (!$organizations): ?><tr><td colspan="5" class="text-center">هنوز گروهی ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div></div>
-    <div class="bulk-card"><h2>شماره‌های اخیر</h2><div class="table-responsive"><table class="table table-hover"><thead><tr><th>شماره</th><th>گروه</th><th>منبع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
-    <?php foreach ($numbers as $number): ?><tr><td dir="ltr"><?= bulk_h($number['normalized_phone']) ?></td><td><?= bulk_h($number['organization_name']) ?></td><td><?= bulk_h($number['source']) ?></td><td><?= (int)$number['is_active'] ? 'فعال' : 'غیرفعال' ?></td><td><form method="post" action="/bulk-sms/numbers/toggle" class="bulk-inline"><input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>"><input type="hidden" name="number_id" value="<?= (int)$number['id'] ?>"><button class="btn btn-sm btn-outline-secondary"><?= (int)$number['is_active'] ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button></form></td></tr><?php endforeach; ?>
-    <?php if (!$numbers): ?><tr><td colspan="5" class="text-center">شماره‌ای ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div></div>
+    <div class="bulk-card"><h2>شماره‌های اخیر</h2><div class="table-responsive"><table class="table table-hover"><thead><tr><th>نام مخاطب</th><th>شماره</th><th>گروه</th><th>منبع</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+    <?php foreach ($numbers as $number): ?><tr><td><?= bulk_h($number['fullname'] ?? '-') ?></td><td dir="ltr"><?= bulk_h($number['normalized_phone']) ?></td><td><?= bulk_h($number['organization_name']) ?></td><td><?= bulk_h($number['source']) ?></td><td><?= (int)$number['is_active'] ? 'فعال' : 'غیرفعال' ?></td><td><form method="post" action="/bulk-sms/numbers/toggle" class="bulk-inline"><input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>"><input type="hidden" name="number_id" value="<?= (int)$number['id'] ?>"><button class="btn btn-sm btn-outline-secondary"><?= (int)$number['is_active'] ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button></form></td></tr><?php endforeach; ?>
+    <?php if (!$numbers): ?><tr><td colspan="6" class="text-center">شماره‌ای ثبت نشده است.</td></tr><?php endif; ?></tbody></table></div></div>
   </section>
   <section class="bulk-panel" data-bulk-panel="reports">
     <div class="bulk-card"><h2>عملیات اخیر</h2><div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>شناسه</th><th>تاریخ</th><th>گروه</th><th>پنل</th><th>گیرندگان</th><th>ارسال‌شده</th><th>ناموفق</th><th>وضعیت</th><th>جزئیات</th></tr></thead><tbody>

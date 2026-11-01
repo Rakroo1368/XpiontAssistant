@@ -47,6 +47,10 @@ final class BulkSmsExcelImportService
                 throw new InvalidArgumentException('ستون شماره پیدا نشد؛ نام ستون شماره را مشخص کنید');
             }
 
+            $fullnameIndex = null;
+            foreach ($header as $i => $column) {
+                if (in_array(mb_strtolower(trim($column)), ['fullname', 'full_name', 'name', 'نام', 'نام مخاطب', 'نام و نام خانوادگی'], true)) { $fullnameIndex = $i; break; }
+            }
             $seen = [];
             $valid = [];
             $invalid = [];
@@ -69,13 +73,14 @@ final class BulkSmsExcelImportService
                     continue;
                 }
                 $seen[$phone] = $rowNumber;
-                $valid[] = ['row' => $rowNumber, 'phone' => $phone];
+                $valid[] = ['row' => $rowNumber, 'phone' => $phone, 'fullname' => $fullnameIndex !== null ? trim((string)($rows[$i][$fullnameIndex] ?? '')) : null];
             }
 
             return [
                 'success' => true,
                 'header' => $header,
                 'phone_column' => $header[$phoneIndex],
+                'fullname_column' => $fullnameIndex !== null ? $header[$fullnameIndex] : null,
                 'processed_rows' => max(0, $max - 1),
                 'valid_count' => count($valid),
                 'invalid_count' => count($invalid),
