@@ -137,7 +137,7 @@ $statusLabels = [
           <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
           <label>گروه مقصد<select name="organization_id" required><option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?></option><?php endforeach; ?></select></label>
           <label>فایل CSV یا XLSX<input type="file" name="contacts_file" accept=".csv,.xlsx" required></label>
-          <small>فایل باید ردیف عنوان داشته باشد؛ ستون شماره می‌تواند phone_number، mobile، «شماره موبایل» یا «تلفن» باشد. سقف حجم ۱۵ مگابایت است.</small>
+          <small>پس از بارگذاری، ابتدا پیش‌نمایش شماره‌ها و نام مخاطبان و تعداد موارد معتبر، نامعتبر و تکراری نمایش داده می‌شود. ثبت فقط پس از تأیید شما انجام خواهد شد. فایل باید ردیف عنوان داشته باشد و سقف حجم آن ۱۵ مگابایت است.</small>
           <button class="btn btn-outline-primary">ایجاد پیش‌نمایش</button>
         </form>
       </div>
