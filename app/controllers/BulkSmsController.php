@@ -215,6 +215,9 @@ final class BulkSmsController
         $filename = basename((string)($file['name'] ?? ''));
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
+        // A new import attempt replaces any earlier unconfirmed preview.
+        $this->clearPendingImportPreview();
+
         try {
             if ($extension === 'csv') {
                 $preview = (new BulkSmsCsvImportService())->preview($file['tmp_name']);
@@ -226,7 +229,6 @@ final class BulkSmsController
 
             // The full valid list stays in a private temporary file; only a small
             // sample and summary are kept in the session for the preview screen.
-            $this->clearPendingImportPreview();
             $temporaryPath = tempnam(sys_get_temp_dir(), 'bulk_sms_import_');
             if ($temporaryPath === false) {
                 throw new RuntimeException('ساخت فایل موقت برای پیش‌نمایش ناموفق بود.');
