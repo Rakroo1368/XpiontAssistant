@@ -84,6 +84,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->syncReports();
         break;
+    case 'bulk-sms/retry-queued':
+        require_once BASE_PATH . '/app/controllers/BulkSmsQueuedRetryController.php';
+        (new BulkSmsQueuedRetryController($mysqli))->retry();
+        break;
     case 'bulk-sms/retry':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->retryFailed();
