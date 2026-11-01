@@ -54,6 +54,10 @@ $statusLabels = [
             <select name="send_method" id="bulkMethod"><option value="webservice">وب‌سرویس</option><option value="file">فایل CSV (مدیانا)</option></select>
           </label>
         </div>
+        <label>شرح کمپین<input name="description" maxlength="500"></label>
+        <label>از ردیف مخاطب<input type="number" name="recipient_start" min="1" value="1"></label>
+        <label>تا ردیف مخاطب<input type="number" name="recipient_end" min="0"></label>
+        <label>زمان ارسال<input type="datetime-local" name="scheduled_at"></label>
         <label class="bulk-wide-label">متن پیامک
           <textarea name="message_text" id="bulkMessage" rows="5" maxlength="3000" required placeholder="متن پیامک را اینجا بنویسید..."></textarea>
         </label>
