@@ -197,7 +197,8 @@ final class BulkSmsController
             $inserted = 0;
             foreach ($preview['valid'] as $item) {
                 $phone = $item['phone'];
-                $stmt->bind_param('issi', $organizationId, $phone, $phone, $userId);
+                $fullname = (string)($item['fullname'] ?? '');
+                $stmt->bind_param('isssi', $organizationId, $phone, $fullname, $phone, $userId);
                 if ($stmt->execute()) {
                     $inserted += $stmt->affected_rows;
                 }
