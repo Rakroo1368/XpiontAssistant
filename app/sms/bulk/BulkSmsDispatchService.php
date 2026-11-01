@@ -152,6 +152,7 @@ final class BulkSmsDispatchService
             $unique[$key] = [
                 'phone' => $key,
                 'bulk_number_id' => isset($recipient['bulk_number_id']) ? (int)$recipient['bulk_number_id'] : null,
+                'fullname' => isset($recipient['fullname']) ? trim((string)$recipient['fullname']) : null,
             ];
         }
         return array_values($unique);
