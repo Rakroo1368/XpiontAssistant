@@ -53,7 +53,7 @@ final class BulkSmsQueueWorker
                 throw new RuntimeException('کمپین مرتبط با کار صف پیدا نشد');
             }
 
-            $recStmt = $this->db->prepare("SELECT recipient_number, recipient_fullname
+            $recStmt = $this->db->prepare("SELECT id, recipient_number, recipient_fullname
                 FROM sms_bulk_message_reports WHERE queue_id=? ORDER BY id");
             $recStmt->bind_param('i', $queueId);
             $recStmt->execute();
@@ -105,10 +105,11 @@ final class BulkSmsQueueWorker
             $response = json_encode($result['data'] ?? $result['raw'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             foreach ($reports as $i => $report) {
                 $ref = $mapping ? ($references[$i] ?? null) : null;
-                $update->bind_param('sssssi', $status, $providerId, $ref, $error, $response, $queueId);
-            }
-            if (!$update->execute()) {
-                throw new RuntimeException('ثبت نتیجه گیرندگان ناموفق بود: ' . $update->error);
+                $reportId = (int)$report['id'];
+                $update->bind_param('sssssi', $status, $providerId, $ref, $error, $response, $reportId);
+                if (!$update->execute()) {
+                    throw new RuntimeException('ثبت نتیجه گیرنده ناموفق بود: ' . $update->error);
+                }
             }
             $update->close();
 
