@@ -27,7 +27,7 @@ $labels = ['pending'=>'در انتظار','processing'=>'در حال پرداز�
   <div class="bulk-warning"><b>متن پیام:</b><br><?= nl2br(bulk_detail_h($dispatch['message_text'])) ?></div>
   <div class="d-flex flex-wrap gap-2">
    <form method="post" action="/bulk-sms/reports/sync"><input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>"><input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>"><button class="btn btn-outline-primary">به‌روزرسانی وضعیت از پنل</button></form>
-   <form method="post" action="/bulk-sms/retry" class="d-flex flex-wrap gap-2" onsubmit="return confirm('ارسال مجدد گیرندگان ناموفق/مسدود با سرشماره انتخابی انجام شود؟')">
+   <form method="post" action="/bulk-sms/retry-queued" class="d-flex flex-wrap gap-2" onsubmit="return confirm('ارسال مجدد گیرندگان ناموفق/مسدود با سرشماره انتخابی انجام شود؟')">
     <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>"><input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
     <select name="sender_number_id" required><option value="">سرشماره برای ارسال مجدد</option><?php foreach ($senders as $sender): if ((int)$sender['panel_id'] === (int)$dispatch['panel_id']): ?><option value="<?= (int)$sender['id'] ?>"><?= bulk_detail_h($sender['number']) ?></option><?php endif; endforeach; ?></select>
     <button class="btn btn-warning">ارسال مجدد ناموفق‌ها</button>
