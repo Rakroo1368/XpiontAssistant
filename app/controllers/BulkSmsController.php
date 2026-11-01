@@ -464,10 +464,13 @@ final class BulkSmsController
             $result = (new BulkSmsDispatchService($this->db))->createAndSend(
                 $recipients,
                 (string)$original['message_text'],
-                ['panel_id'=>(int)$original['panel_id'], 'sms_account_id'=>(int)$original['sms_account_id'], 'sender_number_id'=>$senderId],
-                ['organization_id'=>$original['organization_id'] ? (int)$original['organization_id'] : null,
-                 'send_method'=>(string)$original['send_method'], 'created_by'=>(int)($_SESSION['user_id'] ?? 0),
-                 'retry_of_dispatch_id'=>$id]
+                ['panel_id' => (int)$original['panel_id'], 'sms_account_id' => (int)$original['sms_account_id'], 'sender_number_id' => $senderId],
+                [
+                    'organization_id' => $original['organization_id'] ? (int)$original['organization_id'] : null,
+                    'send_method' => (string)$original['send_method'],
+                    'created_by' => (int)($_SESSION['user_id'] ?? 0),
+                    'retry_of_dispatch_id' => $id
+                ]
             );
             $this->flashAndGo('success', 'ارسال مجدد انجام شد. شناسه عملیات جدید: ' . $result['dispatch_id'], '/bulk-sms/dispatch?id=' . $result['dispatch_id']);
         } catch (Throwable $e) {
