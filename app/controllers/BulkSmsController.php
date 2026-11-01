@@ -91,6 +91,7 @@ final class BulkSmsController
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
         $csrf = csrf_token();
+        $importPreview = $_SESSION['bulk_sms_import_preview'] ?? null;
         $NAV = 'ارسال پیامک انبوه';
         include BASE_PATH . '/app/views/sms/bulk/index.php';
     }
@@ -174,42 +175,199 @@ final class BulkSmsController
         $this->flashAndGo('success', 'وضعیت شماره تغییر کرد.');
     }
 
+    private function clearPendingImportPreview(): void
+    {
+        $pending = $_SESSION['bulk_sms_import_preview'] ?? null;
+        if (is_array($pending) && !empty($pending['path']) && is_file($pending['path'])) {
+            @unlink($pending['path']);
+        }
+        unset($_SESSION['bulk_sms_import_preview']);
+    }
+
     public function importNumbers(): void
     {
         $this->guard('manage_bulk_sms_numbers');
         $this->csrf();
+
         $organizationId = (int)($_POST['organization_id'] ?? 0);
-        if ($organizationId < 1 || empty($_FILES['contacts_file']['tmp_name']) || $_FILES['contacts_file']['error'] !== UPLOAD_ERR_OK) {
+        $file = $_FILES['contacts_file'] ?? null;
+        if (
+            $organizationId < 1 ||
+            !is_array($file) ||
+            empty($file['tmp_name']) ||
+            (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+        ) {
             $this->flashAndGo('error', 'گروه و فایل معتبر را انتخاب کنید.');
         }
-        if ($_FILES['contacts_file']['size'] > 15 * 1024 * 1024) {
+        if ((int)($file['size'] ?? 0) > 15 * 1024 * 1024) {
             $this->flashAndGo('error', 'حداکثر حجم فایل ۱۵ مگابایت است.');
         }
-        $name = strtolower((string)($_FILES['contacts_file']['name'] ?? ''));
+
+        $organization = $this->one(
+            "SELECT id, organization_name FROM sms_bulk_organizations WHERE id=?",
+            'i',
+            [$organizationId]
+        );
+        if (!$organization) {
+            $this->flashAndGo('error', 'گروه مقصد پیدا نشد.');
+        }
+
+        $filename = basename((string)($file['name'] ?? ''));
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+        // A new import attempt replaces any earlier unconfirmed preview.
+        $this->clearPendingImportPreview();
+
         try {
-            if (str_ends_with($name, '.csv')) {
-                $preview = (new BulkSmsCsvImportService())->preview($_FILES['contacts_file']['tmp_name']);
-            } elseif (str_ends_with($name, '.xlsx')) {
-                $preview = (new BulkSmsExcelImportService())->preview($_FILES['contacts_file']['tmp_name']);
+            if ($extension === 'csv') {
+                $preview = (new BulkSmsCsvImportService())->preview($file['tmp_name']);
+            } elseif ($extension === 'xlsx') {
+                $preview = (new BulkSmsExcelImportService())->preview($file['tmp_name']);
             } else {
                 throw new InvalidArgumentException('فقط فایل CSV یا XLSX پذیرفته می‌شود.');
             }
-            $stmt = $this->db->prepare("INSERT IGNORE INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, created_by) VALUES (?, ?, ?, ?, 'excel', ?)");
+
+            // The full valid list stays in a private temporary file; only a small
+            // sample and summary are kept in the session for the preview screen.
+            $temporaryPath = tempnam(sys_get_temp_dir(), 'bulk_sms_import_');
+            if ($temporaryPath === false) {
+                throw new RuntimeException('ساخت فایل موقت برای پیش‌نمایش ناموفق بود.');
+            }
+
+            $payload = json_encode(
+                ['valid' => $preview['valid']],
+                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            );
+            if ($payload === false || file_put_contents($temporaryPath, $payload, LOCK_EX) === false) {
+                @unlink($temporaryPath);
+                throw new RuntimeException('ذخیره اطلاعات پیش‌نمایش ناموفق بود.');
+            }
+
+            $_SESSION['bulk_sms_import_preview'] = [
+                'path' => $temporaryPath,
+                'organization_id' => $organizationId,
+                'organization_name' => $organization['organization_name'],
+                'filename' => $filename,
+                'created_at' => time(),
+                'processed_rows' => (int)$preview['processed_rows'],
+                'valid_count' => (int)$preview['valid_count'],
+                'invalid_count' => (int)$preview['invalid_count'],
+                'duplicate_count' => (int)$preview['duplicate_count'],
+                'phone_column' => (string)$preview['phone_column'],
+                'fullname_column' => $preview['fullname_column'],
+                'valid_sample' => array_slice($preview['valid'], 0, 100),
+                'invalid_sample' => array_slice($preview['invalid'], 0, 100),
+                'duplicate_sample' => array_slice($preview['duplicates'], 0, 100),
+            ];
+
+            $this->flashAndGo(
+                'success',
+                'پیش‌نمایش آماده شد. هنوز هیچ شماره‌ای در گروه ثبت نشده است.'
+            );
+        } catch (Throwable $e) {
+            $this->flashAndGo('error', 'اعتبارسنجی فایل انجام نشد: ' . $e->getMessage());
+        }
+    }
+
+    public function confirmImportNumbers(): void
+    {
+        $this->guard('manage_bulk_sms_numbers');
+        $this->csrf();
+
+        $pending = $_SESSION['bulk_sms_import_preview'] ?? null;
+        if (!is_array($pending) || empty($pending['path']) || empty($pending['organization_id'])) {
+            $this->flashAndGo('error', 'پیش‌نمایش معتبری برای ثبت وجود ندارد.');
+        }
+
+        if (time() - (int)($pending['created_at'] ?? 0) > 1800) {
+            $this->clearPendingImportPreview();
+            $this->flashAndGo('error', 'مهلت پیش‌نمایش تمام شده است؛ لطفاً فایل را دوباره انتخاب کنید.');
+        }
+
+        $temporaryPath = realpath((string)$pending['path']);
+        $temporaryDirectory = realpath(sys_get_temp_dir());
+        if (
+            $temporaryPath === false ||
+            $temporaryDirectory === false ||
+            dirname($temporaryPath) !== $temporaryDirectory ||
+            !is_file($temporaryPath) ||
+            !is_readable($temporaryPath)
+        ) {
+            $this->clearPendingImportPreview();
+            $this->flashAndGo('error', 'فایل موقت پیش‌نمایش معتبر یا قابل خواندن نیست.');
+        }
+
+        $organizationId = (int)$pending['organization_id'];
+        $organization = $this->one(
+            "SELECT id FROM sms_bulk_organizations WHERE id=?",
+            'i',
+            [$organizationId]
+        );
+        if (!$organization) {
+            $this->clearPendingImportPreview();
+            $this->flashAndGo('error', 'گروه مقصد دیگر وجود ندارد.');
+        }
+
+        $decoded = json_decode((string)file_get_contents($temporaryPath), true);
+        if (!is_array($decoded) || !isset($decoded['valid']) || !is_array($decoded['valid'])) {
+            $this->clearPendingImportPreview();
+            $this->flashAndGo('error', 'اطلاعات پیش‌نمایش قابل بازیابی نیست؛ لطفاً فایل را دوباره بارگذاری کنید.');
+        }
+
+        $inserted = 0;
+        try {
+            if (!$this->db->begin_transaction()) {
+                throw new RuntimeException('شروع تراکنش ثبت شماره‌ها ناموفق بود.');
+            }
+
+            $stmt = $this->db->prepare(
+                "INSERT IGNORE INTO sms_bulk_numbers
+                    (organization_id, phone_number, fullname, normalized_phone, source, created_by)
+                 VALUES (?, ?, ?, ?, 'excel', ?)"
+            );
+            if (!$stmt) {
+                throw new RuntimeException('آماده‌سازی ثبت شماره‌ها ناموفق بود: ' . $this->db->error);
+            }
+
             $userId = (int)($_SESSION['user_id'] ?? 0);
-            $inserted = 0;
-            foreach ($preview['valid'] as $item) {
-                $phone = $item['phone'];
+            foreach ($decoded['valid'] as $item) {
+                $phone = (string)($item['phone'] ?? '');
                 $fullname = (string)($item['fullname'] ?? '');
-                $stmt->bind_param('isssi', $organizationId, $phone, $fullname, $phone, $userId);
-                if ($stmt->execute()) {
-                    $inserted += $stmt->affected_rows;
+                if ($phone === '') {
+                    continue;
                 }
+                $stmt->bind_param('isssi', $organizationId, $phone, $fullname, $phone, $userId);
+                if (!$stmt->execute()) {
+                    throw new RuntimeException('ثبت شماره ناموفق بود: ' . $stmt->error);
+                }
+                $inserted += $stmt->affected_rows;
             }
             $stmt->close();
-            $this->flashAndGo('success', "درون‌ریزی پایان یافت؛ {$inserted} شماره جدید ثبت شد، {$preview['invalid_count']} شماره نامعتبر و {$preview['duplicate_count']} تکراری در فایل نادیده گرفته شد.");
+
+            if (!$this->db->commit()) {
+                throw new RuntimeException('ثبت نهایی شماره‌ها ناموفق بود.');
+            }
+
+            $invalidCount = (int)$pending['invalid_count'];
+            $duplicateCount = (int)$pending['duplicate_count'];
+            $this->clearPendingImportPreview();
+            $this->flashAndGo(
+                'success',
+                "درون‌ریزی با تأیید شما انجام شد؛ {$inserted} شماره جدید ثبت شد، {$invalidCount} شماره نامعتبر و {$duplicateCount} تکراری در فایل نادیده گرفته شد."
+            );
         } catch (Throwable $e) {
-            $this->flashAndGo('error', 'درون‌ریزی انجام نشد: ' . $e->getMessage());
+            $this->db->rollback();
+            $this->clearPendingImportPreview();
+            $this->flashAndGo('error', 'ثبت شماره‌ها ناموفق بود: ' . $e->getMessage());
         }
+    }
+
+    public function cancelImportNumbers(): void
+    {
+        $this->guard('manage_bulk_sms_numbers');
+        $this->csrf();
+        $this->clearPendingImportPreview();
+        $this->flashAndGo('success', 'پیش‌نمایش لغو شد؛ هیچ شماره‌ای ثبت نشد.');
     }
 
     public function send(): void
