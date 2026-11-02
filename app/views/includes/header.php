@@ -26,47 +26,47 @@
     <![endif]-->
 </head>
 <style>
-    .toast {
-        position: fixed;
-        top: -100px;
-        left: 50%;
-        transform: translateX(-50%);
-        min-width: 280px;
-        max-width: 90%;
-        padding: 14px 20px;
-        border-radius: 6px;
-        font-size: 14px;
-        color: #fff;
-        text-align: center;
-        z-index: 9999;
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-        transition: all 0.4s ease;
-        opacity: 0;
-    }
+.toast {
+    position: fixed;
+    top: -100px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 280px;
+    max-width: 90%;
+    padding: 14px 20px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #fff;
+    text-align: center;
+    z-index: 9999;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    transition: all 0.4s ease;
+    opacity: 0;
+}
 
-    /* نمایش */
-    .toast.show {
-        top: 20px;
-        opacity: 1;
-    }
+/* نمایش */
+.toast.show {
+    top: 20px;
+    opacity: 1;
+}
 
-    /* انواع پیام */
-    .toast-success {
-        background-color: #28a745;
-    }
+/* انواع پیام */
+.toast-success {
+    background-color: #28a745;
+}
 
-    .toast-error {
-        background-color: #dc3545;
-    }
+.toast-error {
+    background-color: #dc3545;
+}
 
-    .toast-warning {
-        background-color: #ffc107;
-        color: #000;
-    }
+.toast-warning {
+    background-color: #ffc107;
+    color: #000;
+}
 
-    .toast-info {
-        background-color: #17a2b8;
-    }
+.toast-info {
+    background-color: #17a2b8;
+}
 </style>
 
 
@@ -134,25 +134,25 @@
                 </div>
             </nav>
         </header>
-        <?php if ($flash = get_flash()): ?>
-            <div id="toast" class="toast toast-<?= htmlspecialchars($flash['type']) ?>">
-                <?= htmlspecialchars($flash['message']) ?>
-            </div>
+        <?php if ($headerFlash = get_flash()): ?>
+        <div id="toast" class="toast toast-<?= htmlspecialchars($headerFlash['type']) ?>">
+            <?= htmlspecialchars($headerFlash['message']) ?>
+        </div>
         <?php endif; ?>
 
         <script>
-            document.addEventListener("DOMContentLoaded", function() {
-                const toast = document.getElementById("toast");
-                if (!toast) return;
+        document.addEventListener("DOMContentLoaded", function() {
+            const toast = document.getElementById("toast");
+            if (!toast) return;
 
-                // نمایش
-                setTimeout(() => toast.classList.add("show"), 100);
+            // نمایش
+            setTimeout(() => toast.classList.add("show"), 100);
 
-                // مخفی شدن بعد از 2 ثانیه
-                setTimeout(() => {
-                    toast.classList.remove("show");
-                }, 2000);
-            });
+            // مخفی شدن بعد از 2 ثانیه
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2000);
+        });
         </script>
 
         <!-- Left side column. contains the logo and sidebar -->
@@ -173,28 +173,28 @@
                 <ul class="sidebar-menu">
 
                     <?php if (can(['view_customers', 'view_orders'])): ?>
-                        <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
-                                <span>داشبورد</span></a></li>
+                    <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
+                            <span>داشبورد</span></a></li>
 
-                        <li class="treeview">
-                            <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
-                                    class="fa fa-angle-left pull-right"></i></a>
-                            <ul class="treeview-menu">
-                                <?php if (can('view_customers')): ?>
+                    <li class="treeview">
+                        <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
+                                class="fa fa-angle-left pull-right"></i></a>
+                        <ul class="treeview-menu">
+                            <?php if (can('view_customers')): ?>
 
-                                    <li><a href="<?= BASE_URL ?>customers">باشگاه مشتریان</a></li>
-                                <?php endif ?>
-                                <?php if (can('view_orders')): ?>
+                            <li><a href="<?= BASE_URL ?>customers">باشگاه مشتریان</a></li>
+                            <?php endif ?>
+                            <?php if (can('view_orders')): ?>
 
-                                    <li><a href="<?= BASE_URL ?>orders">جدول سفارشات</a></li>
-                                <?php endif ?>
-
-
-                                <li><a href="<?= BASE_URL ?>customers-orders-inactive">حذف شده‌ها</a></li>
+                            <li><a href="<?= BASE_URL ?>orders">جدول سفارشات</a></li>
+                            <?php endif ?>
 
 
-                            </ul>
-                        </li>
+                            <li><a href="<?= BASE_URL ?>customers-orders-inactive">حذف شده‌ها</a></li>
+
+
+                        </ul>
+                    </li>
                     <?php endif ?>
                     <!-- <li class="treeview">
                         <a href="#"><i class="fa fa-link"></i> <span>مدیریت لینک ها</span> <i
@@ -209,64 +209,65 @@
                     <!-- <li><a href="<?= BASE_URL ?>app/withdraws.php"><i class="fa fa-dollar"></i> <span>برداشت
                                 موجودی</span></a></li> -->
                     <?php if (can(['ManageSocialMedia'])): ?>
-                        <li class="treeview">
-                            <a href="#"><i class="fa fa-wrench"></i> <span>فضای‌مجازی</span> <i
-                                    class="fa fa-angle-left pull-right"></i></a>
-                            <ul class="treeview-menu">
-                                <li><a href="<?= BASE_URL ?>social-platforms">پلتفرم‌هاو‌لینک‌ها</a></li>
-                                <li><a href="<?= BASE_URL ?>campaigns_publish_target">کمپین‌ها‌و‌محل‌انتشار</a></li>
-                                <li><a href="<?= BASE_URL ?>Link_Analytics">مانیتورینگ لینک‌ها</a></li>
-                                <!-- <li><a href="<?= BASE_URL ?>app/tools/full.php">اسکریپت(مخصوص وبسایت ها)</a></li>
+                    <li class="treeview">
+                        <a href="#"><i class="fa fa-wrench"></i> <span>فضای‌مجازی</span> <i
+                                class="fa fa-angle-left pull-right"></i></a>
+                        <ul class="treeview-menu">
+                            <li><a href="<?= BASE_URL ?>social-platforms">پلتفرم‌هاو‌لینک‌ها</a></li>
+                            <li><a href="<?= BASE_URL ?>campaigns_publish_target">کمپین‌ها‌و‌محل‌انتشار</a></li>
+                            <li><a href="<?= BASE_URL ?>Link_Analytics">مانیتورینگ لینک‌ها</a></li>
+                            <!-- <li><a href="<?= BASE_URL ?>app/tools/full.php">اسکریپت(مخصوص وبسایت ها)</a></li>
                             <li><a href="<?= BASE_URL ?>app/tools/api.php">API توسعه دهندگان</a></li>
                             <li><a href="<?= BASE_URL ?>app/tools/bookmarklet.php">نشانه گذاری</a></li> -->
-                            </ul>
-                        </li>
+                        </ul>
+                    </li>
                     <?php endif ?>
                     <?php if (can(['voip_management', 'View_Calls_List'])): ?>
-                        <li class="treeview">
-                            <a href="#"><i class="fa fa-headset"></i> <span>مراکز تماس</span> <i
-                                    class="fa fa-angle-left pull-right"></i></a>
-                            <ul class="treeview-menu">
+                    <li class="treeview">
+                        <a href="#"><i class="fa fa-headset"></i> <span>مراکز تماس</span> <i
+                                class="fa fa-angle-left pull-right"></i></a>
+                        <ul class="treeview-menu">
 
-                                <?php if (can(['View_Calls_List'])): ?> <li><a href="<?= BASE_URL ?>voip">لیست تماس ها</a>
-                                    </li><?php endif ?>
-                                <?php if (can(['voip_management'])): ?><li><a href="<?= BASE_URL ?>phone-management">مدیریت
-                                            مراکز تماس</a></li><?php endif ?>
-                                <!-- <li><a href="<?= BASE_URL ?>Link_Analytics">مانیتورینگ لینک‌ها</a></li> -->
-                                <!-- <li><a href="<?= BASE_URL ?>app/tools/full.php">اسکریپت(مخصوص وبسایت ها)</a></li>
+                            <?php if (can(['View_Calls_List'])): ?> <li><a href="<?= BASE_URL ?>voip">لیست تماس ها</a>
+                            </li><?php endif ?>
+                            <?php if (can(['voip_management'])): ?><li><a href="<?= BASE_URL ?>phone-management">مدیریت
+                                    مراکز تماس</a></li><?php endif ?>
+                            <!-- <li><a href="<?= BASE_URL ?>Link_Analytics">مانیتورینگ لینک‌ها</a></li> -->
+                            <!-- <li><a href="<?= BASE_URL ?>app/tools/full.php">اسکریپت(مخصوص وبسایت ها)</a></li>
                             <li><a href="<?= BASE_URL ?>app/tools/api.php">API توسعه دهندگان</a></li>
                             <li><a href="<?= BASE_URL ?>app/tools/bookmarklet.php">نشانه گذاری</a></li> -->
-                            </ul>
-                        </li>
+                        </ul>
+                    </li>
                     <?php endif ?>
                     <?php if (can(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports'])): ?>
-                        <li class="treeview">
-                            <a href="#"><i class="fa fa-paper-plane"></i> <span>پیامک انبوه</span> <i class="fa fa-angle-left pull-right"></i></a>
-                            <ul class="treeview-menu">
-                                <?php if (can(['view_bulk_sms', 'send_bulk_sms'])): ?>
-                                    <li><a href="<?= BASE_URL ?>bulk-sms">مدیریت و ارسال انبوه</a></li>
-                                <?php endif ?>
-                            </ul>
-                        </li>
+                    <li class="treeview">
+                        <a href="#"><i class="fa fa-paper-plane"></i> <span>پیامک انبوه</span> <i
+                                class="fa fa-angle-left pull-right"></i></a>
+                        <ul class="treeview-menu">
+                            <?php if (can(['view_bulk_sms', 'send_bulk_sms'])): ?>
+                            <li><a href="<?= BASE_URL ?>bulk-sms">مدیریت و ارسال انبوه</a></li>
+                            <?php endif ?>
+                        </ul>
+                    </li>
                     <?php endif ?>
 
                     <?php if (can(['view_sms_log', 'edite_sms_panel_details', 'manage_sms_templates'])): ?>
 
-                        <li class="treeview">
-                            <a href="#"><i class="fa fa-envelope"></i> <span>تنظیمات پیامک</span> <i
-                                    class="fa fa-angle-left pull-right"></i></a>
-                            <ul class="treeview-menu">
-                                <?php if (can(['edite_sms_panel_details'])): ?>
-                                    <li><a href="<?= BASE_URL ?>sms-panels">مدیریت پنل پیامک</a></li>
-                                <?php endif ?>
-                                <?php if (can(['manage_sms_templates'])): ?>
-                                    <li><a href="<?= BASE_URL ?>sms-templates">الگوهای پیامک</a></li>
-                                <?php endif ?>
-                                <?php if (can(['view_sms_log'])): ?>
-                                    <li><a href="<?= BASE_URL ?>sms-reports">پیامک‌های ارسال</a></li>
-                                <?php endif ?>
-                            </ul>
-                        </li>
+                    <li class="treeview">
+                        <a href="#"><i class="fa fa-envelope"></i> <span>تنظیمات پیامک</span> <i
+                                class="fa fa-angle-left pull-right"></i></a>
+                        <ul class="treeview-menu">
+                            <?php if (can(['edite_sms_panel_details'])): ?>
+                            <li><a href="<?= BASE_URL ?>sms-panels">مدیریت پنل پیامک</a></li>
+                            <?php endif ?>
+                            <?php if (can(['manage_sms_templates'])): ?>
+                            <li><a href="<?= BASE_URL ?>sms-templates">الگوهای پیامک</a></li>
+                            <?php endif ?>
+                            <?php if (can(['view_sms_log'])): ?>
+                            <li><a href="<?= BASE_URL ?>sms-reports">پیامک‌های ارسال</a></li>
+                            <?php endif ?>
+                        </ul>
+                    </li>
                     <?php endif ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-gears"></i> <span>تنظیمات</span> <i
@@ -275,19 +276,19 @@
 
                             <li><a href="<?= BASE_URL ?>profile">پروفایل</a></li>
                             <?php if (can(['view_users', 'view_units'])): ?>
-                                <li><a href="<?= BASE_URL ?>users-management">مدیریت کاربران</a></li>
+                            <li><a href="<?= BASE_URL ?>users-management">مدیریت کاربران</a></li>
                             <?php endif ?>
                             <?php if (can(['apply_permissions', 'manage_permissions', 'manage_roles'])): ?>
-                                <li><a href="<?= BASE_URL ?>roles-management">مدیریت نقش‌ها</a></li>
+                            <li><a href="<?= BASE_URL ?>roles-management">مدیریت نقش‌ها</a></li>
                             <?php endif ?>
                             <?php if (can(['manage_branches', 'manage_regions'])): ?>
-                                <li><a href="<?= BASE_URL ?>Regions-Branches">شعب و منطقه فروش</a></li>
+                            <li><a href="<?= BASE_URL ?>Regions-Branches">شعب و منطقه فروش</a></li>
                             <?php endif ?>
                             <?php if (can(['data_managment'])): ?>
-                                <li><a href="<?= BASE_URL ?>data-management">اطلاعات پایه</a></li>
+                            <li><a href="<?= BASE_URL ?>data-management">اطلاعات پایه</a></li>
                             <?php endif ?>
                             <?php if (can(['data_managment'])): ?>
-                                <li><a href="<?= BASE_URL ?>categories-products">محصولات و دسته‌بندی</a></li>
+                            <li><a href="<?= BASE_URL ?>categories-products">محصولات و دسته‌بندی</a></li>
                             <?php endif ?>
 
                         </ul>
@@ -310,10 +311,10 @@
         <div class="content-wrapper">
 
             <style>
-                .box-body input,
-                pre {
-                    direction: rtl !important;
-                }
+            .box-body input,
+            pre {
+                direction: rtl !important;
+            }
             </style>
             <?php $NAV = $NAV ?? ''; ?>
 

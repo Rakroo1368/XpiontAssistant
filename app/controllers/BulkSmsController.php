@@ -63,6 +63,10 @@ final class BulkSmsController
     private function flashAndGo(string $type, string $message, string $url = '/bulk-sms'): void
     {
         set_flash($type, $message);
+        error_log('FLASH SET: ' . json_encode([
+            'session_id' => session_id(),
+            'flash' => $_SESSION['flash'] ?? null
+        ], JSON_UNESCAPED_UNICODE));
         $this->go($url);
     }
 
@@ -90,6 +94,10 @@ final class BulkSmsController
         $accounts = $this->rows("SELECT id, panel_id, account_name, username, api_key, price FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
         $flash = get_flash();
+        error_log('FLASH GET: ' . json_encode([
+            'session_id' => session_id(),
+            'flash' => $flash
+        ], JSON_UNESCAPED_UNICODE));
         $csrf = csrf_token();
         $importPreview = $_SESSION['bulk_sms_import_preview'] ?? null;
         $NAV = 'ارسال پیامک انبوه';
