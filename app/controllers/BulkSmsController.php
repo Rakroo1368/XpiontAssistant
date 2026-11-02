@@ -153,12 +153,35 @@ final class BulkSmsController
         $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, description, created_by) VALUES (?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $phone = $normalized['phone'];
+
         $stmt->bind_param('issssi', $organizationId, $raw, $fullname, $phone, $description, $userId);
-        if (!$stmt->execute()) {
-            $message = $stmt->errno === 1062 ? 'این شماره قبلاً در همین گروه ثبت شده است.' : 'ثبت شماره ناموفق بود: ' . $stmt->error;
+
+        try {
+            if (!$stmt->execute()) {
+                $errno = $stmt->errno;
+                $stmt->close();
+
+                $message = $errno === 1062
+                    ? 'این شماره قبلاً در همین گروه ثبت شده است.'
+                    : 'ثبت شماره ناموفق بود. لطفاً دوباره تلاش کنید.';
+
+                $this->flashAndGo('error', $message);
+                return;
+            }
+        } catch (mysqli_sql_exception $e) {
+            $errno = (int)$e->getCode();
+            error_log('Bulk SMS numberStore: ' . $e->getMessage());
+
             $stmt->close();
+
+            $message = $errno === 1062
+                ? 'این شماره قبلاً در همین گروه ثبت شده است.'
+                : 'خطا در ثبت شماره. لطفاً دوباره تلاش کنید.';
+
             $this->flashAndGo('error', $message);
+            return;
         }
+
         $stmt->close();
         $this->flashAndGo('success', 'شماره به گروه اضافه شد.');
     }
