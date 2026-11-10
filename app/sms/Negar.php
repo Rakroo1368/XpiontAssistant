@@ -95,13 +95,37 @@ class Negar implements SmsProviderInterface
             ? $errorModel['message']
             : $this->getErrorMessage($errorCode);
 
+        // return [
+        //     'success' => ($errorCode === 0),
+        //     'message' => $message,
+        //     'code'    => $errorCode,
+        //     'sms_ids' => $data['references'] ?? [],
+        //     'credit'  => (float)($data['userInfo']['credit'] ?? 0),
+        //     'raw'     => $res['raw']
+        // ];
+        $references = array_values(array_map(
+            'strval',
+            $data['references'] ?? []
+        ));
+
         return [
             'success' => ($errorCode === 0),
             'message' => $message,
-            'code'    => $errorCode,
-            'sms_ids' => $data['references'] ?? [],
-            'credit'  => (float)($data['userInfo']['credit'] ?? 0),
-            'raw'     => $res['raw']
+            'code' => $errorCode,
+
+            // ساختار استاندارد مورد استفاده Worker
+            'references' => $references,
+            'reference_mapping_confirmed' =>
+            $errorCode === 0 && count($references) > 0,
+
+            // حفظ سازگاری با کدهای قبلی
+            'sms_ids' => $references,
+
+            'bulk_ids' => [],
+            'credit' => (float)($data['userInfo']['credit'] ?? 0),
+
+            'raw' => $res['raw'],
+            'data' => $data
         ];
     }
 

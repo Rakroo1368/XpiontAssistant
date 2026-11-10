@@ -684,3 +684,27 @@ function jalali_to_gregorian($jy, $jm, $jd, $mod = '')
   for ($gm = 0; $gm < 13 and $gd > $sal_a[$gm]; $gm++) $gd -= $sal_a[$gm];
   return ($mod == '') ? array($gy, $gm, $gd) : $gy . $mod . $gm . $mod . $gd;
 }
+function format_jalali_datetime($datetime, $separator = '/')
+{
+  if (empty($datetime)) {
+    return '-';
+  }
+
+  $timestamp = strtotime($datetime);
+
+  if ($timestamp === false) {
+    return '-';
+  }
+
+  $gy = (int)date('Y', $timestamp);
+  $gm = (int)date('m', $timestamp);
+  $gd = (int)date('d', $timestamp);
+
+  $jalali = gregorian_to_jalali($gy, $gm, $gd, $separator);
+
+  return sprintf(
+    '%s %s',
+    $jalali,
+    date('H:i:s', $timestamp)
+  );
+}

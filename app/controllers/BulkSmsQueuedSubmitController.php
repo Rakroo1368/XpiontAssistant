@@ -7,7 +7,10 @@ final class BulkSmsQueuedSubmitController
 {
     private mysqli $db;
 
-    public function __construct(mysqli $db) { $this->db = $db; }
+    public function __construct(mysqli $db)
+    {
+        $this->db = $db;
+    }
 
     private function redirect(string $type, string $message, string $url = '/bulk-sms'): void
     {
@@ -29,10 +32,9 @@ final class BulkSmsQueuedSubmitController
         $method = (string)($_POST['send_method'] ?? 'webservice');
         $message = trim((string)($_POST['message_text'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
-        $schedule = trim((string)($_POST['scheduled_at'] ?? ''));
-        $scheduledAt = $schedule === '' ? null : str_replace('T', ' ', $schedule) . (strlen($schedule) === 16 ? ':00' : '');
 
         try {
+            $scheduledAt = $this->resolveScheduledAt();
             if ($organizationId > 0) {
                 $start = max(1, (int)($_POST['recipient_start'] ?? 1));
                 $end = (int)($_POST['recipient_end'] ?? 0);
@@ -65,7 +67,9 @@ final class BulkSmsQueuedSubmitController
             }
 
             $result = (new BulkSmsCampaignService($this->db))->create($recipients, $message, [
-                'panel_id' => $panelId, 'sms_account_id' => $accountId, 'sender_number_id' => $senderId,
+                'panel_id' => $panelId,
+                'sms_account_id' => $accountId,
+                'sender_number_id' => $senderId,
             ], [
                 'organization_id' => $organizationId > 0 ? $organizationId : null,
                 'send_method' => $method,
@@ -79,5 +83,111 @@ final class BulkSmsQueuedSubmitController
         } catch (Throwable $e) {
             $this->redirect('error', 'ثبت کمپین ناموفق بود: ' . $e->getMessage());
         }
+    }
+    private function resolveScheduledAt(): ?string
+    {
+        $mode = (string)($_POST['schedule_mode'] ?? 'immediate');
+
+        // ارسال فوری: زمان‌بندی مشخصی ندارد
+        if ($mode === 'immediate') {
+            return null;
+        }
+
+        if ($mode !== 'scheduled') {
+            throw new InvalidArgumentException('نحوه ارسال معتبر نیست.');
+        }
+
+        $date = trim((string)($_POST['scheduled_date'] ?? ''));
+        $time = trim((string)($_POST['scheduled_time'] ?? ''));
+
+        // تاریخ شمسی با قالب YYYY/MM/DD
+        $date = str_replace(
+            ['-', '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'],
+            ['/', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+            $date
+        );
+
+        if (!preg_match('/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/', $date, $matches)) {
+            throw new InvalidArgumentException('فرمت تاریخ ارسال معتبر نیست.');
+        }
+
+        if (!preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time)) {
+            throw new InvalidArgumentException('ساعت ارسال معتبر نیست.');
+        }
+
+        $jy = (int)$matches[1];
+        $jm = (int)$matches[2];
+        $jd = (int)$matches[3];
+
+        // تبدیل تاریخ شمسی به میلادی
+        $gregorian = jalali_to_gregorian($jy, $jm, $jd, '-');
+
+        if (!is_string($gregorian)) {
+            throw new InvalidArgumentException('تاریخ ارسال معتبر نیست.');
+        }
+
+        $gregorianParts = explode('-', $gregorian);
+
+        if (
+            count($gregorianParts) !== 3 ||
+            !checkdate(
+                (int)$gregorianParts[1],
+                (int)$gregorianParts[2],
+                (int)$gregorianParts[0]
+            )
+        ) {
+            throw new InvalidArgumentException('تاریخ ارسال معتبر نیست.');
+        }
+
+        // استانداردسازی قالب تاریخ میلادی
+        $gregorian = sprintf(
+            '%04d-%02d-%02d',
+            (int)$gregorianParts[0],
+            (int)$gregorianParts[1],
+            (int)$gregorianParts[2]
+        );
+
+        // کنترل صحت واقعی تاریخ با تبدیل مجدد به شمسی
+        $checkDate = explode('-', $gregorian);
+        $backToJalali = gregorian_to_jalali(
+            (int)$checkDate[0],
+            (int)$checkDate[1],
+            (int)$checkDate[2],
+            '/'
+        );
+
+        $backParts = explode('/', str_replace('-', '/', $backToJalali));
+
+        if (
+            count($backParts) !== 3 ||
+            (int)$backParts[0] !== $jy ||
+            (int)$backParts[1] !== $jm ||
+            (int)$backParts[2] !== $jd
+        ) {
+            throw new InvalidArgumentException('تاریخ شمسی واردشده معتبر نیست.');
+        }
+
+        // زمان برنامه با منطقه زمانی تهران بررسی می‌شود
+        $timezone = new DateTimeZone('Asia/Tehran');
+
+        $scheduledDateTime = DateTimeImmutable::createFromFormat(
+            '!Y-m-d H:i',
+            $gregorian . ' ' . $time,
+            $timezone
+        );
+
+        if (!$scheduledDateTime) {
+            throw new InvalidArgumentException('تاریخ و ساعت ارسال معتبر نیست.');
+        }
+
+        $now = new DateTimeImmutable('now', $timezone);
+
+        if ($scheduledDateTime <= $now) {
+            throw new InvalidArgumentException(
+                'زمان ارسال باید از زمان فعلی جلوتر باشد.'
+            );
+        }
+
+        return $scheduledDateTime->format('Y-m-d H:i:s');
     }
 }

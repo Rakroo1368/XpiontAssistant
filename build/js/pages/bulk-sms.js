@@ -1,45 +1,300 @@
-(function(){
-  const tabs=[...document.querySelectorAll('[data-bulk-tab]')];
-  const panels=[...document.querySelectorAll('[data-bulk-panel]')];
-  tabs.forEach(tab=>tab.addEventListener('click',()=>{
-    tabs.forEach(t=>t.classList.toggle('active',t===tab));
-    panels.forEach(p=>p.classList.toggle('active',p.dataset.bulkPanel===tab.dataset.bulkTab));
-  }));
-  const panel=document.getElementById('bulkPanel'), account=document.getElementById('bulkAccount'), sender=document.getElementById('bulkSender');
-  function filterOptions(select,panelId,placeholder){
-    [...select.options].forEach((option,index)=>{
-      if(index===0){option.hidden=false;return;}
-      option.hidden=String(option.dataset.panel)!==String(panelId);
-      if(option.hidden && option.selected) select.value='';
+
+(function () {
+    // تب‌های صفحه
+    const tabs = [...document.querySelectorAll('[data-bulk-tab]')];
+    const panels = [...document.querySelectorAll('[data-bulk-panel]')];
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.toggle('active', t === tab));
+
+            panels.forEach(p => {
+                p.classList.toggle(
+                    'active',
+                    p.dataset.bulkPanel === tab.dataset.bulkTab
+                );
+            });
+        });
     });
-    if(!panelId) select.value='';
-    if(placeholder && select.options[0]) select.options[0].textContent=placeholder;
-  }
-  function updatePanel(){
-    const id=panel.value;
-    filterOptions(account,id,'انتخاب حساب پنل');
-    filterOptions(sender,id,'انتخاب سرشماره');
-    const selected=panel.options[panel.selectedIndex];
-    const method=document.getElementById('bulkMethod');
-    const fileOption=[...method.options].find(o=>o.value==='file');
-    if(fileOption) fileOption.disabled=!!selected && selected.dataset.class!=='mediana';
-    if(method.value==='file' && fileOption && fileOption.disabled) method.value='webservice';
-  }
-  if(panel){panel.addEventListener('change',updatePanel);updatePanel();}
-  const org=document.getElementById('bulkOrganization'), manual=document.getElementById('bulkManualWrap');
-  function updateManual(){if(manual)manual.style.display=org && org.value!=='0'?'none':'block';}
-  if(org){org.addEventListener('change',updateManual);updateManual();}
-  const message=document.getElementById('bulkMessage'), chars=document.getElementById('bulkCharCount'), segments=document.getElementById('bulkSegmentCount');
-  const faDigits=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-  function updateCounter(){
-    if(!message)return;
-    const text=message.value;
-    if(chars)chars.textContent=faDigits([...text].length)+' کاراکتر';
-    const gsm=/^[\x00-\x7F]*$/.test(text);
-    const length=[...text].length;
-    const size=gsm?(length<=160?160:153):(length<=70?70:67);
-    const count=Math.max(1,Math.ceil(length/size));
-    if(segments)segments.textContent='تعداد بخش تقریبی: '+faDigits(count);
-  }
-  if(message){message.addEventListener('input',updateCounter);updateCounter();}
+
+    // انتخاب پنل، حساب و سرشماره
+    const panel = document.getElementById('bulkPanel');
+    const account = document.getElementById('bulkAccount');
+    const sender = document.getElementById('bulkSender');
+
+    function filterOptions(select, panelId, placeholder) {
+        if (!select) return;
+
+        [...select.options].forEach((option, index) => {
+            if (index === 0) {
+                option.hidden = false;
+                return;
+            }
+
+            option.hidden = String(option.dataset.panel) !== String(panelId);
+
+            if (option.hidden && option.selected) {
+                select.value = '';
+            }
+        });
+
+        if (!panelId) select.value = '';
+
+        if (placeholder && select.options[0]) {
+            select.options[0].textContent = placeholder;
+        }
+    }
+
+    function updatePanel() {
+        if (!panel) return;
+
+        const id = panel.value;
+
+        filterOptions(account, id, 'انتخاب حساب پنل');
+        filterOptions(sender, id, 'انتخاب سرشماره');
+
+        const selected = panel.options[panel.selectedIndex];
+        const method = document.getElementById('bulkMethod');
+
+        if (!method) return;
+
+        const fileOption = [...method.options].find(
+            option => option.value === 'file'
+        );
+
+        if (fileOption) {
+            fileOption.disabled = !!selected &&
+                selected.dataset.class !== 'mediana';
+        }
+
+        if (method.value === 'file' && fileOption && fileOption.disabled) {
+            method.value = 'webservice';
+        }
+    }
+
+    if (panel) {
+        panel.addEventListener('change', updatePanel);
+        updatePanel();
+    }
+
+    // نمایش یا مخفی‌کردن ورود دستی شماره‌ها
+    const org = document.getElementById('bulkOrganization');
+    const manual = document.getElementById('bulkManualWrap');
+
+    function updateManual() {
+        if (manual) {
+            manual.style.display =
+                org && org.value !== '0' ? 'none' : 'block';
+        }
+    }
+
+    if (org) {
+        org.addEventListener('change', updateManual);
+        updateManual();
+    }
+
+    // شمارش کاراکتر و بخش‌های پیامک
+    const message = document.getElementById('bulkMessage');
+    const chars = document.getElementById('bulkCharCount');
+    const segments = document.getElementById('bulkSegmentCount');
+
+    const faDigits = n =>
+        String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+    function updateCounter() {
+        if (!message) return;
+
+        const text = message.value;
+
+        if (chars) {
+            chars.textContent = faDigits([...text].length) + ' کاراکتر';
+        }
+
+        const gsm = /^[\x00-\x7F]*$/.test(text);
+        const length = [...text].length;
+        const size = gsm
+            ? (length <= 160 ? 160 : 153)
+            : (length <= 70 ? 70 : 67);
+
+        const count = Math.max(1, Math.ceil(length / size));
+
+        if (segments) {
+            segments.textContent =
+                'تعداد بخش تقریبی: ' + faDigits(count);
+        }
+    }
+
+    if (message) {
+        message.addEventListener('input', updateCounter);
+        updateCounter();
+    }
+
+    // انتخاب ارسال فوری یا زمان‌بندی‌شده
+    const scheduleRadios = document.querySelectorAll(
+        'input[name="schedule_mode"]'
+    );
+
+    const scheduleFields = document.getElementById('bulkScheduleFields');
+    const scheduleDate = document.getElementById('bulkScheduledDate');
+    const scheduleTime = document.getElementById('bulkScheduledTime');
+
+    function updateScheduleMode() {
+        const selected = document.querySelector(
+            'input[name="schedule_mode"]:checked'
+        );
+
+        const isScheduled =
+            selected && selected.value === 'scheduled';
+
+        if (scheduleFields) {
+            scheduleFields.hidden = !isScheduled;
+        }
+
+        if (scheduleDate) {
+            scheduleDate.required = !!isScheduled;
+            scheduleDate.disabled = !isScheduled;
+        }
+
+        if (scheduleTime) {
+            scheduleTime.required = !!isScheduled;
+            scheduleTime.disabled = !isScheduled;
+        }
+
+        if (isScheduled) {
+            updateMinimumTime();
+        }
+    }
+
+    scheduleRadios.forEach(radio => {
+        radio.addEventListener('change', updateScheduleMode);
+    });
+
+    // تبدیل ارقام فارسی و عربی به انگلیسی
+    function normalizeDigits(value) {
+        return String(value)
+            .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+            .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    }
+
+    // یکسان‌سازی قالب تاریخ شمسی برای مقایسه
+    function normalizeDate(value) {
+        const parts = normalizeDigits(value)
+            .replace(/-/g, '/')
+            .split('/');
+
+        if (parts.length !== 3) return '';
+
+        const [year, month, day] = parts.map(Number);
+
+        if (
+            !year ||
+            month < 1 || month > 12 ||
+            day < 1 || day > 31
+        ) {
+            return '';
+        }
+
+        return [
+            String(year).padStart(4, '0'),
+            String(month).padStart(2, '0'),
+            String(day).padStart(2, '0')
+        ].join('/');
+    }
+
+    // تنظیم حداقل ساعت در صورت انتخاب امروز
+    function updateMinimumTime() {
+        if (!scheduleDate || !scheduleTime) return;
+
+        const selectedDate = normalizeDate(scheduleDate.value);
+        const today = normalizeDate(
+            scheduleDate.getAttribute('min') || ''
+        );
+
+        if (selectedDate && today && selectedDate === today) {
+            const now = new Date();
+
+            const minTime =
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0');
+
+            scheduleTime.min = minTime;
+
+            if (
+                scheduleTime.value &&
+                scheduleTime.value < minTime
+            ) {
+                scheduleTime.value = '';
+            }
+        } else {
+            scheduleTime.removeAttribute('min');
+        }
+    }
+
+    if (scheduleDate) {
+        scheduleDate.addEventListener('change', updateMinimumTime);
+        scheduleDate.addEventListener('jdp:change', updateMinimumTime);
+    }
+
+    if (scheduleTime) {
+        scheduleTime.addEventListener('change', updateMinimumTime);
+    }
+
+    updateScheduleMode();
+
+    // اعتبارسنجی نهایی قبل از ثبت کمپین
+    const bulkSendForm = document.getElementById('bulkSendForm');
+
+    if (bulkSendForm) {
+        bulkSendForm.addEventListener('submit', function (e) {
+            const selected = document.querySelector(
+                'input[name="schedule_mode"]:checked'
+            );
+
+            // ارسال فوری نیازی به بررسی تاریخ و ساعت ندارد
+            if (!selected || selected.value !== 'scheduled') {
+                return;
+            }
+
+            if (!scheduleDate || !scheduleTime) {
+                e.preventDefault();
+                alert('فیلدهای تاریخ و ساعت ارسال پیدا نشدند.');
+                return;
+            }
+
+            updateMinimumTime();
+
+            const selectedDate = normalizeDate(scheduleDate.value);
+            const today = normalizeDate(
+                scheduleDate.getAttribute('min') || ''
+            );
+
+            const selectedTime = scheduleTime.value;
+
+            if (!selectedDate || !selectedTime) {
+                e.preventDefault();
+                alert('تاریخ و ساعت ارسال را مشخص کنید.');
+                return;
+            }
+
+            if (!today) {
+                e.preventDefault();
+                alert('تاریخ امروز قابل تشخیص نیست. صفحه را دوباره بارگذاری کنید.');
+                return;
+            }
+
+            if (selectedDate < today) {
+                e.preventDefault();
+                alert('تاریخ ارسال نمی‌تواند در گذشته باشد.');
+                return;
+            }
+
+            if (
+                selectedDate === today &&
+                selectedTime < scheduleTime.min
+            ) {
+                e.preventDefault();
+                alert('ساعت ارسال نمی‌تواند از زمان فعلی عقب‌تر باشد.');
+            }
+        });
+    }
 })();

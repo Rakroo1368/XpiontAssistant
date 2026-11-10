@@ -31,8 +31,15 @@ final class BulkSmsQueueRepository
                 foreach ($phones as $phone) {
                     $phone = (string)$phone;
                     $link->bind_param('iis', $queueId, $dispatchId, $phone);
+
                     if (!$link->execute()) {
                         throw new RuntimeException('اتصال گیرنده به صف ناموفق بود: ' . $link->error);
+                    }
+
+                    if ($link->affected_rows !== 1) {
+                        throw new RuntimeException(
+                            'گزارش گیرنده به صف متصل نشد یا بیش از یک گزارش پیدا شد: ' . $phone
+                        );
                     }
                 }
             }

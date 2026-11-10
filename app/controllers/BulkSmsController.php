@@ -81,6 +81,12 @@ final class BulkSmsController
             FROM sms_bulk_organizations o
             LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
             GROUP BY o.id ORDER BY o.id DESC");
+        $countResult = $this->rows("
+    SELECT COUNT(*) AS total
+    FROM sms_bulk_numbers
+");
+
+        $totalNumbers = (int)($countResult[0]['total'] ?? 0);
         $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
             n.source, o.organization_name
             FROM sms_bulk_numbers n JOIN sms_bulk_organizations o ON o.id=n.organization_id
@@ -446,6 +452,8 @@ final class BulkSmsController
 
     public function dispatchDetail(): void
     {
+        $userId = $_SESSION['user_id'];
+        $user_info = current_user();
         $this->guard('view_bulk_sms_reports');
         $id = (int)($_GET['id'] ?? 0);
         $dispatch = $this->one("SELECT d.*, o.organization_name, p.panel_name FROM sms_bulk_dispatches d

@@ -75,7 +75,9 @@ final class BulkSmsQueueWorker
                 $path = $this->makeCsv($phones);
                 try {
                     $result = $provider->send($phones, (string)$dispatch['message_text'], (string)$dispatch['sender_number'], [
-                        'method' => 'file', 'file_path' => $path, 'timeout' => 240,
+                        'method' => 'file',
+                        'file_path' => $path,
+                        'timeout' => 240,
                     ]);
                 } finally {
                     if (is_file($path)) {
@@ -88,25 +90,85 @@ final class BulkSmsQueueWorker
                 ]);
             }
 
+            // $success = !empty($result['success']);
+            // $safeRetry = array_key_exists('safe_to_retry', $result) && $result['safe_to_retry'] === true;
+            // $bulkIds = array_values(array_map('strval', $result['bulk_ids'] ?? []));
+            // $references = array_values(array_map('strval', $result['references'] ?? []));
+            // // $mapping = !empty($result['reference_mapping_confirmed']) && count($references) === count($reports);
+            // $mapping =
+            //     !empty($result['reference_mapping_confirmed'])
+            //     && count($references) === count($reports)
+            //     && count($references) === count(array_unique($references));
             $success = !empty($result['success']);
-            $safeRetry = array_key_exists('safe_to_retry', $result) && $result['safe_to_retry'] === true;
-            $bulkIds = array_values(array_map('strval', $result['bulk_ids'] ?? []));
-            $references = array_values(array_map('strval', $result['references'] ?? []));
-            $mapping = !empty($result['reference_mapping_confirmed']) && count($references) === count($reports);
+
+            $safeRetry = array_key_exists('safe_to_retry', $result)
+                && $result['safe_to_retry'] === true;
+
+            $bulkIds = array_values(
+                array_map('strval', $result['bulk_ids'] ?? [])
+            );
+
+            $recipientReferences = $result['recipient_references'] ?? [];
+
+            $mapping = false;
+
+            // بررسی صحت ارتباط شماره و شناسه
+            if (
+                $success
+                && !empty($result['reference_mapping_confirmed'])
+                && is_array($recipientReferences)
+                && count($recipientReferences) === count($reports)
+            ) {
+                $mapping = true;
+
+                $usedReferences = [];
+
+                foreach ($reports as $i => $report) {
+                    $item = $recipientReferences[$i] ?? null;
+
+                    if (
+                        !is_array($item)
+                        || !isset($item['phone'], $item['reference'])
+                        || (string)$item['phone'] !== (string)$report['recipient_number']
+                        || (string)$item['reference'] === ''
+                        || isset($usedReferences[(string)$item['reference']])
+                    ) {
+                        $mapping = false;
+                        break;
+                    }
+
+                    $usedReferences[(string)$item['reference']] = true;
+                }
+            }
+
+            $providerId = count($bulkIds) === 1
+                ? $bulkIds[0]
+                : null;
             $providerId = count($bulkIds) === 1 ? $bulkIds[0] : null;
 
             $this->db->begin_transaction();
             $update = $this->db->prepare("UPDATE sms_bulk_message_reports
-                SET status=?, provider_bulk_id=?, provider_reference=?, error_message=?, provider_response=?, attempt_count=attempt_count+1
-                WHERE queue_id=?");
+            SET status=?, provider_bulk_id=?, provider_reference=?, error_message=?, provider_response=?, attempt_count=attempt_count+1
+            WHERE id=? AND queue_id=?");
             $untrackableSuccess = $success && (($selected['class_name'] === 'negar' && !$mapping) || ($selected['class_name'] === 'mediana' && !$providerId));
             $status = !$success ? ($safeRetry ? 'failed' : 'unknown') : ($untrackableSuccess ? 'unknown' : 'submitted');
             $error = !$success ? (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص') : ($untrackableSuccess ? 'پذیرش درخواست قطعی است، اما شناسه قابل پیگیری به دست نیامد؛ بررسی دستی لازم است' : null);
             $response = json_encode($result['data'] ?? $result['raw'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             foreach ($reports as $i => $report) {
-                $ref = $mapping ? ($references[$i] ?? null) : null;
+                $ref = $mapping
+                    ? (string)$recipientReferences[$i]['reference']
+                    : null;
                 $reportId = (int)$report['id'];
-                $update->bind_param('sssssi', $status, $providerId, $ref, $error, $response, $reportId);
+                $update->bind_param(
+                    'sssssii',
+                    $status,
+                    $providerId,
+                    $ref,
+                    $error,
+                    $response,
+                    $reportId,
+                    $queueId
+                );
                 if (!$update->execute()) {
                     throw new RuntimeException('ثبت نتیجه گیرنده ناموفق بود: ' . $update->error);
                 }
@@ -226,6 +288,6 @@ final class BulkSmsQueueWorker
         $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
         $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
         $hex = bin2hex($bytes);
-        return substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
+        return substr($hex, 0, 8) . '-' . substr($hex, 8, 4) . '-' . substr($hex, 12, 4) . '-' . substr($hex, 16, 4) . '-' . substr($hex, 20);
     }
 }

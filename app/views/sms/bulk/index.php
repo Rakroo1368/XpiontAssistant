@@ -1,5 +1,12 @@
 <?php
 require_once BASE_PATH . '/app/views/includes/header.php';
+$todayJalali = gregorian_to_jalali(
+  date('Y'),
+  date('m'),
+  date('d'),
+  '/'
+);
+
 function bulk_h($value): string
 {
   return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -17,6 +24,7 @@ $statusLabels = [
   'unknown' => 'نامشخص'
 ];
 ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/pages/bulk-sms.css">
 <div class="bulk-sms-page" dir="rtl">
     <div class="bulk-hero">
@@ -43,7 +51,8 @@ $statusLabels = [
     <?php endif; ?>
     <div class="bulk-stats">
         <div><span>گروه مخاطبان</span><strong><?= count($organizations) ?></strong></div>
-        <div><span>شماره‌های ثبت‌شده</span><strong><?= count($numbers) ?> <small>(نمایش حداکثر ۲۵۰)</small></strong>
+        <div><span>شماره‌های ثبت‌شده</span><strong><?= number_format($totalNumbers) ?> <small>(نمایش حداکثر
+                    ۲۵۰)</small></strong>
         </div>
         <div><span>عملیات اخیر</span><strong><?= count($dispatches) ?></strong></div>
     </div>
@@ -51,7 +60,8 @@ $statusLabels = [
     <div class="bulk-card" id="bulkImportPreview" style="margin: 18px 0; border: 2px solid #0d6efd;">
         <h2><i class="fa fa-clipboard-check"></i> پیش‌نمایش درون‌ریزی مخاطبان</h2>
         <p>فایل: <strong><?= bulk_h($importPreview['filename'] ?? '') ?></strong> | گروه مقصد:
-            <strong><?= bulk_h($importPreview['organization_name'] ?? '') ?></strong></p>
+            <strong><?= bulk_h($importPreview['organization_name'] ?? '') ?></strong>
+        </p>
         <p>ستون شماره: <strong><?= bulk_h($importPreview['phone_column'] ?? '') ?></strong>
             | ستون نام: <strong><?= bulk_h($importPreview['fullname_column'] ?? 'وجود ندارد') ?></strong></p>
         <div class="bulk-stats">
@@ -206,7 +216,37 @@ $statusLabels = [
                 <label>شرح کمپین<input name="description" maxlength="500"></label>
                 <label>از ردیف مخاطب<input type="number" name="recipient_start" min="1" value="1"></label>
                 <label>تا ردیف مخاطب<input type="number" name="recipient_end" min="0"></label>
-                <label>زمان ارسال<input type="datetime-local" name="scheduled_at"></label>
+
+                <div class="bulk-schedule-box bulk-wide-label">
+                    <label>نحوه ارسال</label>
+
+                    <div class="bulk-schedule-options">
+                        <label>
+                            <input type="radio" name="schedule_mode" value="immediate" checked>
+                            ارسال فوری
+                        </label>
+
+                        <label>
+                            <input type="radio" name="schedule_mode" value="scheduled">
+                            زمان‌بندی ارسال
+                        </label>
+                    </div>
+
+                    <div id="bulkScheduleFields" hidden>
+                        <div class="bulk-form-grid">
+                            <label>
+                                تاریخ ارسال
+                                <input type="text" name="scheduled_date" id="bulkScheduledDate" data-jdp
+                                    min="<?= bulk_h($todayJalali) ?>" placeholder="۱۴۰۵/۰۸/۱۱" autocomplete="off">
+                            </label>
+
+                            <label>
+                                ساعت ارسال
+                                <input type="time" name="scheduled_time" id="bulkScheduledTime" value="09:00">
+                            </label>
+                        </div>
+                    </div>
+                </div>
                 <label class="bulk-wide-label">متن پیامک
                     <textarea name="message_text" id="bulkMessage" rows="5" maxlength="3000" required
                         placeholder="متن پیامک را اینجا بنویسید..."></textarea>
@@ -363,7 +403,7 @@ $statusLabels = [
                     <tbody>
                         <?php foreach ($dispatches as $dispatch): ?><tr>
                             <td>#<?= (int)$dispatch['id'] ?></td>
-                            <td><?= bulk_h($dispatch['created_at']) ?></td>
+                            <td><?= bulk_h(format_jalali_datetime($dispatch['created_at'])) ?></td>
                             <td><?= bulk_h($dispatch['organization_name'] ?? 'شماره دستی') ?></td>
                             <td><?= bulk_h($dispatch['panel_name'] ?? '-') ?></td>
                             <td><?= (int)$dispatch['recipient_count'] ?></td>
@@ -383,5 +423,19 @@ $statusLabels = [
         </div>
     </section>
 </div>
+
+
+<link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
+
+<script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
+
+<script>
+jalaliDatepicker.startWatch({
+    minDate: "attr",
+    maxDate: "attr"
+});
+</script>
+
 <script src="<?= BASE_URL ?>build/js/pages/bulk-sms.js"></script>
+
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

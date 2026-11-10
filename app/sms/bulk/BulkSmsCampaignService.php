@@ -128,12 +128,21 @@ final class BulkSmsCampaignService
         if ($value === null || trim((string)$value) === '') {
             return null;
         }
-        $date = DateTime::createFromFormat('Y-m-d H:i:s', (string)$value);
+        $timezone = new DateTimeZone('Asia/Tehran');
+
+        $date = DateTime::createFromFormat(
+            '!Y-m-d H:i:s',
+            (string)$value,
+            $timezone
+        );
+
+        $now = new DateTimeImmutable('now', $timezone);
         $errors = DateTime::getLastErrors();
         if (!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d H:i:s') !== $value) {
             throw new InvalidArgumentException('تاریخ زمان‌بندی معتبر نیست');
         }
-        if ($date->getTimestamp() <= time()) {
+
+        if ($date->getTimestamp() <= $now->getTimestamp()) {
             throw new InvalidArgumentException('زمان زمان‌بندی باید در آینده باشد');
         }
         return $date->format('Y-m-d H:i:s');
