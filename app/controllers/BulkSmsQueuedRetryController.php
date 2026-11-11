@@ -26,7 +26,10 @@ final class BulkSmsQueuedRetryController
 
             $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
                 FROM sms_bulk_message_reports
-                WHERE dispatch_id=? AND status IN ('failed','blacklisted','not_sent') ORDER BY id");
+                WHERE dispatch_id=? AND (
+                    status IN ('failed','blacklisted','not_sent')
+                    OR (status='unknown' AND error_message LIKE 'Could not resolve host:%')
+                ) ORDER BY id");
             $stmt->bind_param('i', $id);
             $stmt->execute();
             $recipients = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
