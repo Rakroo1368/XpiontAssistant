@@ -434,7 +434,31 @@ final class BulkSmsController
         $id = (int)($_POST['dispatch_id'] ?? 0);
         try {
             $result = (new BulkSmsReportSyncService($this->db))->sync($id);
-            $this->flashAndGo('success', 'همگام‌سازی گزارش انجام شد؛ تعداد به‌روزرسانی: ' . (int)($result['updated'] ?? 0), '/bulk-sms/dispatch?id=' . $id);
+            $updated = (int)($result['updated'] ?? $result['updated_recipients'] ?? 0);
+
+            if (empty($result['success'])) {
+                $errors = $result['errors'] ?? [];
+                $messages = [];
+                foreach (array_slice($errors, 0, 3) as $error) {
+                    if (!empty($error['message'])) {
+                        $messages[] = (string)$error['message'];
+                    }
+                }
+                $errorSummary = $messages
+                    ? ' جزئیات: ' . implode('؛ ', $messages)
+                    : ' برخی وضعیت‌ها از پنل دریافت نشدند.';
+                $this->flashAndGo(
+                    'error',
+                    'همگام‌سازی کامل نشد؛ تعداد به‌روزرسانی: ' . $updated . '.' . $errorSummary,
+                    '/bulk-sms/dispatch?id=' . $id
+                );
+            }
+
+            $this->flashAndGo(
+                'success',
+                'همگام‌سازی گزارش انجام شد؛ تعداد به‌روزرسانی: ' . $updated,
+                '/bulk-sms/dispatch?id=' . $id
+            );
         } catch (Throwable $e) {
             $this->flashAndGo('error', 'همگام‌سازی گزارش ناموفق بود: ' . $e->getMessage(), '/bulk-sms/dispatch?id=' . $id);
         }
