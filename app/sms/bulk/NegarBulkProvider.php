@@ -38,6 +38,7 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
         ]);
         $raw = curl_exec($ch);
         $curlError = curl_error($ch);
+        $curlErrno = curl_errno($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
         $data = is_string($raw) ? json_decode($raw, true) : null;
@@ -50,6 +51,7 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
             'data' => is_array($data) ? $data : null,
             'raw' => is_string($raw) ? $raw : null,
             'curl_error' => $curlError ?: null,
+            'curl_errno' => $curlErrno,
         ];
     }
 
@@ -146,7 +148,9 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
 
         return [
             'success' => $result['success'],
-            'safe_to_retry' => false,
+            // These cURL errors occur before an HTTP request can reach the provider.
+            // Do not auto-retry response timeouts or other ambiguous transport failures.
+            'safe_to_retry' => in_array((int)($result['curl_errno'] ?? 0), [5, 6, 7], true),
             'http_code' => $result['http_code'],
             'provider_error_code' => $result['error_code'],
             'references' => $references,
