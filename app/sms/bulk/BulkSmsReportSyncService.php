@@ -49,7 +49,16 @@ final class BulkSmsReportSyncService
         $errors = [];
 
         if ($selection['class_name'] === 'mediana') {
-            foreach (array_values(array_unique(array_map('strval', $providerBulkIds))) as $bulkId) {
+            $providerBulkIds = array_values(array_filter(
+                array_unique(array_map('strval', $providerBulkIds)),
+                static fn(string $id): bool => $id !== ''
+            ));
+
+            if (!$providerBulkIds) {
+                $errors[] = ['message' => 'شناسه بالک مدیانا هنوز برای این عملیات ثبت نشده است؛ ابتدا اجرای صف را بررسی کنید.'];
+            }
+
+            foreach ($providerBulkIds as $bulkId) {
                 $page = 1;
                 do {
                     $response = $provider->getBulkRecipients($bulkId, $page, $perPage);
