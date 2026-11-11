@@ -1,7 +1,6 @@
 <?php
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsPhoneNormalizer.php';
-require_once BASE_PATH . '/app/sms/bulk/BulkSmsDispatchService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsCampaignService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsCsvImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsExcelImportService.php';
@@ -407,49 +406,6 @@ final class BulkSmsController
         $this->flashAndGo('success', 'پیش‌نمایش لغو شد؛ هیچ شماره‌ای ثبت نشد.');
     }
 
-    public function send(): void
-    {
-        $this->guard('send_bulk_sms');
-        $this->csrf();
-        $organizationId = (int)($_POST['organization_id'] ?? 0);
-        $panelId = (int)($_POST['panel_id'] ?? 0);
-        $accountId = (int)($_POST['sms_account_id'] ?? 0);
-        $senderId = (int)($_POST['sender_number_id'] ?? 0);
-        $method = (string)($_POST['send_method'] ?? 'webservice');
-        $message = trim((string)($_POST['message_text'] ?? ''));
-        if ($message === '') {
-            $this->flashAndGo('error', 'متن پیامک الزامی است.');
-        }
-        try {
-            if ($organizationId > 0) {
-                $recipients = $this->rows("SELECT id AS bulk_number_id, normalized_phone AS phone, fullname FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1 ORDER BY id", 'i', [$organizationId]);
-            } else {
-                $recipients = [];
-                foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
-                    if (trim($phone) !== '') {
-                        $normalized = BulkSmsPhoneNormalizer::normalize(trim($phone));
-                        if ($normalized['valid']) {
-                            $recipients[] = ['phone' => $normalized['phone']];
-                        }
-                    }
-                }
-            }
-            $service = new BulkSmsDispatchService($this->db);
-            $result = $service->createAndSend($recipients, $message, [
-                'panel_id' => $panelId,
-                'sms_account_id' => $accountId,
-                'sender_number_id' => $senderId,
-            ], [
-                'organization_id' => $organizationId > 0 ? $organizationId : null,
-                'send_method' => $method,
-                'created_by' => (int)($_SESSION['user_id'] ?? 0),
-            ]);
-            $this->flashAndGo('success', 'درخواست ارسال ثبت شد. شناسه عملیات: ' . $result['dispatch_id'] . ' | وضعیت: ' . $result['status'], '/bulk-sms/dispatch?id=' . $result['dispatch_id']);
-        } catch (Throwable $e) {
-            $this->flashAndGo('error', 'ارسال انجام نشد: ' . $e->getMessage());
-        }
-    }
-
     public function dispatchDetail(): void
     {
         $userId = $_SESSION['user_id'];
@@ -484,36 +440,4 @@ final class BulkSmsController
         }
     }
 
-    public function retryFailed(): void
-    {
-        $this->guard('retry_bulk_sms');
-        $this->csrf();
-        $id = (int)($_POST['dispatch_id'] ?? 0);
-        $senderId = (int)($_POST['sender_number_id'] ?? 0);
-        try {
-            $original = $this->one("SELECT * FROM sms_bulk_dispatches WHERE id=?", 'i', [$id]);
-            if (!$original) {
-                throw new InvalidArgumentException('عملیات اصلی پیدا نشد.');
-            }
-            $recipients = $this->rows("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname FROM sms_bulk_message_reports
-                WHERE dispatch_id=? AND status IN ('failed','blacklisted','not_sent') ORDER BY id", 'i', [$id]);
-            if (!$recipients) {
-                throw new InvalidArgumentException('گیرنده ناموفق یا مسدود برای تلاش مجدد وجود ندارد.');
-            }
-            $result = (new BulkSmsDispatchService($this->db))->createAndSend(
-                $recipients,
-                (string)$original['message_text'],
-                ['panel_id' => (int)$original['panel_id'], 'sms_account_id' => (int)$original['sms_account_id'], 'sender_number_id' => $senderId],
-                [
-                    'organization_id' => $original['organization_id'] ? (int)$original['organization_id'] : null,
-                    'send_method' => (string)$original['send_method'],
-                    'created_by' => (int)($_SESSION['user_id'] ?? 0),
-                    'retry_of_dispatch_id' => $id
-                ]
-            );
-            $this->flashAndGo('success', 'ارسال مجدد انجام شد. شناسه عملیات جدید: ' . $result['dispatch_id'], '/bulk-sms/dispatch?id=' . $result['dispatch_id']);
-        } catch (Throwable $e) {
-            $this->flashAndGo('error', 'ارسال مجدد ناموفق بود: ' . $e->getMessage(), '/bulk-sms/dispatch?id=' . $id);
-        }
-    }
 }
