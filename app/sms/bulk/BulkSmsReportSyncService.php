@@ -83,6 +83,10 @@ final class BulkSmsReportSyncService
                     $reference = (string)$item['provider_reference'];
                     $state = $states['items'][$reference] ?? null;
                     if (!$state || empty($state['success'])) {
+                        $errors[] = [
+                            'reference' => $reference,
+                            'message' => $state['message'] ?? 'وضعیت این شناسه از نگار دریافت نشد',
+                        ];
                         continue;
                     }
                     $this->updateRecipient(
@@ -109,7 +113,14 @@ final class BulkSmsReportSyncService
             $stmt->close();
         }
 
-        return ['success' => empty($errors), 'dispatch_id' => $dispatchId, 'updated_recipients' => $updated, 'errors' => $errors];
+        return [
+            'success' => empty($errors),
+            'dispatch_id' => $dispatchId,
+            // Keep the original key for compatibility and expose the key used by the controller.
+            'updated' => $updated,
+            'updated_recipients' => $updated,
+            'errors' => $errors,
+        ];
     }
 
     private function extractRecipientRows(array $data): array
@@ -218,10 +229,11 @@ final class BulkSmsReportSyncService
 
         $countsStmt = $this->db->prepare("SELECT
             COUNT(*) AS total_count,
-            SUM(status IN ('pending','processing','submitted','sent','unknown')) AS active_count,
+            SUM(status IN ('pending','processing','submitted','sent')) AS active_count,
             SUM(status = 'delivered') AS delivered_count,
             SUM(status IN ('failed','not_sent','cancelled')) AS failed_count,
-            SUM(status = 'blacklisted') AS blacklisted_count
+            SUM(status = 'blacklisted') AS blacklisted_count,
+            SUM(status = 'unknown') AS unknown_count
             FROM sms_bulk_message_reports WHERE dispatch_id = ?");
         if (!$countsStmt) {
             throw new RuntimeException('آماده‌سازی بررسی تکمیل عملیات ناموفق بود: ' . $this->db->error);
@@ -236,9 +248,12 @@ final class BulkSmsReportSyncService
         $delivered = (int)($counts['delivered_count'] ?? 0);
         $failed = (int)($counts['failed_count'] ?? 0);
         $blacklisted = (int)($counts['blacklisted_count'] ?? 0);
+        $unknown = (int)($counts['unknown_count'] ?? 0);
 
         if ($total > 0 && $active === 0) {
-            if ($failed === $total) {
+            if ($unknown === $total) {
+                $newStatus = 'unknown';
+            } elseif ($failed + $blacklisted === $total) {
                 $newStatus = 'failed';
             } elseif ($delivered === $total) {
                 $newStatus = 'completed';
