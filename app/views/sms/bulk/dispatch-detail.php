@@ -22,8 +22,10 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
     <div class="bulk-stats">
         <div><span>کل گیرندگان</span><strong><?= (int)$dispatch['recipient_count'] ?></strong></div>
         <div><span>ارسال‌شده به پنل</span><strong><?= (int)$dispatch['submitted_count'] ?></strong></div>
-        <div><span>ناموفق / نامشخص</span><strong><?= (int)$dispatch['failed_count'] ?> /
-                <?= (int)$dispatch['unknown_count'] ?></strong></div>
+        <div><span>تحویل‌شده</span><strong><?= (int)$dispatch['delivered_count'] ?></strong></div>
+        <div><span>ناموفق</span><strong><?= (int)$dispatch['failed_count'] ?></strong></div>
+        <div><span>مسدود</span><strong><?= (int)$dispatch['blacklisted_count'] ?></strong></div>
+        <div><span>نامشخص</span><strong><?= (int)$dispatch['unknown_count'] ?></strong></div>
     </div>
     <div class="bulk-card">
         <h2>اطلاعات عملیات</h2>
