@@ -98,7 +98,6 @@ switch ($uri) {
         break;
     // Legacy URL kept for compatibility; retries must always enter the queue.
     case 'bulk-sms/retry':
-    case 'bulk-sms/retry-queued':
         require_once BASE_PATH . '/app/controllers/BulkSmsQueuedRetryController.php';
         (new BulkSmsQueuedRetryController($mysqli))->retry();
         break;
