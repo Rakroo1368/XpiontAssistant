@@ -87,6 +87,7 @@ final class BulkSmsQueuedRetryController
                           INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
                           WHERE rd.retry_of_dispatch_id = r.dispatch_id
                             AND rr.recipient_number = r.recipient_number
+                            AND rr.status NOT IN ('failed','not_sent','blacklisted','cancelled')
                       )
                     ORDER BY r.id FOR UPDATE");
             } elseif ($retryType === 'blacklisted') {
@@ -99,6 +100,7 @@ final class BulkSmsQueuedRetryController
                           INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
                           WHERE rd.retry_of_dispatch_id = r.dispatch_id
                             AND rr.recipient_number = r.recipient_number
+                            AND rr.status NOT IN ('failed','not_sent','blacklisted','cancelled')
                       )
                     ORDER BY r.id");
             } elseif ($retryType === 'connection') {
@@ -117,6 +119,7 @@ final class BulkSmsQueuedRetryController
                           INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
                           WHERE rd.retry_of_dispatch_id = r.dispatch_id
                             AND rr.recipient_number = r.recipient_number
+                            AND rr.status NOT IN ('failed','not_sent','blacklisted','cancelled')
                       )
                     ORDER BY r.id");
             } else {
@@ -138,6 +141,7 @@ final class BulkSmsQueuedRetryController
                           INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
                           WHERE rd.retry_of_dispatch_id = r.dispatch_id
                             AND rr.recipient_number = r.recipient_number
+                            AND rr.status NOT IN ('failed','not_sent','blacklisted','cancelled')
                       )
                     ORDER BY r.id");
             }
