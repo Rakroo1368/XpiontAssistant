@@ -422,7 +422,7 @@ final class BulkSmsController
         $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
         $retryCounts = $this->one("SELECT
             SUM(status='blacklisted') AS blacklisted,
-            SUM(status='sent') AS sent,
+            SUM(status='sent' AND sent_at IS NOT NULL AND sent_at <= NOW() - INTERVAL 15 MINUTE) AS sent,
             SUM(status IN ('failed','not_sent')) AS failed,
             SUM(status='unknown' AND error_message LIKE 'Could not resolve host:%') AS connection
             FROM sms_bulk_message_reports WHERE dispatch_id=?", 'i', [$id]) ?? [];
