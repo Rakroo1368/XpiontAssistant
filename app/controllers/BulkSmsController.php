@@ -420,6 +420,7 @@ final class BulkSmsController
         }
         $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
         $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
+        $pendingQueueCount = (int)($this->one("SELECT COUNT(*) AS total FROM sms_bulk_queue WHERE dispatch_id=? AND status='pending'", 'i', [$id])['total'] ?? 0);
         $retryCounts = $this->one("SELECT
             SUM(status='blacklisted') AS blacklisted,
             SUM(status='sent' AND sent_at IS NOT NULL AND sent_at <= NOW() - INTERVAL 15 MINUTE) AS sent,
