@@ -40,24 +40,48 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
             <div><b>شرح:</b> <?= bulk_detail_h($dispatch['description'] ?? '-') ?></div>
         </div>
         <div class="bulk-warning"><b>متن پیام:</b><br><?= nl2br(bulk_detail_h($dispatch['message_text'])) ?></div>
-        <div class="d-flex flex-wrap gap-2">
-            <form method="post" action="/bulk-sms/reports/sync"><input type="hidden" name="_csrf_token"
-                    value="<?= bulk_detail_h($csrf) ?>"><input type="hidden" name="dispatch_id"
-                    value="<?= (int)$dispatch['id'] ?>"><button class="btn btn-outline-primary">به‌روزرسانی وضعیت از
-                    پنل</button></form>
-            <form method="post" action="/bulk-sms/retry-queued" class="d-flex flex-wrap gap-2"
-                onsubmit="return confirm('ارسال مجدد گیرندگان ناموفق/مسدود با سرشماره انتخابی انجام شود؟')">
-                <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>"><input type="hidden"
-                    name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
-                <select name="sender_number_id" required>
-                    <option value="">سرشماره برای ارسال مجدد</option>
-                    <?php foreach ($senders as $sender): if ((int)$sender['panel_id'] === (int)$dispatch['panel_id']): ?>
-                    <option value="<?= (int)$sender['id'] ?>"><?= bulk_detail_h($sender['number']) ?></option>
-                    <?php endif;
-                    endforeach; ?>
-                </select>
-                <button class="btn btn-warning">ارسال مجدد ناموفق‌ها</button>
+        <div class="d-flex flex-column gap-3">
+            <form method="post" action="/bulk-sms/reports/sync">
+                <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
+                <input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
+                <button class="btn btn-outline-primary">به‌روزرسانی وضعیت از پنل</button>
             </form>
+            <?php
+            $retryGroups = [
+                ['type' => 'blacklisted', 'label' => 'ارسال مجدد گیرندگان مسدود', 'count' => (int)($retryCounts['blacklisted'] ?? 0), 'warning' => 'این گروه فقط برای سرشماره خدماتی جایگزین است.'],
+                ['type' => 'sent_stale', 'label' => 'ارسال مجدد وضعیت‌های sent مانده', 'count' => (int)($retryCounts['sent'] ?? 0), 'warning' => 'فقط گیرندگانی که حداقل ۱۵ دقیقه از زمان ثبت sent آن‌ها گذشته باشد و استعلام تازه همچنان sent برگرداند، وارد صف می‌شوند. تحویل‌شده‌ها هرگز انتخاب نمی‌شوند.'],
+                ['type' => 'connection', 'label' => 'ارسال مجدد خطاهای قطعی اتصال', 'count' => (int)($retryCounts['connection'] ?? 0), 'warning' => 'فقط خطای قطعی DNS با پیام Could not resolve host انتخاب می‌شود.'],
+                ['type' => 'failed', 'label' => 'ارسال مجدد ناموفق‌ها', 'count' => (int)($retryCounts['failed'] ?? 0), 'warning' => 'فقط وضعیت‌های failed و not_sent انتخاب می‌شوند.'],
+            ];
+            ?>
+            <?php foreach ($retryGroups as $group): ?>
+            <form method="post" action="/bulk-sms/retry-queued" class="d-flex flex-wrap align-items-center gap-2 border rounded p-2"
+                onsubmit="return confirm('<?= bulk_detail_h($group['label']) ?>؛ عملیات در صف جدید ثبت می‌شود. ادامه می‌دهید؟')">
+                <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
+                <input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
+                <input type="hidden" name="retry_type" value="<?= bulk_detail_h($group['type']) ?>">
+                <div class="me-2">
+                    <strong><?= bulk_detail_h($group['label']) ?></strong>
+                    <span class="badge bg-secondary"><?= $group['count'] ?></span>
+                    <div class="small text-muted"><?= bulk_detail_h($group['warning']) ?></div>
+                </div>
+                <?php if ($group['type'] === 'sent_stale'): ?>
+                <label class="small text-danger">
+                    <input type="checkbox" name="confirm_duplicate_risk" value="1" required>
+                    احتمال ارسال تکراری را می‌پذیرم؛ پس از استعلام تازه، اگر وضعیت همچنان sent باشد ادامه می‌دهم.
+                </label>
+                <?php endif; ?>
+                <select name="sender_number_id" required>
+                    <option value="">انتخاب سرشماره</option>
+                    <?php foreach ($senders as $sender): ?>
+                    <?php if ($group['type'] !== 'blacklisted' || (int)$sender['id'] !== (int)$dispatch['sender_number_id']): ?>
+                    <option value="<?= (int)$sender['id'] ?>"><?= bulk_detail_h($sender['number']) ?></option>
+                    <?php endif; ?>
+                    <?php endforeach; ?>
+                </select>
+                <button class="btn btn-warning" <?= $group['count'] < 1 ? 'disabled' : '' ?>>ثبت در صف جدید</button>
+            </form>
+            <?php endforeach; ?>
         </div>
         <?php if (!empty($dispatch['last_error'])): ?><div class="alert alert-warning mt-3">
             <?= bulk_detail_h($dispatch['last_error']) ?></div><?php endif; ?>
