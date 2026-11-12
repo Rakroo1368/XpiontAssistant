@@ -140,7 +140,12 @@ final class BulkSmsQueuedRetryController
                 $retryTransaction = false;
             }
             if ($reportLockHeld && $reportSyncService instanceof BulkSmsReportSyncService) {
-                $reportSyncService->releaseDispatchLock($id);
+                try {
+                    $reportSyncService->releaseDispatchLock($id);
+                } catch (Throwable $lockError) {
+                    // The campaign is already committed; do not report a false retry failure.
+                    error_log('Bulk SMS report lock release failed after retry commit for dispatch #' . $id . ': ' . $lockError->getMessage());
+                }
                 $reportLockHeld = false;
             }
             set_flash('success', 'ارسال مجدد در صف ثبت شد؛ شناسه کمپین جدید: ' . $result['dispatch_id']);
