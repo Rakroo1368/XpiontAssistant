@@ -48,64 +48,98 @@ final class BulkSmsQueuedRetryController
                 throw new InvalidArgumentException('برای گیرندگان مسدود باید سرشماره خدماتی جایگزین انتخاب کنید.');
             }
 
+            // Serialize every retry group against report sync and other retry requests
+            // for this source dispatch. This also prevents two clicks from creating
+            // overlapping retry campaigns for the same recipients.
+            $reportSyncService = new BulkSmsReportSyncService($this->db);
+            $reportSyncService->acquireDispatchLock($id);
+            $reportLockHeld = true;
+
             if ($retryType === 'sent_stale') {
                 if (!$confirmDuplicateRisk) {
                     throw new InvalidArgumentException('برای ارسال مجدد وضعیت sent باید هشدار احتمال ارسال تکراری را تأیید کنید.');
                 }
 
-                // Hold the same per-dispatch lock used by every report sync from
-                // the fresh provider lookup until the retry campaign is committed.
-                $reportSyncService = new BulkSmsReportSyncService($this->db);
-                $reportSyncService->acquireDispatchLock($id);
-                $reportLockHeld = true;
-
+                // The fresh provider lookup runs while this request owns the shared lock.
                 $syncResult = $reportSyncService->sync($id, 250, true);
                 if (empty($syncResult['success'])) {
                     throw new RuntimeException('استعلام تازه از پنل کامل نشد؛ برای جلوگیری از ارسال تکراری، این گروه قابل ارسال مجدد نیست.');
                 }
+            }
 
-                // Keep the dispatch lock and row locks through retry-campaign creation.
-                // Other report-sync requests for this dispatch wait until commit/rollback.
-                if (!$this->db->begin_transaction()) {
-                    throw new RuntimeException('شروع تراکنش بررسی ارسال مجدد ناموفق بود.');
-                }
-                $retryTransaction = true;
+            // All retry groups use one transaction so recipient selection and creation
+            // of the child dispatch are committed or rolled back as a single operation.
+            if (!$this->db->begin_transaction()) {
+                throw new RuntimeException('شروع تراکنش بررسی ارسال مجدد ناموفق بود.');
+            }
+            $retryTransaction = true;
 
-                $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
-                    FROM sms_bulk_message_reports
-                    WHERE dispatch_id=? AND status='sent'
-                      AND sent_at IS NOT NULL
-                      AND sent_at <= NOW() - INTERVAL 15 MINUTE
-                      AND last_checked_at >= NOW() - INTERVAL 2 MINUTE
-                    ORDER BY id FOR UPDATE");
-            } elseif ($retryType === 'blacklisted') {
-                $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
-                    FROM sms_bulk_message_reports WHERE dispatch_id=? AND status='blacklisted' ORDER BY id");
-            } elseif ($retryType === 'connection') {
-                $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
-                    FROM sms_bulk_message_reports
-                    WHERE dispatch_id=? AND status IN ('unknown','failed')
-                      AND (
-                          error_message LIKE '[connection]%'
-                          OR error_message LIKE 'Could not resolve host:%'
-                          OR error_message LIKE 'Could not resolve proxy:%'
-                          OR error_message LIKE 'Failed to connect%'
+            if ($retryType === 'sent_stale') {
+                $stmt = $this->db->prepare("SELECT r.recipient_number AS phone, r.bulk_number_id, r.recipient_fullname AS fullname
+                    FROM sms_bulk_message_reports r
+                    WHERE r.dispatch_id=? AND r.status='sent'
+                      AND r.sent_at IS NOT NULL
+                      AND r.sent_at <= NOW() - INTERVAL 15 MINUTE
+                      AND r.last_checked_at >= NOW() - INTERVAL 2 MINUTE
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sms_bulk_dispatches rd
+                          INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
+                          WHERE rd.retry_of_dispatch_id = r.dispatch_id
+                            AND rr.recipient_number = r.recipient_number
                       )
-                    ORDER BY id");
-            } else {
-                $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
-                    FROM sms_bulk_message_reports
-                    WHERE dispatch_id=? AND status IN ('failed','not_sent')
+                    ORDER BY r.id FOR UPDATE");
+            } elseif ($retryType === 'blacklisted') {
+                $stmt = $this->db->prepare("SELECT r.recipient_number AS phone, r.bulk_number_id, r.recipient_fullname AS fullname
+                    FROM sms_bulk_message_reports r
+                    WHERE r.dispatch_id=? AND r.status='blacklisted'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sms_bulk_dispatches rd
+                          INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
+                          WHERE rd.retry_of_dispatch_id = r.dispatch_id
+                            AND rr.recipient_number = r.recipient_number
+                      )
+                    ORDER BY r.id");
+            } elseif ($retryType === 'connection') {
+                $stmt = $this->db->prepare("SELECT r.recipient_number AS phone, r.bulk_number_id, r.recipient_fullname AS fullname
+                    FROM sms_bulk_message_reports r
+                    WHERE r.dispatch_id=? AND r.status IN ('unknown','failed')
                       AND (
-                          error_message IS NULL
+                          r.error_message LIKE '[connection]%'
+                          OR r.error_message LIKE 'Could not resolve host:%'
+                          OR r.error_message LIKE 'Could not resolve proxy:%'
+                          OR r.error_message LIKE 'Failed to connect%'
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sms_bulk_dispatches rd
+                          INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
+                          WHERE rd.retry_of_dispatch_id = r.dispatch_id
+                            AND rr.recipient_number = r.recipient_number
+                      )
+                    ORDER BY r.id");
+            } else {
+                $stmt = $this->db->prepare("SELECT r.recipient_number AS phone, r.bulk_number_id, r.recipient_fullname AS fullname
+                    FROM sms_bulk_message_reports r
+                    WHERE r.dispatch_id=? AND r.status IN ('failed','not_sent')
+                      AND (
+                          r.error_message IS NULL
                           OR (
-                              error_message NOT LIKE '[connection]%'
-                              AND error_message NOT LIKE 'Could not resolve host:%'
-                              AND error_message NOT LIKE 'Could not resolve proxy:%'
-                              AND error_message NOT LIKE 'Failed to connect%'
+                              r.error_message NOT LIKE '[connection]%'
+                              AND r.error_message NOT LIKE 'Could not resolve host:%'
+                              AND r.error_message NOT LIKE 'Could not resolve proxy:%'
+                              AND r.error_message NOT LIKE 'Failed to connect%'
                           )
                       )
-                    ORDER BY id");
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sms_bulk_dispatches rd
+                          INNER JOIN sms_bulk_message_reports rr ON rr.dispatch_id = rd.id
+                          WHERE rd.retry_of_dispatch_id = r.dispatch_id
+                            AND rr.recipient_number = r.recipient_number
+                      )
+                    ORDER BY r.id");
             }
 
             $stmt->bind_param('i', $id);
