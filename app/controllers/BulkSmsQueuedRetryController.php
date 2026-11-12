@@ -19,6 +19,7 @@ final class BulkSmsQueuedRetryController
         $senderId = (int)($_POST['sender_number_id'] ?? 0);
         $retryType = (string)($_POST['retry_type'] ?? '');
         $confirmDuplicateRisk = (string)($_POST['confirm_duplicate_risk'] ?? '') === '1';
+        $retryTransaction = false;
 
         try {
             $stmt = $this->db->prepare("SELECT * FROM sms_bulk_dispatches WHERE id=?");
@@ -56,13 +57,21 @@ final class BulkSmsQueuedRetryController
                     throw new RuntimeException('استعلام تازه از پنل کامل نشد؛ برای جلوگیری از ارسال تکراری، این گروه قابل ارسال مجدد نیست.');
                 }
 
+                // Lock the freshly checked sent rows through retry-campaign creation.
+                // A concurrent report sync cannot change sent to delivered between
+                // eligibility checking and insertion of the new queued campaign.
+                if (!$this->db->begin_transaction()) {
+                    throw new RuntimeException('شروع تراکنش بررسی ارسال مجدد ناموفق بود.');
+                }
+                $retryTransaction = true;
+
                 $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
                     FROM sms_bulk_message_reports
                     WHERE dispatch_id=? AND status='sent'
                       AND sent_at IS NOT NULL
                       AND sent_at <= NOW() - INTERVAL 15 MINUTE
                       AND last_checked_at >= NOW() - INTERVAL 2 MINUTE
-                    ORDER BY id");
+                    ORDER BY id FOR UPDATE");
             } elseif ($retryType === 'blacklisted') {
                 $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
                     FROM sms_bulk_message_reports WHERE dispatch_id=? AND status='blacklisted' ORDER BY id");
@@ -103,10 +112,17 @@ final class BulkSmsQueuedRetryController
                 'description' => 'ارسال مجدد ' . $labels[$retryType] . ' کمپین #' . $id,
                 'retry_of_dispatch_id' => $id,
             ]);
+            if ($retryTransaction) {
+                $this->db->commit();
+                $retryTransaction = false;
+            }
             set_flash('success', 'ارسال مجدد در صف ثبت شد؛ شناسه کمپین جدید: ' . $result['dispatch_id']);
             header('Location: /bulk-sms/dispatch?id=' . $result['dispatch_id']);
             exit;
         } catch (Throwable $e) {
+            if ($retryTransaction) {
+                $this->db->rollback();
+            }
             set_flash('error', 'ثبت ارسال مجدد ناموفق بود: ' . $e->getMessage());
             header('Location: /bulk-sms/dispatch?id=' . $id);
             exit;
