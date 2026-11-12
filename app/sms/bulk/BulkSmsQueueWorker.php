@@ -160,7 +160,11 @@ final class BulkSmsQueueWorker
                 ? ($safeRetry ? 'failed' : 'unknown')
                 : ($untrackableSuccess ? 'unknown' : 'submitted');
             $error = !$success
-                ? (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص')
+                ? (
+                    ($result['retry_category'] ?? null) === 'connection'
+                        ? '[connection] ' . (string)($result['message'] ?? 'خطای اتصال به پنل پیامک')
+                        : (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص')
+                )
                 : ($untrackableSuccess
                     ? 'پذیرش درخواست قطعی است، اما شناسه قابل پیگیری به دست نیامد؛ بررسی دستی لازم است'
                     : null);
