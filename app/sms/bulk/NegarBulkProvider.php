@@ -148,9 +148,13 @@ final class NegarBulkProvider implements BulkSmsProviderInterface
 
         return [
             'success' => $result['success'],
-            // These cURL errors occur before an HTTP request can reach the provider.
-            // Do not auto-retry response timeouts or other ambiguous transport failures.
+            // cURL 5/6/7 are failures to resolve the proxy/host or establish
+            // the TCP connection. The HTTP request was not delivered to the API.
+            // Timeouts and all other ambiguous transport failures remain non-retryable.
             'safe_to_retry' => in_array((int)($result['curl_errno'] ?? 0), [5, 6, 7], true),
+            'retry_category' => in_array((int)($result['curl_errno'] ?? 0), [5, 6, 7], true)
+                ? 'connection'
+                : null,
             'http_code' => $result['http_code'],
             'provider_error_code' => $result['error_code'],
             'references' => $references,
