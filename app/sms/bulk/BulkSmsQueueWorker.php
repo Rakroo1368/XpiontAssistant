@@ -421,17 +421,55 @@ final class BulkSmsQueueWorker
     private function refreshDispatch(int $dispatchId): void
     {
         $stmt = $this->db->prepare("UPDATE sms_bulk_dispatches d SET
-            submitted_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r WHERE r.dispatch_id=d.id AND r.status='submitted'),
-            failed_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r WHERE r.dispatch_id=d.id AND r.status='failed'),
-            unknown_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r WHERE r.dispatch_id=d.id AND r.status='unknown'),
+            submitted_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r
+                WHERE r.dispatch_id=d.id AND r.status IN ('submitted','sent')),
+            failed_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r
+                WHERE r.dispatch_id=d.id AND r.status IN ('failed','not_sent','cancelled')),
+            unknown_count=(SELECT COUNT(*) FROM sms_bulk_message_reports r
+                WHERE r.dispatch_id=d.id AND r.status='unknown'),
             status=CASE
-                WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')) THEN 'queued'
-                WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status='unknown') THEN 'unknown'
-                WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status='failed') THEN 'partial'
-                ELSE 'submitted' END
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')
+                ) THEN 'queued'
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status='cancelled'
+                ) AND EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status IN ('submitted','failed','unknown')
+                ) THEN 'partial'
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status='unknown'
+                ) THEN 'unknown'
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status='failed'
+                ) THEN 'partial'
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status='cancelled'
+                ) THEN 'cancelled'
+                ELSE 'submitted'
+            END,
+            completed_at=CASE
+                WHEN EXISTS(
+                    SELECT 1 FROM sms_bulk_queue q
+                    WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')
+                ) THEN completed_at
+                ELSE COALESCE(completed_at,NOW())
+            END
             WHERE d.id=?");
+        if (!$stmt) {
+            throw new RuntimeException('آماده‌سازی به‌روزرسانی وضعیت کمپین ناموفق بود: ' . $this->db->error);
+        }
         $stmt->bind_param('i', $dispatchId);
-        $stmt->execute();
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('به‌روزرسانی وضعیت کمپین ناموفق بود: ' . $error);
+        }
         $stmt->close();
     }
 
