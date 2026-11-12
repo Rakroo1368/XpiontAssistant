@@ -188,12 +188,13 @@ final class BulkSmsReportSyncService
             SET status = ?, provider_bulk_id = COALESCE(?, provider_bulk_id),
                 provider_reference = COALESCE(?, provider_reference),
                 provider_status_code = ?, provider_response = ?, last_checked_at = NOW(),
+                sent_at = IF(? = 'sent', COALESCE(sent_at, NOW()), sent_at),
                 delivered_at = IF(? = 'delivered', COALESCE(delivered_at, NOW()), delivered_at)
             WHERE dispatch_id = ? AND recipient_number = ?");
         if (!$stmt) {
             throw new RuntimeException('آماده‌سازی به‌روزرسانی گزارش ناموفق بود: ' . $this->db->error);
         }
-        $stmt->bind_param('ssssssis', $status, $bulkId, $reference, $providerCode, $responseJson, $status, $dispatchId, $phone);
+        $stmt->bind_param('sssssssis', $status, $bulkId, $reference, $providerCode, $responseJson, $status, $status, $dispatchId, $phone);
         if (!$stmt->execute()) {
             $error = $stmt->error;
             $stmt->close();

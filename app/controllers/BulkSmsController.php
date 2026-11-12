@@ -420,11 +420,100 @@ final class BulkSmsController
         }
         $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
         $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
-        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
+        $pendingQueueCount = (int)($this->one("SELECT COUNT(*) AS total FROM sms_bulk_queue WHERE dispatch_id=? AND status='pending'", 'i', [$id])['total'] ?? 0);
+        $retryCounts = $this->one("SELECT
+            SUM(status='blacklisted') AS blacklisted,
+            SUM(status='sent' AND sent_at IS NOT NULL AND sent_at <= NOW() - INTERVAL 15 MINUTE) AS sent,
+            SUM(status IN ('failed','not_sent') AND (error_message IS NULL OR error_message NOT LIKE 'Could not resolve host:%')) AS failed,
+            SUM(status IN ('unknown','failed') AND error_message LIKE 'Could not resolve host:%') AS connection
+            FROM sms_bulk_message_reports WHERE dispatch_id=?", 'i', [$id]) ?? [];
+        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers WHERE panel_id=? ORDER BY number", 'i', [(int)$dispatch['panel_id']]);
         $flash = get_flash();
         $csrf = csrf_token();
         $NAV = 'گزارش پیامک انبوه';
         include BASE_PATH . '/app/views/sms/bulk/dispatch-detail.php';
+    }
+
+    public function cancelQueuedDispatch(): void
+    {
+        $this->guard('send_bulk_sms');
+        $this->csrf();
+        $id = (int)($_POST['dispatch_id'] ?? 0);
+        if ($id < 1) {
+            $this->flashAndGo('error', 'شناسه کمپین معتبر نیست.');
+        }
+
+        try {
+            if (!$this->db->begin_transaction()) {
+                throw new RuntimeException('شروع تراکنش لغو کمپین ناموفق بود.');
+            }
+
+            // Lock the dispatch first, then pending queue rows. The worker uses
+            // row locks and a pending -> processing conditional update as well.
+            $dispatchStmt = $this->db->prepare("SELECT id FROM sms_bulk_dispatches WHERE id=? FOR UPDATE");
+            $dispatchStmt->bind_param('i', $id);
+            $dispatchStmt->execute();
+            $exists = $dispatchStmt->get_result()->fetch_assoc();
+            $dispatchStmt->close();
+            if (!$exists) {
+                throw new InvalidArgumentException('کمپین پیدا نشد.');
+            }
+
+            $pendingStmt = $this->db->prepare("SELECT id FROM sms_bulk_queue
+                WHERE dispatch_id=? AND status='pending' ORDER BY id FOR UPDATE");
+            $pendingStmt->bind_param('i', $id);
+            $pendingStmt->execute();
+            $pendingRows = $pendingStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $pendingStmt->close();
+
+            if (!$pendingRows) {
+                throw new InvalidArgumentException('کار در انتظار لغو وجود ندارد؛ کارهای در حال پردازش یا تحویل‌شده قابل لغو نیستند.');
+            }
+
+            $cancelQueue = $this->db->prepare("UPDATE sms_bulk_queue
+                SET status='cancelled', completed_at=NOW(), last_error='لغو توسط اپراتور پیش از شروع ارسال'
+                WHERE id=? AND dispatch_id=? AND status='pending'");
+            $cancelReports = $this->db->prepare("UPDATE sms_bulk_message_reports
+                SET status='cancelled', error_message='لغو توسط اپراتور پیش از شروع ارسال'
+                WHERE queue_id=? AND status='pending'");
+            $cancelledJobs = 0;
+            foreach ($pendingRows as $pendingRow) {
+                $queueId = (int)$pendingRow['id'];
+                $cancelQueue->bind_param('ii', $queueId, $id);
+                $cancelQueue->execute();
+                if ($cancelQueue->affected_rows === 1) {
+                    $cancelledJobs++;
+                    $cancelReports->bind_param('i', $queueId);
+                    $cancelReports->execute();
+                }
+            }
+            $cancelQueue->close();
+            $cancelReports->close();
+
+            if ($cancelledJobs < 1) {
+                throw new RuntimeException('هیچ کار در انتظاری لغو نشد؛ احتمالاً Worker زودتر آن را برداشته است.');
+            }
+
+            $statusStmt = $this->db->prepare("UPDATE sms_bulk_dispatches d SET
+                status=CASE
+                    WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')) THEN 'queued'
+                    WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('submitted','failed','unknown')) THEN 'partial'
+                    ELSE 'cancelled' END,
+                completed_at=IF(
+                    EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')),
+                    completed_at, COALESCE(completed_at,NOW())
+                )
+                WHERE d.id=?");
+            $statusStmt->bind_param('i', $id);
+            $statusStmt->execute();
+            $statusStmt->close();
+
+            $this->db->commit();
+            $this->flashAndGo('success', $cancelledJobs . ' کار در انتظار لغو شد؛ گزارش‌ها حفظ شدند.', '/bulk-sms/dispatch?id=' . $id);
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            $this->flashAndGo('error', 'لغو کمپین انجام نشد: ' . $e->getMessage(), '/bulk-sms/dispatch?id=' . $id);
+        }
     }
 
     public function syncReports(): void
