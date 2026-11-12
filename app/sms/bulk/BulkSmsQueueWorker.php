@@ -72,14 +72,12 @@ final class BulkSmsQueueWorker
             );
             $provider = $selected['provider'];
 
-            // Re-check ownership immediately before the external side effect.
-            // This cannot cancel a request already in flight, but prevents a worker
-            // whose lease was already revoked from starting a new provider request.
-            $this->assertLockOwned($queueId, $token);
-
             if ($jobType === 'file_upload') {
+                // Prepare the file before renewing the lease so the lease window
+                // starts as close as possible to the external provider request.
                 $path = $this->makeCsv($phones);
                 try {
+                    $this->renewLockBeforeProviderCall($queueId, $token);
                     $result = $provider->send($phones, (string)$dispatch['message_text'], (string)$dispatch['sender_number'], [
                         'method' => 'file',
                         'file_path' => $path,
@@ -91,6 +89,9 @@ final class BulkSmsQueueWorker
                     }
                 }
             } else {
+                // Renew immediately before the external side effect. The adapters
+                // have bounded cURL timeouts (60/90 seconds in current implementations).
+                $this->renewLockBeforeProviderCall($queueId, $token);
                 $result = $provider->send($phones, (string)$dispatch['message_text'], (string)$dispatch['sender_number'], [
                     'method' => 'webservice',
                 ]);
@@ -243,26 +244,46 @@ final class BulkSmsQueueWorker
         }
     }
 
-    private function assertLockOwned(int $queueId, string $token): void
+    private function renewLockBeforeProviderCall(int $queueId, string $token): void
     {
-        $stmt = $this->db->prepare("SELECT id
+        // Do not resurrect an already-expired lease. A stale worker must stop
+        // before it can initiate a new external provider request.
+        $renew = $this->db->prepare("UPDATE sms_bulk_queue
+            SET locked_at=NOW()
+            WHERE id=? AND status='processing' AND lock_token=?
+              AND locked_at >= NOW() - INTERVAL 15 MINUTE");
+        if (!$renew) {
+            throw new RuntimeException('آماده‌سازی تمدید قفل Worker ناموفق بود: ' . $this->db->error);
+        }
+        $renew->bind_param('is', $queueId, $token);
+        if (!$renew->execute()) {
+            $error = $renew->error;
+            $renew->close();
+            throw new RuntimeException('تمدید قفل Worker ناموفق بود: ' . $error);
+        }
+        $renew->close();
+
+        // Verify ownership separately because MySQL may report zero changed rows
+        // when locked_at was already set to the current second.
+        $verify = $this->db->prepare("SELECT id
             FROM sms_bulk_queue
             WHERE id=? AND status='processing' AND lock_token=?
               AND locked_at >= NOW() - INTERVAL 15 MINUTE
             LIMIT 1");
-        if (!$stmt) {
-            throw new RuntimeException('بررسی اعتبار قفل Worker ناموفق بود: ' . $this->db->error);
+        if (!$verify) {
+            throw new RuntimeException('بررسی قفل تمدیدشده Worker ناموفق بود: ' . $this->db->error);
         }
-        $stmt->bind_param('is', $queueId, $token);
-        if (!$stmt->execute()) {
-            $error = $stmt->error;
-            $stmt->close();
-            throw new RuntimeException('بررسی اعتبار قفل Worker ناموفق بود: ' . $error);
+        $verify->bind_param('is', $queueId, $token);
+        if (!$verify->execute()) {
+            $error = $verify->error;
+            $verify->close();
+            throw new RuntimeException('بررسی قفل تمدیدشده Worker ناموفق بود: ' . $error);
         }
-        $owned = (bool)$stmt->get_result()->fetch_assoc();
-        $stmt->close();
+        $owned = (bool)$verify->get_result()->fetch_assoc();
+        $verify->close();
+
         if (!$owned) {
-            throw new RuntimeException('قفل این کار دیگر در اختیار این Worker نیست؛ درخواست جدیدی به پنل ارسال نشد');
+            throw new RuntimeException('قفل این کار منقضی شده یا به Worker دیگری واگذار شده است؛ درخواست جدیدی به پنل ارسال نشد');
         }
     }
 
