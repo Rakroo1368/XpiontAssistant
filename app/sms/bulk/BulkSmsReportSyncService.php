@@ -16,7 +16,83 @@ final class BulkSmsReportSyncService
         $this->db = $db;
     }
 
-    public function sync(int $dispatchId, int $perPage = 250): array
+    /**
+     * Serialize report synchronization per dispatch.
+     *
+     * Callers that already own the dispatch lock may pass $lockAlreadyAcquired=true.
+     * The lock is connection-scoped and must be acquired/released on this same mysqli connection.
+     */
+    public function acquireDispatchLock(int $dispatchId, int $timeoutSeconds = 15): void
+    {
+        if ($dispatchId <= 0) {
+            throw new InvalidArgumentException('شناسه عملیات برای قفل گزارش معتبر نیست.');
+        }
+
+        $lockName = $this->dispatchLockName($dispatchId);
+        $stmt = $this->db->prepare('SELECT GET_LOCK(?, ?) AS acquired');
+        if (!$stmt) {
+            throw new RuntimeException('آماده‌سازی قفل همگام‌سازی گزارش ناموفق بود: ' . $this->db->error);
+        }
+        $stmt->bind_param('si', $lockName, $timeoutSeconds);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('دریافت قفل همگام‌سازی گزارش ناموفق بود: ' . $error);
+        }
+        $row = $stmt->get_result()->fetch_assoc() ?: [];
+        $stmt->close();
+
+        if ((int)($row['acquired'] ?? 0) !== 1) {
+            throw new RuntimeException('عملیات دیگری در حال همگام‌سازی یا ارسال مجدد گزارش این کمپین است؛ چند لحظه بعد دوباره تلاش کنید.');
+        }
+    }
+
+    public function releaseDispatchLock(int $dispatchId): void
+    {
+        if ($dispatchId <= 0) {
+            return;
+        }
+
+        $lockName = $this->dispatchLockName($dispatchId);
+        $stmt = $this->db->prepare('SELECT RELEASE_LOCK(?) AS released');
+        if (!$stmt) {
+            throw new RuntimeException('آماده‌سازی آزادسازی قفل گزارش ناموفق بود: ' . $this->db->error);
+        }
+        $stmt->bind_param('s', $lockName);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('آزادسازی قفل گزارش ناموفق بود: ' . $error);
+        }
+        $row = $stmt->get_result()->fetch_assoc() ?: [];
+        $stmt->close();
+
+        if ((int)($row['released'] ?? 0) !== 1) {
+            throw new RuntimeException('قفل همگام‌سازی گزارش در این اتصال آزاد نشد.');
+        }
+    }
+
+    private function dispatchLockName(int $dispatchId): string
+    {
+        return 'xpoint_bulk_report_' . $dispatchId;
+    }
+
+    public function sync(int $dispatchId, int $perPage = 250, bool $lockAlreadyAcquired = false): array
+    {
+        if (!$lockAlreadyAcquired) {
+            $this->acquireDispatchLock($dispatchId);
+        }
+
+        try {
+            return $this->syncUnlocked($dispatchId, $perPage);
+        } finally {
+            if (!$lockAlreadyAcquired) {
+                $this->releaseDispatchLock($dispatchId);
+            }
+        }
+    }
+
+    private function syncUnlocked(int $dispatchId, int $perPage = 250): array
     {
         $stmt = $this->db->prepare("SELECT id, panel_id, sms_account_id, sender_number_id, status, provider_bulk_ids
             FROM sms_bulk_dispatches WHERE id = ? LIMIT 1");
