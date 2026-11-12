@@ -110,8 +110,9 @@ switch ($uri) {
     case 'dashboard':
         // require_once BASE_PATH . '/app/controllers/DashboardController.php';
         // (new DashboardController($mysqli))->index();
-        require_once BASE_PATH . '/test_negar_mapping.php';
+        // require_once BASE_PATH . '/test_negar_mapping.php';
         // require_once BASE_PATH . '/test_negar_send.php';
+        require_once BASE_PATH . '/db_structure.php';
         // require_once BASE_PATH . '/database_structure.php';
         // require_once BASE_PATH . '/make_owner.php';
 
