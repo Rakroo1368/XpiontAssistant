@@ -420,7 +420,13 @@ final class BulkSmsController
         }
         $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
         $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
-        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
+        $retryCounts = $this->one("SELECT
+            SUM(status='blacklisted') AS blacklisted,
+            SUM(status='sent') AS sent,
+            SUM(status IN ('failed','not_sent')) AS failed,
+            SUM(status='unknown' AND error_message LIKE 'Could not resolve host:%') AS connection
+            FROM sms_bulk_message_reports WHERE dispatch_id=?", 'i', [$id]) ?? [];
+        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers WHERE panel_id=? ORDER BY number", 'i', [(int)$dispatch['panel_id']]);
         $flash = get_flash();
         $csrf = csrf_token();
         $NAV = 'گزارش پیامک انبوه';
