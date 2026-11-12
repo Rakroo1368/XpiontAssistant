@@ -40,6 +40,14 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
             <div><b>شرح:</b> <?= bulk_detail_h($dispatch['description'] ?? '-') ?></div>
         </div>
         <div class="bulk-warning"><b>متن پیام:</b><br><?= nl2br(bulk_detail_h($dispatch['message_text'])) ?></div>
+        <?php if (($pendingQueueCount ?? 0) > 0): ?>
+        <form method="post" action="/bulk-sms/dispatch/cancel" class="mt-3"
+            onsubmit="return confirm('فقط کارهای در انتظار این کمپین لغو می‌شوند. کارهای در حال پردازش یا تحویل‌شده دست‌نخورده می‌مانند. ادامه می‌دهید؟')">
+            <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
+            <input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
+            <button class="btn btn-outline-danger">لغو <?= (int)$pendingQueueCount ?> کار در انتظار</button>
+        </form>
+        <?php endif; ?>
         <div class="d-flex flex-column gap-3">
             <form method="post" action="/bulk-sms/reports/sync">
                 <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
