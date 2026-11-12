@@ -141,23 +141,57 @@ final class BulkSmsQueueWorker
                 }
             }
 
-            $providerId = count($bulkIds) === 1
-                ? $bulkIds[0]
-                : null;
             $providerId = count($bulkIds) === 1 ? $bulkIds[0] : null;
 
             $this->db->begin_transaction();
+
+            $untrackableSuccess = $success && (
+                ($selected['class_name'] === 'negar' && !$mapping)
+                || ($selected['class_name'] === 'mediana' && !$providerId)
+            );
+            $status = !$success
+                ? ($safeRetry ? 'failed' : 'unknown')
+                : ($untrackableSuccess ? 'unknown' : 'submitted');
+            $error = !$success
+                ? (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص')
+                : ($untrackableSuccess
+                    ? 'پذیرش درخواست قطعی است، اما شناسه قابل پیگیری به دست نیامد؛ بررسی دستی لازم است'
+                    : null);
+            $response = json_encode(
+                $result['data'] ?? $result['raw'] ?? null,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+            $bulkJson = json_encode($bulkIds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $queueStatus = $status;
+
+            // Fence stale workers: claim the queue row with the exact token before
+            // writing any recipient result. The row lock remains held until commit.
+            $queueUpdate = $this->db->prepare("UPDATE sms_bulk_queue
+                SET status=?, provider_bulk_ids=?, last_error=?, completed_at=NOW(), lock_token=NULL
+                WHERE id=? AND status='processing' AND lock_token=?");
+            if (!$queueUpdate) {
+                throw new RuntimeException('آماده‌سازی ثبت نتیجه صف ناموفق بود: ' . $this->db->error);
+            }
+            $queueUpdate->bind_param('sssis', $queueStatus, $bulkJson, $error, $queueId, $token);
+            if (!$queueUpdate->execute()) {
+                $queueError = $queueUpdate->error;
+                $queueUpdate->close();
+                throw new RuntimeException('ثبت نتیجه صف ناموفق بود: ' . $queueError);
+            }
+            $ownedQueueRow = $queueUpdate->affected_rows === 1;
+            $queueUpdate->close();
+            if (!$ownedQueueRow) {
+                throw new RuntimeException('اعتبار قفل Worker منقضی شده یا این کار به Worker دیگری واگذار شده است؛ نتیجه قدیمی ثبت نشد');
+            }
+
             $update = $this->db->prepare("UPDATE sms_bulk_message_reports
-            SET status=?, provider_bulk_id=?, provider_reference=?, error_message=?, provider_response=?, attempt_count=attempt_count+1
-            WHERE id=? AND queue_id=?");
-            $untrackableSuccess = $success && (($selected['class_name'] === 'negar' && !$mapping) || ($selected['class_name'] === 'mediana' && !$providerId));
-            $status = !$success ? ($safeRetry ? 'failed' : 'unknown') : ($untrackableSuccess ? 'unknown' : 'submitted');
-            $error = !$success ? (string)($result['message'] ?? 'ارسال ناموفق یا نامشخص') : ($untrackableSuccess ? 'پذیرش درخواست قطعی است، اما شناسه قابل پیگیری به دست نیامد؛ بررسی دستی لازم است' : null);
-            $response = json_encode($result['data'] ?? $result['raw'] ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                SET status=?, provider_bulk_id=?, provider_reference=?, error_message=?, provider_response=?, attempt_count=attempt_count+1
+                WHERE id=? AND queue_id=? AND status IN ('pending','processing')");
+            if (!$update) {
+                throw new RuntimeException('آماده‌سازی ثبت گزارش گیرنده ناموفق بود: ' . $this->db->error);
+            }
             foreach ($reports as $i => $report) {
-                $ref = $mapping
-                    ? (string)$recipientReferences[$i]['reference']
-                    : null;
+                $ref = $mapping ? (string)$recipientReferences[$i]['reference'] : null;
                 $reportId = (int)$report['id'];
                 $update->bind_param(
                     'sssssii',
@@ -169,20 +203,13 @@ final class BulkSmsQueueWorker
                     $reportId,
                     $queueId
                 );
-                if (!$update->execute()) {
-                    throw new RuntimeException('ثبت نتیجه گیرنده ناموفق بود: ' . $update->error);
+                if (!$update->execute() || $update->affected_rows !== 1) {
+                    $updateError = $update->error ?: 'وضعیت گزارش تغییر کرده یا گزارش متعلق به این صف نیست';
+                    $update->close();
+                    throw new RuntimeException('ثبت نتیجه گیرنده ناموفق بود: ' . $updateError);
                 }
             }
             $update->close();
-
-            $bulkJson = json_encode($bulkIds, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $queueStatus = !$success ? ($safeRetry ? 'failed' : 'unknown') : ($untrackableSuccess ? 'unknown' : 'submitted');
-            $queueUpdate = $this->db->prepare("UPDATE sms_bulk_queue
-                SET status=?, provider_bulk_ids=?, last_error=?, completed_at=NOW(), lock_token=NULL
-                WHERE id=? AND lock_token=?");
-            $queueUpdate->bind_param('sssis', $queueStatus, $bulkJson, $error, $queueId, $token);
-            $queueUpdate->execute();
-            $queueUpdate->close();
 
             $existingStmt = $this->db->prepare("SELECT provider_bulk_ids FROM sms_bulk_dispatches WHERE id=?");
             $existingStmt->bind_param('i', $dispatchId);
@@ -212,20 +239,68 @@ final class BulkSmsQueueWorker
 
     private function closeExpiredLocksAsUnknown(): void
     {
-        $this->db->query("UPDATE sms_bulk_message_reports r
-            INNER JOIN sms_bulk_queue q ON q.id=r.queue_id
-            SET r.status='unknown', r.error_message='Worker قبل از ثبت نتیجه متوقف شده است؛ برای جلوگیری از ارسال تکراری، نیاز به بررسی دستی دارد'
-            WHERE q.status='processing' AND q.locked_at < NOW() - INTERVAL 10 MINUTE");
-        $this->db->query("UPDATE sms_bulk_queue
-            SET status='unknown', last_error='Worker قبل از ثبت نتیجه متوقف شده است؛ ارسال خودکار تکرار نمی‌شود',
-                completed_at=NOW(), lock_token=NULL
-            WHERE status='processing' AND locked_at < NOW() - INTERVAL 10 MINUTE");
-        $this->db->query("UPDATE sms_bulk_dispatches d
-            SET status=CASE
-                WHEN EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status IN ('pending','processing')) THEN 'queued'
-                ELSE 'unknown' END
-            WHERE d.status IN ('queued','processing')
-              AND EXISTS(SELECT 1 FROM sms_bulk_queue q WHERE q.dispatch_id=d.id AND q.status='unknown')");
+        // Provider request timeouts in the current adapters are at most 240 seconds.
+        // Keep a much larger lease window so a normal slow request is not mistaken
+        // for a dead worker. Expiry is still conservative: the result becomes unknown,
+        // never automatically re-queued.
+        $this->db->begin_transaction();
+        try {
+            $expired = $this->db->query("SELECT id, dispatch_id, lock_token
+                FROM sms_bulk_queue
+                WHERE status='processing'
+                  AND locked_at < NOW() - INTERVAL 15 MINUTE
+                ORDER BY id
+                FOR UPDATE");
+            if (!$expired) {
+                throw new RuntimeException('خواندن قفل‌های منقضی‌شده ناموفق بود: ' . $this->db->error);
+            }
+
+            $dispatchIds = [];
+            $queueUpdate = $this->db->prepare("UPDATE sms_bulk_queue
+                SET status='unknown',
+                    last_error='مهلت اجرای Worker سپری شده است؛ نتیجه ارسال نامشخص است و ارسال خودکار تکرار نمی‌شود',
+                    completed_at=NOW(), lock_token=NULL
+                WHERE id=? AND status='processing' AND lock_token=?");
+            $reportUpdate = $this->db->prepare("UPDATE sms_bulk_message_reports
+                SET status='unknown',
+                    error_message='مهلت اجرای Worker سپری شده است؛ برای جلوگیری از ارسال تکراری، بررسی وضعیت پنل لازم است'
+                WHERE queue_id=? AND status IN ('pending','processing')");
+            if (!$queueUpdate || !$reportUpdate) {
+                throw new RuntimeException('آماده‌سازی تعیین تکلیف قفل منقضی‌شده ناموفق بود: ' . $this->db->error);
+            }
+
+            while ($row = $expired->fetch_assoc()) {
+                $queueId = (int)$row['id'];
+                $dispatchId = (int)$row['dispatch_id'];
+                $lockToken = (string)$row['lock_token'];
+
+                $queueUpdate->bind_param('is', $queueId, $lockToken);
+                if (!$queueUpdate->execute()) {
+                    throw new RuntimeException('تغییر وضعیت قفل منقضی‌شده ناموفق بود: ' . $queueUpdate->error);
+                }
+                if ($queueUpdate->affected_rows !== 1) {
+                    continue;
+                }
+
+                $reportUpdate->bind_param('i', $queueId);
+                if (!$reportUpdate->execute()) {
+                    throw new RuntimeException('به‌روزرسانی گزارش‌های قفل منقضی‌شده ناموفق بود: ' . $reportUpdate->error);
+                }
+                $dispatchIds[$dispatchId] = true;
+            }
+            $queueUpdate->close();
+            $reportUpdate->close();
+            $expired->free();
+
+            foreach (array_keys($dispatchIds) as $dispatchId) {
+                $this->refreshDispatch((int)$dispatchId);
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
     }
 
     private function makeCsv(array $phones): string
@@ -251,17 +326,66 @@ final class BulkSmsQueueWorker
 
     private function markUnknown(int $queueId, string $token, string $error): void
     {
-        $stmt = $this->db->prepare("UPDATE sms_bulk_queue SET status='unknown', last_error=?, completed_at=NOW(), lock_token=NULL WHERE id=? AND lock_token=?");
-        if ($stmt) {
+        // A worker may only mark a queue/report unknown while it still owns
+        // the processing lease. A stale worker must not overwrite a newer state.
+        $this->db->begin_transaction();
+        try {
+            $stmt = $this->db->prepare("UPDATE sms_bulk_queue
+                SET status='unknown', last_error=?, completed_at=NOW(), lock_token=NULL
+                WHERE id=? AND status='processing' AND lock_token=?");
+            if (!$stmt) {
+                throw new RuntimeException('آماده‌سازی ثبت وضعیت نامشخص صف ناموفق بود: ' . $this->db->error);
+            }
             $stmt->bind_param('sis', $error, $queueId, $token);
-            $stmt->execute();
+            if (!$stmt->execute()) {
+                throw new RuntimeException('ثبت وضعیت نامشخص صف ناموفق بود: ' . $stmt->error);
+            }
+            $ownedQueueRow = $stmt->affected_rows === 1;
             $stmt->close();
-        }
-        $dispatch = $this->db->prepare("UPDATE sms_bulk_dispatches SET status='unknown', last_error=? WHERE id=(SELECT dispatch_id FROM sms_bulk_queue WHERE id=?)");
-        if ($dispatch) {
-            $dispatch->bind_param('si', $error, $queueId);
-            $dispatch->execute();
-            $dispatch->close();
+
+            if (!$ownedQueueRow) {
+                $this->db->commit();
+                return;
+            }
+
+            $reports = $this->db->prepare("UPDATE sms_bulk_message_reports
+                SET status='unknown', error_message=?
+                WHERE queue_id=? AND status IN ('pending','processing')");
+            if (!$reports) {
+                throw new RuntimeException('آماده‌سازی گزارش وضعیت نامشخص ناموفق بود: ' . $this->db->error);
+            }
+            $reports->bind_param('si', $error, $queueId);
+            if (!$reports->execute()) {
+                throw new RuntimeException('ثبت گزارش وضعیت نامشخص ناموفق بود: ' . $reports->error);
+            }
+            $reports->close();
+
+            $dispatchStmt = $this->db->prepare("SELECT dispatch_id FROM sms_bulk_queue WHERE id=?");
+            if (!$dispatchStmt) {
+                throw new RuntimeException('خواندن کمپین صف ناموفق بود: ' . $this->db->error);
+            }
+            $dispatchStmt->bind_param('i', $queueId);
+            $dispatchStmt->execute();
+            $dispatchId = (int)($dispatchStmt->get_result()->fetch_assoc()['dispatch_id'] ?? 0);
+            $dispatchStmt->close();
+
+            if ($dispatchId > 0) {
+                $saveError = $this->db->prepare("UPDATE sms_bulk_dispatches SET last_error=? WHERE id=?");
+                if (!$saveError) {
+                    throw new RuntimeException('ثبت خطای کمپین ناموفق بود: ' . $this->db->error);
+                }
+                $saveError->bind_param('si', $error, $dispatchId);
+                if (!$saveError->execute()) {
+                    throw new RuntimeException('ثبت خطای کمپین ناموفق بود: ' . $saveError->error);
+                }
+                $saveError->close();
+                $this->refreshDispatch($dispatchId);
+            }
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            error_log('BulkSmsQueueWorker::markUnknown failed: ' . $e->getMessage());
         }
     }
 
