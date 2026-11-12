@@ -20,6 +20,8 @@ final class BulkSmsQueuedRetryController
         $retryType = (string)($_POST['retry_type'] ?? '');
         $confirmDuplicateRisk = (string)($_POST['confirm_duplicate_risk'] ?? '') === '1';
         $retryTransaction = false;
+        $reportLockHeld = false;
+        $reportSyncService = null;
 
         try {
             $stmt = $this->db->prepare("SELECT * FROM sms_bulk_dispatches WHERE id=?");
@@ -51,15 +53,19 @@ final class BulkSmsQueuedRetryController
                     throw new InvalidArgumentException('برای ارسال مجدد وضعیت sent باید هشدار احتمال ارسال تکراری را تأیید کنید.');
                 }
 
-                // A fresh provider lookup is mandatory immediately before creating the retry.
-                $syncResult = (new BulkSmsReportSyncService($this->db))->sync($id);
+                // Hold the same per-dispatch lock used by every report sync from
+                // the fresh provider lookup until the retry campaign is committed.
+                $reportSyncService = new BulkSmsReportSyncService($this->db);
+                $reportSyncService->acquireDispatchLock($id);
+                $reportLockHeld = true;
+
+                $syncResult = $reportSyncService->sync($id, 250, true);
                 if (empty($syncResult['success'])) {
                     throw new RuntimeException('استعلام تازه از پنل کامل نشد؛ برای جلوگیری از ارسال تکراری، این گروه قابل ارسال مجدد نیست.');
                 }
 
-                // Lock the freshly checked sent rows through retry-campaign creation.
-                // A concurrent report sync cannot change sent to delivered between
-                // eligibility checking and insertion of the new queued campaign.
+                // Keep the dispatch lock and row locks through retry-campaign creation.
+                // Other report-sync requests for this dispatch wait until commit/rollback.
                 if (!$this->db->begin_transaction()) {
                     throw new RuntimeException('شروع تراکنش بررسی ارسال مجدد ناموفق بود.');
                 }
@@ -128,8 +134,14 @@ final class BulkSmsQueuedRetryController
                 'retry_of_dispatch_id' => $id,
             ]);
             if ($retryTransaction) {
-                $this->db->commit();
+                if (!$this->db->commit()) {
+                    throw new RuntimeException('ثبت تراکنش ارسال مجدد ناموفق بود.');
+                }
                 $retryTransaction = false;
+            }
+            if ($reportLockHeld && $reportSyncService instanceof BulkSmsReportSyncService) {
+                $reportSyncService->releaseDispatchLock($id);
+                $reportLockHeld = false;
             }
             set_flash('success', 'ارسال مجدد در صف ثبت شد؛ شناسه کمپین جدید: ' . $result['dispatch_id']);
             header('Location: /bulk-sms/dispatch?id=' . $result['dispatch_id']);
@@ -137,6 +149,15 @@ final class BulkSmsQueuedRetryController
         } catch (Throwable $e) {
             if ($retryTransaction) {
                 $this->db->rollback();
+                $retryTransaction = false;
+            }
+            if ($reportLockHeld && $reportSyncService instanceof BulkSmsReportSyncService) {
+                try {
+                    $reportSyncService->releaseDispatchLock($id);
+                } catch (Throwable $lockError) {
+                    error_log('Bulk SMS report lock release failed for dispatch #' . $id . ': ' . $lockError->getMessage());
+                }
+                $reportLockHeld = false;
             }
             set_flash('error', 'ثبت ارسال مجدد ناموفق بود: ' . $e->getMessage());
             header('Location: /bulk-sms/dispatch?id=' . $id);
