@@ -184,17 +184,41 @@ final class BulkSmsReportSyncService
             $status = 'unknown';
         }
         $responseJson = json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // Apply provider states monotonically. Older or less-informative responses
+        // must never move a recipient backwards (for example delivered -> sent).
+        // Terminal states are immutable; sent may advance to a final provider state.
         $stmt = $this->db->prepare("UPDATE sms_bulk_message_reports
-            SET status = ?, provider_bulk_id = COALESCE(?, provider_bulk_id),
+            SET status = CASE
+                    WHEN status IN ('delivered','failed','blacklisted','not_sent','cancelled') THEN status
+                    WHEN status = 'sent' AND ? NOT IN ('delivered','failed','blacklisted') THEN status
+                    WHEN status = 'unknown' AND ? IN ('pending','processing','submitted','unknown') THEN status
+                    WHEN ? IN ('pending','processing','submitted') THEN status
+                    ELSE ?
+                END,
+                provider_bulk_id = COALESCE(?, provider_bulk_id),
                 provider_reference = COALESCE(?, provider_reference),
                 provider_status_code = ?, provider_response = ?, last_checked_at = NOW(),
-                sent_at = IF(? = 'sent', COALESCE(sent_at, NOW()), sent_at),
+                sent_at = IF(? IN ('sent','delivered'), COALESCE(sent_at, NOW()), sent_at),
                 delivered_at = IF(? = 'delivered', COALESCE(delivered_at, NOW()), delivered_at)
             WHERE dispatch_id = ? AND recipient_number = ?");
         if (!$stmt) {
             throw new RuntimeException('آماده‌سازی به‌روزرسانی گزارش ناموفق بود: ' . $this->db->error);
         }
-        $stmt->bind_param('sssssssis', $status, $bulkId, $reference, $providerCode, $responseJson, $status, $status, $dispatchId, $phone);
+        $stmt->bind_param(
+            'ssssssssssis',
+            $status,
+            $status,
+            $status,
+            $status,
+            $bulkId,
+            $reference,
+            $providerCode,
+            $responseJson,
+            $status,
+            $status,
+            $dispatchId,
+            $phone
+        );
         if (!$stmt->execute()) {
             $error = $stmt->error;
             $stmt->close();
