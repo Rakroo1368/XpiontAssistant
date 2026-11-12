@@ -69,12 +69,13 @@ final class BulkSmsQueuedRetryController
             } elseif ($retryType === 'connection') {
                 $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
                     FROM sms_bulk_message_reports
-                    WHERE dispatch_id=? AND status='unknown'
+                    WHERE dispatch_id=? AND status IN ('unknown','failed')
                       AND error_message LIKE 'Could not resolve host:%' ORDER BY id");
             } else {
                 $stmt = $this->db->prepare("SELECT recipient_number AS phone, bulk_number_id, recipient_fullname AS fullname
                     FROM sms_bulk_message_reports
-                    WHERE dispatch_id=? AND status IN ('failed','not_sent') ORDER BY id");
+                    WHERE dispatch_id=? AND status IN ('failed','not_sent')
+                      AND (error_message IS NULL OR error_message NOT LIKE 'Could not resolve host:%') ORDER BY id");
             }
 
             $stmt->bind_param('i', $id);
