@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - feature/bulk-sms-queue-v2
+      - feature/bulk-sms-retry-cancel
+      - main
   pull_request:
     branches:
       - main
