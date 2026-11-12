@@ -71,6 +71,12 @@ final class BulkSmsQueueWorker
                 (int)$dispatch['sender_number_id']
             );
             $provider = $selected['provider'];
+
+            // Re-check ownership immediately before the external side effect.
+            // This cannot cancel a request already in flight, but prevents a worker
+            // whose lease was already revoked from starting a new provider request.
+            $this->assertLockOwned($queueId, $token);
+
             if ($jobType === 'file_upload') {
                 $path = $this->makeCsv($phones);
                 try {
@@ -234,6 +240,29 @@ final class BulkSmsQueueWorker
             $this->db->rollback();
             $this->markUnknown($queueId, $token, $e->getMessage());
             throw $e;
+        }
+    }
+
+    private function assertLockOwned(int $queueId, string $token): void
+    {
+        $stmt = $this->db->prepare("SELECT id
+            FROM sms_bulk_queue
+            WHERE id=? AND status='processing' AND lock_token=?
+              AND locked_at >= NOW() - INTERVAL 15 MINUTE
+            LIMIT 1");
+        if (!$stmt) {
+            throw new RuntimeException('بررسی اعتبار قفل Worker ناموفق بود: ' . $this->db->error);
+        }
+        $stmt->bind_param('is', $queueId, $token);
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('بررسی اعتبار قفل Worker ناموفق بود: ' . $error);
+        }
+        $owned = (bool)$stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$owned) {
+            throw new RuntimeException('قفل این کار دیگر در اختیار این Worker نیست؛ درخواست جدیدی به پنل ارسال نشد');
         }
     }
 
