@@ -58,7 +58,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
             $retryGroups = [
                 ['type' => 'blacklisted', 'label' => 'ارسال مجدد گیرندگان مسدود', 'count' => (int)($retryCounts['blacklisted'] ?? 0), 'warning' => 'این گروه فقط برای سرشماره خدماتی جایگزین است.'],
                 ['type' => 'sent_stale', 'label' => 'ارسال مجدد وضعیت‌های sent مانده', 'count' => (int)($retryCounts['sent'] ?? 0), 'warning' => 'فقط گیرندگانی که حداقل ۱۵ دقیقه از زمان ثبت sent آن‌ها گذشته باشد و استعلام تازه همچنان sent برگرداند، وارد صف می‌شوند. تحویل‌شده‌ها هرگز انتخاب نمی‌شوند.'],
-                ['type' => 'connection', 'label' => 'ارسال مجدد خطاهای قطعی اتصال', 'count' => (int)($retryCounts['connection'] ?? 0), 'warning' => 'فقط خطای قطعی DNS با پیام Could not resolve host انتخاب می‌شود.'],
+                ['type' => 'connection', 'label' => 'ارسال مجدد خطاهای قطعی اتصال', 'count' => (int)($retryCounts['connection'] ?? 0), 'warning' => 'فقط خطاهای قطعی اتصال شامل DNS، پراکسی و برقراری اتصال انتخاب می‌شوند.'],
                 ['type' => 'failed', 'label' => 'ارسال مجدد ناموفق‌ها', 'count' => (int)($retryCounts['failed'] ?? 0), 'warning' => 'فقط وضعیت‌های failed و not_sent انتخاب می‌شوند.'],
             ];
             ?>
