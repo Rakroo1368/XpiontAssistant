@@ -424,8 +424,27 @@ final class BulkSmsController
         $retryCounts = $this->one("SELECT
             SUM(status='blacklisted') AS blacklisted,
             SUM(status='sent' AND sent_at IS NOT NULL AND sent_at <= NOW() - INTERVAL 15 MINUTE) AS sent,
-            SUM(status IN ('failed','not_sent') AND (error_message IS NULL OR error_message NOT LIKE 'Could not resolve host:%')) AS failed,
-            SUM(status IN ('unknown','failed') AND error_message LIKE 'Could not resolve host:%') AS connection
+            SUM(
+                status IN ('failed','not_sent')
+                AND (
+                    error_message IS NULL
+                    OR (
+                        error_message NOT LIKE '[connection]%'
+                        AND error_message NOT LIKE 'Could not resolve host:%'
+                        AND error_message NOT LIKE 'Could not resolve proxy:%'
+                        AND error_message NOT LIKE 'Failed to connect%'
+                    )
+                )
+            ) AS failed,
+            SUM(
+                status IN ('unknown','failed')
+                AND (
+                    error_message LIKE '[connection]%'
+                    OR error_message LIKE 'Could not resolve host:%'
+                    OR error_message LIKE 'Could not resolve proxy:%'
+                    OR error_message LIKE 'Failed to connect%'
+                )
+            ) AS connection
             FROM sms_bulk_message_reports WHERE dispatch_id=?", 'i', [$id]) ?? [];
         $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers WHERE panel_id=? ORDER BY number", 'i', [(int)$dispatch['panel_id']]);
         $flash = get_flash();
