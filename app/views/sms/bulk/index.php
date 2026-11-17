@@ -23,6 +23,9 @@ $statusLabels = [
   'cancelled' => 'لغوشده',
   'unknown' => 'نامشخص'
 ];
+$activeTab = $canSendBulkSms
+  ? 'send'
+  : (($canManageOrganizations || $canManageNumbers) ? 'groups' : ($canViewReports ? 'reports' : ''));
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/pages/bulk-sms.css">
@@ -49,14 +52,16 @@ $statusLabels = [
     });
     </script>
     <?php endif; ?>
+    <?php if ($canUseGroups || $canManageNumbers || $canViewReports): ?>
     <div class="bulk-stats">
-        <div><span>گروه مخاطبان</span><strong><?= count($organizations) ?></strong></div>
-        <div><span>شماره‌های ثبت‌شده</span><strong><?= number_format($totalNumbers) ?> <small>(نمایش حداکثر
-                    ۲۵۰)</small></strong>
-        </div>
-        <div><span>عملیات اخیر</span><strong><?= count($dispatches) ?></strong></div>
+        <?php if ($canUseGroups): ?><div><span>گروه مخاطبان</span><strong><?= count($organizations) ?></strong></div><?php endif; ?>
+        <?php if ($canManageNumbers): ?>
+        <div><span>شماره‌های ثبت‌شده</span><strong><?= number_format($totalNumbers) ?> <small>(نمایش حداکثر ۲۵۰)</small></strong></div>
+        <?php endif; ?>
+        <?php if ($canViewReports): ?><div><span>عملیات اخیر</span><strong><?= count($dispatches) ?></strong></div><?php endif; ?>
     </div>
-    <?php if (!empty($importPreview)): ?>
+    <?php endif; ?>
+    <?php if ($canManageNumbers && !empty($importPreview)): ?>
     <div class="bulk-card" id="bulkImportPreview" style="margin: 18px 0; border: 2px solid #0d6efd;">
         <h2><i class="fa fa-clipboard-check"></i> پیش‌نمایش درون‌ریزی مخاطبان</h2>
         <p>فایل: <strong><?= bulk_h($importPreview['filename'] ?? '') ?></strong> | گروه مقصد:
@@ -162,12 +167,16 @@ $statusLabels = [
         </div>
     </div>
     <?php endif; ?>
+    <?php if ($activeTab === ''): ?>
+    <div class="bulk-card">برای این بخش هنوز مجوز عملیاتی فعالی برای حساب شما تعریف نشده است.</div>
+    <?php else: ?>
     <div class="bulk-tabs" role="tablist">
-        <button class="active" data-bulk-tab="send">ارسال پیامک</button>
-        <button data-bulk-tab="groups">گروه‌ها و شماره‌ها</button>
-        <button data-bulk-tab="reports">گزارش ارسال‌ها</button>
+        <?php if ($canSendBulkSms): ?><button class="<?= $activeTab === 'send' ? 'active' : '' ?>" data-bulk-tab="send">ارسال پیامک</button><?php endif; ?>
+        <?php if ($canManageOrganizations || $canManageNumbers): ?><button class="<?= $activeTab === 'groups' ? 'active' : '' ?>" data-bulk-tab="groups">گروه‌ها و شماره‌ها</button><?php endif; ?>
+        <?php if ($canViewReports): ?><button class="<?= $activeTab === 'reports' ? 'active' : '' ?>" data-bulk-tab="reports">گزارش ارسال‌ها</button><?php endif; ?>
     </div>
-    <section class="bulk-panel active" data-bulk-panel="send">
+    <?php if ($canSendBulkSms): ?>
+    <section class="bulk-panel <?= $activeTab === 'send' ? 'active' : '' ?>" data-bulk-panel="send">
         <div class="bulk-card">
             <h2><i class="fa fa-envelope"></i> آماده‌سازی پیامک</h2>
             <form method="post" action="/bulk-sms/send-queued" id="bulkSendForm">
@@ -272,8 +281,13 @@ $statusLabels = [
             </form>
         </div>
     </section>
-    <section class="bulk-panel" data-bulk-panel="groups">
+    <?php endif; // send permission ?>
+
+    <?php if ($canManageOrganizations || $canManageNumbers): ?>
+    <section class="bulk-panel <?= $activeTab === 'groups' ? 'active' : '' ?>" data-bulk-panel="groups">
+        <?php if ($canManageOrganizations || $canManageNumbers): ?>
         <div class="bulk-two-col">
+            <?php if ($canManageOrganizations): ?>
             <div class="bulk-card">
                 <h2>ایجاد گروه مخاطبان</h2>
                 <form method="post" action="/bulk-sms/organizations/store" class="bulk-stacked">
@@ -282,25 +296,24 @@ $statusLabels = [
                             <option value="">انتخاب منطقه</option>
                             <?php foreach ($regions as $region): ?><option value="<?= (int)$region['id'] ?>"><?= bulk_h($region['name']) ?></option><?php endforeach; ?>
                         </select></label>
-                    <label>نام گروه یا سازمان<input name="organization_name" maxlength="190" required
-                            placeholder="مثلاً مشتریان ویژه"></label>
+                    <label>نام گروه یا سازمان<input name="organization_name" maxlength="190" required placeholder="مثلاً مشتریان ویژه"></label>
                     <label>توضیحات<input name="description" maxlength="500" placeholder="توضیحات اختیاری"></label>
                     <button class="btn btn-primary">ثبت گروه</button>
                 </form>
-                <hr>
-                <h3>درون‌ریزی مخاطبان</h3>
-                <form method="post" action="/bulk-sms/numbers/import" enctype="multipart/form-data"
-                    class="bulk-stacked">
+            </div>
+            <?php endif; ?>
+
+            <?php if ($canManageNumbers): ?>
+            <div class="bulk-card">
+                <h2>درون‌ریزی مخاطبان</h2>
+                <form method="post" action="/bulk-sms/numbers/import" enctype="multipart/form-data" class="bulk-stacked">
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه مقصد<select name="organization_id" required>
-                            <option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option
-                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select></label>
+                        <option value="">انتخاب گروه</option>
+                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option><?php endforeach; ?>
+                    </select></label>
                     <label>فایل CSV یا XLSX<input type="file" name="contacts_file" accept=".csv,.xlsx" required></label>
-                    <small>پس از بارگذاری، ابتدا پیش‌نمایش شماره‌ها و نام مخاطبان و تعداد موارد معتبر، نامعتبر و تکراری
-                        نمایش داده می‌شود. ثبت فقط پس از تأیید شما انجام خواهد شد. فایل باید ردیف عنوان داشته باشد و سقف
-                        حجم آن ۱۵ مگابایت است.</small>
+                    <small>پس از بارگذاری، پیش‌نمایش نمایش داده می‌شود و ثبت فقط پس از تأیید شما انجام خواهد شد.</small>
                     <button class="btn btn-outline-primary">ایجاد پیش‌نمایش</button>
                 </form>
             </div>
@@ -309,66 +322,55 @@ $statusLabels = [
                 <form method="post" action="/bulk-sms/numbers/store" class="bulk-stacked">
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه<select name="organization_id" required>
-                            <option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option
-                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select></label>
-                    <label>نام مخاطب<input name="fullname" maxlength="200"
-                            placeholder="نام و نام خانوادگی (اختیاری)"></label>
-                    <label>شماره موبایل<input name="phone_number" inputmode="tel" required
-                            placeholder="0912xxxxxxx"></label>
+                        <option value="">انتخاب گروه</option>
+                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option><?php endforeach; ?>
+                    </select></label>
+                    <label>نام مخاطب<input name="fullname" maxlength="200" placeholder="نام و نام خانوادگی (اختیاری)"></label>
+                    <label>شماره موبایل<input name="phone_number" inputmode="tel" required placeholder="0912xxxxxxx"></label>
                     <label>یادداشت<input name="description" maxlength="255" placeholder="اختیاری"></label>
                     <button class="btn btn-primary">افزودن شماره</button>
                 </form>
             </div>
+            <?php endif; ?>
         </div>
+        <?php endif; ?>
+
+        <?php if ($canManageOrganizations || $canManageNumbers): ?>
         <div class="bulk-card">
             <h2>گروه‌های ثبت‌شده</h2>
             <div class="table-responsive">
                 <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>گروه</th>
-                            <th>تعداد شماره</th>
-                            <th>فعال</th>
-                            <th>توضیحات</th>
-                            <th>عملیات</th>
-                        </tr>
-                    </thead>
+                    <thead><tr>
+                        <th>گروه</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th>
+                        <?php if ($canManageOrganizations): ?><th>عملیات</th><?php endif; ?>
+                    </tr></thead>
                     <tbody>
                         <?php foreach ($organizations as $org): ?><tr>
                             <td><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</td>
                             <td><?= (int)$org['number_count'] ?></td>
                             <td><?= (int)$org['active_count'] ?></td>
                             <td><?= bulk_h($org['description']) ?></td>
-                            <td>
-                                <form method="post" action="/bulk-sms/organizations/delete"
-                                    onsubmit="return confirm('گروه حذف شود؟')" class="bulk-inline"><input type="hidden"
-                                        name="_csrf_token" value="<?= bulk_h($csrf) ?>"><input type="hidden"
-                                        name="organization_id" value="<?= (int)$org['id'] ?>"><button
-                                        class="btn btn-sm btn-outline-danger">حذف</button></form>
-                            </td>
+                            <?php if ($canManageOrganizations): ?><td>
+                                <form method="post" action="/bulk-sms/organizations/delete" onsubmit="return confirm('گروه حذف شود؟')" class="bulk-inline">
+                                    <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+                                    <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
+                                    <button class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            </td><?php endif; ?>
                         </tr><?php endforeach; ?>
-                        <?php if (!$organizations): ?><tr>
-                            <td colspan="5" class="text-center">هنوز گروهی ثبت نشده است.</td>
-                        </tr><?php endif; ?></tbody>
+                        <?php if (!$organizations): ?><tr><td colspan="<?= $canManageOrganizations ? 5 : 4 ?>" class="text-center">هنوز گروهی ثبت نشده است.</td></tr><?php endif; ?>
+                    </tbody>
                 </table>
             </div>
         </div>
+        <?php endif; ?>
+
+        <?php if ($canManageNumbers): ?>
         <div class="bulk-card">
             <h2>شماره‌های اخیر</h2>
             <div class="table-responsive">
                 <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>نام مخاطب</th>
-                            <th>شماره</th>
-                            <th>گروه</th>
-                            <th>منبع</th>
-                            <th>وضعیت</th>
-                            <th>عملیات</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th>نام مخاطب</th><th>شماره</th><th>گروه</th><th>منبع</th><th>وضعیت</th><th>عملیات</th></tr></thead>
                     <tbody>
                         <?php foreach ($numbers as $number): ?><tr>
                             <td><?= bulk_h($number['fullname'] ?? '-') ?></td>
@@ -376,22 +378,23 @@ $statusLabels = [
                             <td><?= bulk_h($number['organization_name']) ?> (<?= bulk_h($number['region_name']) ?>)</td>
                             <td><?= bulk_h($number['source']) ?></td>
                             <td><?= (int)$number['is_active'] ? 'فعال' : 'غیرفعال' ?></td>
-                            <td>
-                                <form method="post" action="/bulk-sms/numbers/toggle" class="bulk-inline"><input
-                                        type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>"><input
-                                        type="hidden" name="number_id" value="<?= (int)$number['id'] ?>"><button
-                                        class="btn btn-sm btn-outline-secondary"><?= (int)$number['is_active'] ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button>
-                                </form>
-                            </td>
+                            <td><form method="post" action="/bulk-sms/numbers/toggle" class="bulk-inline">
+                                <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+                                <input type="hidden" name="number_id" value="<?= (int)$number['id'] ?>">
+                                <button class="btn btn-sm btn-outline-secondary"><?= (int)$number['is_active'] ? 'غیرفعال‌کردن' : 'فعال‌کردن' ?></button>
+                            </form></td>
                         </tr><?php endforeach; ?>
-                        <?php if (!$numbers): ?><tr>
-                            <td colspan="6" class="text-center">شماره‌ای ثبت نشده است.</td>
-                        </tr><?php endif; ?></tbody>
+                        <?php if (!$numbers): ?><tr><td colspan="6" class="text-center">شماره‌ای ثبت نشده است.</td></tr><?php endif; ?>
+                    </tbody>
                 </table>
             </div>
         </div>
+        <?php endif; ?>
     </section>
-    <section class="bulk-panel" data-bulk-panel="reports">
+    <?php endif; ?>
+
+    <?php if ($canViewReports): ?>
+    <section class="bulk-panel <?= $activeTab === 'reports' ? 'active' : '' ?>" data-bulk-panel="reports">
         <div class="bulk-card">
             <h2>عملیات اخیر</h2>
             <div class="table-responsive">
@@ -431,6 +434,8 @@ $statusLabels = [
             </div>
         </div>
     </section>
+    <?php endif; // reports permission ?>
+    <?php endif; // at least one section ?>
 </div>
 
 
