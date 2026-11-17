@@ -82,16 +82,25 @@
     const manual = document.getElementById('bulkManualWrap');
     const manualRegion = document.getElementById('bulkManualRegionWrap');
     const manualRegionSelect = document.getElementById('bulkManualRegion');
+    const recipientRange = document.getElementById('bulkRecipientRangeWrap');
 
     function updateManual() {
         const manualMode = !org || org.value === '0';
-        // Manual recipients remain available with or without a selected group.
+
+        // Manual numbers are always available, including as sample recipients
+        // appended to a selected group's single campaign.
         if (manual) manual.style.display = 'block';
+
+        // A manually assembled campaign needs an explicit region, while a
+        // group campaign inherits its region from the selected group.
         if (manualRegion) manualRegion.style.display = manualMode ? 'block' : 'none';
         if (manualRegionSelect) {
             manualRegionSelect.required = manualMode;
             manualRegionSelect.disabled = !manualMode;
         }
+
+        // Recipient row ranges apply only to the selected group's contacts.
+        if (recipientRange) recipientRange.style.display = manualMode ? 'none' : 'grid';
     }
 
     if (org) {
