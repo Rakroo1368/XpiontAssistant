@@ -119,8 +119,8 @@ final class BulkSmsController
             INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
             INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
             INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-            WHERE ba.sms_account_id=? AND ba.is_active=1 AND b.region_id=?
-            LIMIT 1", 'iii', [$this->userId(), $accountId, $regionId]);
+            WHERE ba.sms_account_id=? AND ba.is_active=1
+            LIMIT 1", 'ii', [$this->userId(), $accountId]);
         if (!$allowed) {
             throw new InvalidArgumentException('حساب پنل به شعبه فعال در منطقه مجاز متصل نیست.');
         }
