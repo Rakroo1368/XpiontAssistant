@@ -177,8 +177,14 @@ $statusLabels = [
                         <select name="organization_id" id="bulkOrganization">
                             <option value="0">شماره‌ها را دستی وارد می‌کنم</option>
                             <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>">
-                                <?= bulk_h($org['organization_name']) ?> (<?= (int)$org['active_count'] ?> شماره فعال)
+                                <?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>) — <?= (int)$org['active_count'] ?> شماره فعال
                             </option><?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label id="bulkManualRegionWrap">منطقه کمپین (برای شماره‌های دستی)
+                        <select name="region_id" id="bulkManualRegion">
+                            <option value="">انتخاب منطقه</option>
+                            <?php foreach ($regions as $region): ?><option value="<?= (int)$region['id'] ?>"><?= bulk_h($region['name']) ?></option><?php endforeach; ?>
                         </select>
                     </label>
                     <label>پنل ارسال
@@ -273,8 +279,12 @@ $statusLabels = [
                 <h2>ایجاد گروه مخاطبان</h2>
                 <form method="post" action="/bulk-sms/organizations/store" class="bulk-stacked">
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+                    <label>منطقه گروه<select name="region_id" required>
+                            <option value="">انتخاب منطقه</option>
+                            <?php foreach ($regions as $region): ?><option value="<?= (int)$region['id'] ?>"><?= bulk_h($region['name']) ?></option><?php endforeach; ?>
+                        </select></label>
                     <label>نام گروه یا سازمان<input name="organization_name" maxlength="190" required
-                            placeholder="مثلاً مشتریان شعبه رشت"></label>
+                            placeholder="مثلاً مشتریان ویژه"></label>
                     <label>توضیحات<input name="description" maxlength="500" placeholder="توضیحات اختیاری"></label>
                     <button class="btn btn-primary">ثبت گروه</button>
                 </form>
@@ -285,7 +295,7 @@ $statusLabels = [
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه مقصد<select name="organization_id" required>
                             <option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option
-                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?></option>
+                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option>
                             <?php endforeach; ?>
                         </select></label>
                     <label>فایل CSV یا XLSX<input type="file" name="contacts_file" accept=".csv,.xlsx" required></label>
@@ -301,7 +311,7 @@ $statusLabels = [
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه<select name="organization_id" required>
                             <option value="">انتخاب گروه</option><?php foreach ($organizations as $org): ?><option
-                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?></option>
+                                value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option>
                             <?php endforeach; ?>
                         </select></label>
                     <label>نام مخاطب<input name="fullname" maxlength="200"
@@ -328,7 +338,7 @@ $statusLabels = [
                     </thead>
                     <tbody>
                         <?php foreach ($organizations as $org): ?><tr>
-                            <td><?= bulk_h($org['organization_name']) ?></td>
+                            <td><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</td>
                             <td><?= (int)$org['number_count'] ?></td>
                             <td><?= (int)$org['active_count'] ?></td>
                             <td><?= bulk_h($org['description']) ?></td>
@@ -364,7 +374,7 @@ $statusLabels = [
                         <?php foreach ($numbers as $number): ?><tr>
                             <td><?= bulk_h($number['fullname'] ?? '-') ?></td>
                             <td dir="ltr"><?= bulk_h($number['normalized_phone']) ?></td>
-                            <td><?= bulk_h($number['organization_name']) ?></td>
+                            <td><?= bulk_h($number['organization_name']) ?> (<?= bulk_h($number['region_name']) ?>)</td>
                             <td><?= bulk_h($number['source']) ?></td>
                             <td><?= (int)$number['is_active'] ? 'فعال' : 'غیرفعال' ?></td>
                             <td>
@@ -404,7 +414,7 @@ $statusLabels = [
                         <?php foreach ($dispatches as $dispatch): ?><tr>
                             <td>#<?= (int)$dispatch['id'] ?></td>
                             <td><?= bulk_h(format_jalali_datetime($dispatch['created_at'])) ?></td>
-                            <td><?= bulk_h($dispatch['organization_name'] ?? 'شماره دستی') ?></td>
+                            <td><?= bulk_h($dispatch['organization_name'] ? $dispatch['organization_name'] . ' (' . ($dispatch['region_name'] ?? '-') . ')' : 'شماره دستی (' . ($dispatch['region_name'] ?? '-') . ')') ?></td>
                             <td><?= bulk_h($dispatch['panel_name'] ?? '-') ?></td>
                             <td><?= (int)$dispatch['recipient_count'] ?></td>
                             <td><?= (int)$dispatch['submitted_count'] ?></td>
