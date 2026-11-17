@@ -101,7 +101,41 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                         </span>
 
-                                    <?php endif; ?>
+                                    
+    <div class="card mt-4 mb-4" id="userRegionsCard">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="fw-bold">تخصیص مناطق مجاز به کاربران</div>
+            <small class="text-muted">دسترسی منطقه‌ای مستقل از دسترسی شعب است.</small>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="userRegionUser" class="form-label">انتخاب کاربر</label>
+                <select class="form-select" id="userRegionUser">
+                    <option value="">-- انتخاب کاربر --</option>
+                    <?php foreach ($usersRows as $user): ?>
+                        <option value="<?= (int)$user['id'] ?>"><?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8') ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div id="userRegionInfo" class="alert alert-light border d-none"></div>
+            <div id="userRegionOptions" class="row g-2">
+                <?php foreach ($regionsRows as $region): ?>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label class="border rounded p-3 d-flex align-items-center gap-2 h-100">
+                            <input type="checkbox" class="form-check-input user-region-checkbox mt-0" value="<?= (int)$region['id'] ?>">
+                            <span><?= htmlspecialchars($region['name'], ENT_QUOTES, 'UTF-8') ?></span>
+                            <?php if (!(int)$region['is_active']): ?><span class="badge bg-secondary ms-auto">غیرفعال</span><?php endif; ?>
+                        </label>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="d-flex justify-content-end mt-3">
+                <button type="button" class="btn btn-primary" id="saveUserRegions" disabled>ذخیره مناطق کاربر</button>
+            </div>
+        </div>
+    </div>
+
+<?php endif; ?>
 
                                 </td>
 
@@ -630,5 +664,13 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             branchesTable.filter(this.value);
 
         });
+</script>
+<script>
+window.UserRegionData = {
+    assignments: <?= json_encode($userRegionMap, JSON_UNESCAPED_UNICODE) ?>,
+    users: <?= json_encode(array_map(static function ($user) {
+        return ['id' => (int)$user['id'], 'name' => $user['full_name']];
+    }, $usersRows), JSON_UNESCAPED_UNICODE) ?>
+};
 </script>
 <script src="<?= BASE_URL ?>build/js/pages/Regions-Branches.js"></script>
