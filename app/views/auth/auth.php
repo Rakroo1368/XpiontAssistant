@@ -84,25 +84,37 @@ function can_access_branch($branch_id)
 
 function refresh_permissions_if_needed()
 {
-    if (empty($_SESSION['user_id']) || empty($_SESSION['role_id'])) {
+    if (empty($_SESSION['user_id'])) {
         return;
     }
 
-    $role = fetch_one("
-        SELECT permissions_version
-        FROM roles
-        WHERE id = ?
-        LIMIT 1
-    ", [$_SESSION['role_id']]);
+    $userId = (int)$_SESSION['user_id'];
+    $roleId = (int)($_SESSION['role_id'] ?? 0);
+    $dbVersion = 0;
 
-    if (!$role) {
-        return;
+    if ($roleId > 0) {
+        $role = fetch_one("
+            SELECT permissions_version
+            FROM roles
+            WHERE id = ?
+            LIMIT 1
+        ", [$roleId]);
+
+        if ($role) {
+            $dbVersion = (int)$role['permissions_version'];
+        }
     }
 
-    $dbVersion = (int) $role['permissions_version'];
-    $sessionVersion = (int) ($_SESSION['permissions_version'] ?? 0);
+    $sessionVersion = (int)($_SESSION['permissions_version'] ?? -1);
+    $lastRefresh = (int)($_SESSION['permissions_refreshed_at'] ?? 0);
 
-    if ($dbVersion === $sessionVersion) {
+    // Direct user grants have no version counter, so refresh periodically.
+    if (
+        isset($_SESSION['permissions']) &&
+        is_array($_SESSION['permissions']) &&
+        $dbVersion === $sessionVersion &&
+        (time() - $lastRefresh) < 60
+    ) {
         return;
     }
 
@@ -111,10 +123,18 @@ function refresh_permissions_if_needed()
         FROM role_permissions rp
         INNER JOIN permissions p ON p.id = rp.permission_id
         WHERE rp.role_id = ?
-    ", [$_SESSION['role_id']]);
 
-    $_SESSION['permissions'] = array_column($permissions, 'permissions_slug');
+        UNION
+
+        SELECT p.permissions_slug
+        FROM user_permissions up
+        INNER JOIN permissions p ON p.id = up.permission_id
+        WHERE up.user_id = ?
+    ", [$roleId, $userId]);
+
+    $_SESSION['permissions'] = array_values(array_unique(array_column($permissions, 'permissions_slug')));
     $_SESSION['permissions_version'] = $dbVersion;
+    $_SESSION['permissions_refreshed_at'] = time();
 }
 
 
@@ -127,6 +147,8 @@ function can($permission_slugs): bool
     if (isset($_SESSION['role_slug']) && $_SESSION['role_slug'] === 'super-admin') {
         return true;
     }
+
+    refresh_permissions_if_needed();
 
     if (empty($_SESSION['permissions']) || !is_array($_SESSION['permissions'])) {
         return false;
