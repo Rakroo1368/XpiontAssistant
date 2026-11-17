@@ -45,18 +45,32 @@ final class BulkSmsQueueWorker
 
         try {
             $dispatchStmt = $this->db->prepare("SELECT d.*,
-                EXISTS(
-                    SELECT 1 FROM user_regions ur
-                    INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
-                    WHERE ur.user_id=d.created_by AND ur.region_id=d.region_id
+                (
+                    d.created_by IS NULL OR EXISTS(
+                        SELECT 1 FROM user_regions ur
+                        INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+                        WHERE ur.user_id=d.created_by AND ur.region_id=d.region_id
+                    )
                 ) AS creator_region_allowed,
-                EXISTS(
-                    SELECT 1
-                    FROM branch_sms_accounts ba
-                    INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
-                    INNER JOIN user_regions ur ON ur.user_id=d.created_by AND ur.region_id=b.region_id
-                    INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-                    WHERE ba.sms_account_id=d.sms_account_id AND ba.is_active=1
+                (
+                    EXISTS(
+                        SELECT 1
+                        FROM branch_sms_accounts ba
+                        INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                        INNER JOIN user_regions ur ON ur.user_id=d.created_by AND ur.region_id=b.region_id
+                        INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                        WHERE ba.sms_account_id=d.sms_account_id AND ba.is_active=1
+                    )
+                    OR (
+                        d.created_by IS NULL AND EXISTS(
+                            SELECT 1
+                            FROM branch_sms_accounts ba
+                            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                            WHERE ba.sms_account_id=d.sms_account_id
+                              AND ba.is_active=1 AND b.region_id=d.region_id
+                        )
+                    )
                 ) AS account_region_allowed
                 FROM sms_bulk_dispatches d WHERE d.id=?");
             $dispatchStmt->bind_param('i', $dispatchId);
