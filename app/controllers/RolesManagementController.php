@@ -1100,129 +1100,179 @@ class RolesManagementController
     private function updatePermissionsAccess(): void
     {
         $roleId = $this->postInt('role_id');
-
         $permissions = $_POST['permissions'] ?? [];
-
         if (!is_array($permissions)) {
             $permissions = [];
         }
-
         $permissions = array_values(array_unique(array_filter(
             array_map('intval', $permissions),
-            static fn(int $permissionId): bool => $permissionId > 0
+            static fn(int $id): bool => $id > 0
         )));
 
-        $role = fetch_one(
-            "
-        SELECT *
-        FROM roles
-        WHERE id = ?
-        ",
-            [$roleId]
-        );
-
+        $role = fetch_one("SELECT id FROM roles WHERE id = ?", [$roleId]);
         if (!$role) {
-
-            LogService::update(
-                'role_permissions',
-                $roleId,
-                'خطا در بروزرسانی دسترسی‌های نقش (نقش یافت نشد)',
-                null,
-                ['role_id' => $roleId],
-                'fail'
-            );
-
-            json_response([
-                'success' => false,
-                'message' => 'نقش موردنظر یافت نشد.'
-            ], 404);
+            json_response(['success' => false, 'message' => 'نقش موردنظر یافت نشد.'], 404);
         }
 
         $oldPermissions = fetch_all(
-            "
-        SELECT permission_id
-        FROM role_permissions
-        WHERE role_id = ?
-        ORDER BY permission_id
-        ",
+            "SELECT permission_id FROM role_permissions WHERE role_id = ? ORDER BY permission_id",
             [$roleId]
         );
 
-        try {
-
-            execute_query(
-                "
-            DELETE
-            FROM role_permissions
-            WHERE role_id = ?
-            ",
-                [$roleId]
+        $validPermissions = [];
+        if ($permissions) {
+            $placeholders = implode(',', array_fill(0, count($permissions), '?'));
+            $validPermissions = fetch_all(
+                "SELECT id FROM permissions WHERE id IN ({$placeholders})",
+                $permissions
             );
+        }
+        if (count($validPermissions) !== count($permissions)) {
+            json_response(['success' => false, 'message' => 'فهرست دسترسی‌ها معتبر نیست؛ صفحه را تازه‌سازی کنید.'], 422);
+        }
 
-            foreach ($permissions as $permissionId) {
+        global $mysqli;
+        try {
+            $mysqli->begin_transaction();
 
-                execute_query(
-                    "
-                INSERT INTO role_permissions
-                (
-                    role_id,
-                    permission_id
-                )
-                VALUES
-                (
-                    ?, ?
-                )
-                ",
-                    [
-                        $roleId,
-                        $permissionId
-                    ]
-                );
+            $deleted = execute_query("DELETE FROM role_permissions WHERE role_id = ?", [$roleId]);
+            if (empty($deleted['success'])) {
+                throw new RuntimeException('Could not clear role permissions.');
             }
 
-            execute_query(
-                "
-            UPDATE roles
-            SET permissions_version = permissions_version + 1
-            WHERE id = ?
-            ",
+            foreach ($permissions as $permissionId) {
+                $inserted = execute_query(
+                    "INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)",
+                    [$roleId, $permissionId]
+                );
+                if (empty($inserted['success'])) {
+                    throw new RuntimeException('Could not insert role permission.');
+                }
+            }
+
+            $version = execute_query(
+                "UPDATE roles SET permissions_version = permissions_version + 1 WHERE id = ?",
                 [$roleId]
             );
+            if (empty($version['success'])) {
+                throw new RuntimeException('Could not update permission version.');
+            }
 
+            $mysqli->commit();
             LogService::update(
                 'role_permissions',
                 $roleId,
                 'بروزرسانی دسترسی‌های نقش',
-                [
-                    'permissions' => array_column(
-                        $oldPermissions,
-                        'permission_id'
-                    )
-                ],
-                [
-                    'permissions' => $permissions
-                ]
+                ['permissions' => array_column($oldPermissions, 'permission_id')],
+                ['permissions' => $permissions]
             );
-
-            json_response([
-                'success' => true,
-                'message' => 'دسترسی‌های نقش با موفقیت ثبت شد.'
-            ]);
+            json_response(['success' => true, 'message' => 'دسترسی‌های نقش با موفقیت ثبت شد.']);
         } catch (Throwable $e) {
-
-            LogService::exception(
-                'update',
-                'role_permissions',
-                $roleId,
-                $e
-            );
-
-            json_response([
-                'success' => false,
-                'message' => 'خطا در بروزرسانی دسترسی‌های نقش.'
-            ], 500);
+            $mysqli->rollback();
+            LogService::exception('update', 'role_permissions', $roleId, $e);
+            json_response(['success' => false, 'message' => 'خطا در بروزرسانی دسترسی‌های نقش؛ تغییرات قبلی حفظ شد.'], 500);
         }
     }
+
+    private function getUserAccessDetails(): void
+    {
+        $userId = $this->postInt('user_id');
+        $user = fetch_one(
+            "SELECT u.id, u.full_name, u.username, u.role_id, r.role_name
+             FROM users u LEFT JOIN roles r ON r.id = u.role_id
+             WHERE u.id = ? AND u.deleted_at IS NULL",
+            [$userId]
+        );
+        if (!$user) {
+            json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
+        }
+
+        $rolePermissions = [];
+        if (!empty($user['role_id'])) {
+            $rolePermissions = fetch_all(
+                "SELECT p.id, p.permissions_name, p.permissions_slug, p.permissions_module
+                 FROM role_permissions rp
+                 INNER JOIN permissions p ON p.id = rp.permission_id
+                 WHERE rp.role_id = ?
+                 ORDER BY p.permissions_module, p.permissions_name",
+                [(int)$user['role_id']]
+            );
+        }
+        $directPermissions = fetch_all(
+            "SELECT p.id, p.permissions_name, p.permissions_slug, p.permissions_module
+             FROM user_permissions up
+             INNER JOIN permissions p ON p.id = up.permission_id
+             WHERE up.user_id = ?
+             ORDER BY p.permissions_module, p.permissions_name",
+            [$userId]
+        );
+
+        json_response([
+            'success' => true,
+            'user' => $user,
+            'role_permissions' => $rolePermissions,
+            'direct_permissions' => $directPermissions
+        ]);
+    }
+
+    private function updateUserPermissions(): void
+    {
+        $userId = $this->postInt('user_id');
+        $user = fetch_one("SELECT id FROM users WHERE id = ? AND deleted_at IS NULL", [$userId]);
+        if (!$user) {
+            json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
+        }
+
+        $permissions = $_POST['permissions'] ?? [];
+        if (!is_array($permissions)) {
+            json_response(['success' => false, 'message' => 'فهرست دسترسی‌ها نامعتبر است.'], 422);
+        }
+        $permissions = array_values(array_unique(array_filter(
+            array_map('intval', $permissions),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        $valid = [];
+        if ($permissions) {
+            $placeholders = implode(',', array_fill(0, count($permissions), '?'));
+            $valid = fetch_all("SELECT id FROM permissions WHERE id IN ({$placeholders})", $permissions);
+        }
+        if (count($valid) !== count($permissions)) {
+            json_response(['success' => false, 'message' => 'یک یا چند دسترسی انتخاب‌شده معتبر نیست.'], 422);
+        }
+
+        global $mysqli;
+        try {
+            $mysqli->begin_transaction();
+            $deleted = execute_query("DELETE FROM user_permissions WHERE user_id = ?", [$userId]);
+            if (empty($deleted['success'])) {
+                throw new RuntimeException('Could not clear direct user permissions.');
+            }
+            foreach ($permissions as $permissionId) {
+                $inserted = execute_query(
+                    "INSERT INTO user_permissions (user_id, permission_id) VALUES (?, ?)",
+                    [$userId, $permissionId]
+                );
+                if (empty($inserted['success'])) {
+                    throw new RuntimeException('Could not insert direct user permission.');
+                }
+            }
+            $mysqli->commit();
+            LogService::update(
+                'user_permissions',
+                $userId,
+                'بروزرسانی دسترسی‌های مستقیم کاربر',
+                null,
+                ['user_id' => $userId, 'permissions' => $permissions]
+            );
+            json_response(['success' => true, 'message' => 'دسترسی‌های مستقیم کاربر ذخیره شد.']);
+        } catch (Throwable $e) {
+            $mysqli->rollback();
+            LogService::exception('update', 'user_permissions', $userId, $e);
+            json_response(['success' => false, 'message' => 'ذخیره دسترسی‌های مستقیم انجام نشد؛ اطلاعات قبلی حفظ شد.'], 500);
+        }
+    }
+
     private function getRoleDetails(): void
     {
         $roleId = $this->postInt('roleId');
