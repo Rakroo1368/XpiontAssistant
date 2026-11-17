@@ -1199,3 +1199,127 @@ if (permissionsSearch) {
 }
 
    
+
+/*
+============================================
+Direct User Permissions
+============================================
+*/
+(function () {
+    const userSelect = document.getElementById('directPermissionUser');
+    const list = document.getElementById('directPermissionList');
+    const info = document.getElementById('directPermissionUserInfo');
+    const search = document.getElementById('directPermissionSearch');
+    const saveButton = document.getElementById('saveDirectPermissions');
+
+    if (!userSelect || !list || !saveButton) return;
+
+    const operations = {
+        LOAD: 'get_user_access_details',
+        SAVE: 'update_user_permissions'
+    };
+
+    let selectedUserId = '';
+    let directPermissionIds = [];
+    let rolePermissionIds = [];
+
+    const escapeHtml = value => String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+    function renderPermissions(query = '') {
+        const term = query.trim().toLocaleLowerCase();
+        const permissions = window.AppData.permissions || [];
+        const filtered = permissions.filter(permission =>
+            (permission.name + ' ' + permission.slug + ' ' + permission.module)
+                .toLocaleLowerCase().includes(term)
+        );
+
+        if (!filtered.length) {
+            list.innerHTML = '<div class="text-muted text-center py-4">دسترسی‌ای یافت نشد.</div>';
+            return;
+        }
+
+        const modules = {};
+        filtered.forEach(permission => {
+            (modules[permission.module] ||= []).push(permission);
+        });
+
+        list.innerHTML = Object.entries(modules).map(([module, items]) => `
+            <section class="direct-permission-module mb-3">
+                <div class="fw-semibold border-bottom pb-2 mb-2">${escapeHtml(module)}</div>
+                <div class="row g-2">
+                    ${items.map(permission => {
+                        const inherited = rolePermissionIds.includes(Number(permission.id));
+                        const direct = directPermissionIds.includes(Number(permission.id));
+                        return `
+                            <div class="col-12 col-md-6 col-xl-4 direct-permission-item">
+                                <label class="d-flex align-items-center gap-2 border rounded p-2 h-100">
+                                    <input class="form-check-input direct-permission-checkbox mt-0"
+                                        type="checkbox" value="${Number(permission.id)}" ${direct ? 'checked' : ''}>
+                                    <span class="flex-grow-1">
+                                        <span class="d-block">${escapeHtml(permission.name)}</span>
+                                        <small class="text-muted">${escapeHtml(permission.slug)}</small>
+                                    </span>
+                                    ${inherited ? '<span class="badge bg-info text-dark">از نقش</span>' : ''}
+                                </label>
+                            </div>`;
+                    }).join('')}
+                </div>
+            </section>`
+        ).join('');
+    }
+
+    async function loadUser(userId) {
+        selectedUserId = userId;
+        directPermissionIds = [];
+        rolePermissionIds = [];
+        saveButton.disabled = !userId;
+        if (!userId) {
+            info.classList.add('d-none');
+            list.innerHTML = '<div class="text-muted text-center py-4">ابتدا یک کاربر انتخاب کنید.</div>';
+            return;
+        }
+
+        list.innerHTML = '<div class="text-muted text-center py-4">در حال دریافت اطلاعات...</div>';
+        const result = await Ajax.send(targetPhpFile, operations.LOAD, createFormData({user_id: userId}));
+        if (!result.success) {
+            handleAjaxResult(result, null, false);
+            list.innerHTML = '<div class="text-danger text-center py-4">دریافت اطلاعات کاربر انجام نشد.</div>';
+            return;
+        }
+
+        directPermissionIds = result.direct_permissions.map(item => Number(item.id));
+        rolePermissionIds = result.role_permissions.map(item => Number(item.id));
+        info.textContent = `${result.user.full_name} — نقش: ${result.user.role_name || 'بدون نقش'} | مجوزهای نقش: ${rolePermissionIds.length} | مجوزهای مستقیم: ${directPermissionIds.length}`;
+        info.classList.remove('d-none');
+        renderPermissions(search.value);
+    }
+
+    userSelect.addEventListener('change', () => loadUser(userSelect.value));
+    search.addEventListener('input', () => renderPermissions(search.value));
+
+    list.addEventListener('change', event => {
+        const checkbox = event.target.closest('.direct-permission-checkbox');
+        if (!checkbox) return;
+        const id = Number(checkbox.value);
+        directPermissionIds = checkbox.checked
+            ? [...new Set([...directPermissionIds, id])]
+            : directPermissionIds.filter(value => value !== id);
+    });
+
+    saveButton.addEventListener('click', async () => {
+        if (!selectedUserId) return;
+        const formData = new FormData();
+        const csrf = document.querySelector('input[name="_csrf_token"]')?.value || '';
+        formData.append('_csrf_token', csrf);
+        formData.append('user_id', selectedUserId);
+        directPermissionIds.forEach(id => formData.append('permissions[]', String(id)));
+        saveButton.disabled = true;
+        const result = await Ajax.send(targetPhpFile, operations.SAVE, formData);
+        handleAjaxResult(result, null, false);
+        saveButton.disabled = false;
+        if (result.success) await loadUser(selectedUserId);
+    });
+})();
