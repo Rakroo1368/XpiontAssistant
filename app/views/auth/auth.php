@@ -84,6 +84,12 @@ function can_access_branch($branch_id)
 
 function refresh_permissions_if_needed()
 {
+    static $refreshedThisRequest = false;
+    if ($refreshedThisRequest || empty($_SESSION['user_id'])) {
+        return;
+    }
+    $refreshedThisRequest = true;
+
     if (empty($_SESSION['user_id'])) {
         return;
     }
@@ -103,19 +109,6 @@ function refresh_permissions_if_needed()
         if ($role) {
             $dbVersion = (int)$role['permissions_version'];
         }
-    }
-
-    $sessionVersion = (int)($_SESSION['permissions_version'] ?? -1);
-    $lastRefresh = (int)($_SESSION['permissions_refreshed_at'] ?? 0);
-
-    // Direct user grants have no version counter, so refresh periodically.
-    if (
-        isset($_SESSION['permissions']) &&
-        is_array($_SESSION['permissions']) &&
-        $dbVersion === $sessionVersion &&
-        (time() - $lastRefresh) < 60
-    ) {
-        return;
     }
 
     $permissions = fetch_all("
