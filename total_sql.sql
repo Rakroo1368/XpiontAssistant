@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-12 13:20:49
+-- Generated: 2026-11-17 13:05:49
 -- No data rows are exported.
 
 
@@ -639,7 +639,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1150 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1152 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -830,7 +830,7 @@ CREATE TABLE `permissions` (
   `permissions_module` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `permissions_slug` (`permissions_slug`)
-) ENGINE=InnoDB AUTO_INCREMENT=60 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=62 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1142,6 +1142,7 @@ CREATE TABLE `role_permissions` (
 CREATE TABLE `sms_bulk_dispatches` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `organization_id` int(11) DEFAULT NULL,
+  `region_id` int(11) DEFAULT NULL,
   `description` varchar(500) DEFAULT NULL,
   `panel_id` int(11) NOT NULL,
   `sms_account_id` int(11) NOT NULL,
@@ -1186,16 +1187,19 @@ CREATE TABLE `sms_bulk_dispatches` (
   KEY `idx_sms_bulk_dispatch_retry` (`retry_of_dispatch_id`),
   KEY `fk_sms_bulk_dispatch_panel` (`panel_id`),
   KEY `fk_sms_bulk_dispatch_sender_number` (`sender_number_id`),
+  KEY `idx_sms_bulk_dispatch_region_created` (`region_id`,`created_at`),
   CONSTRAINT `fk_sms_bulk_dispatch_account` FOREIGN KEY (`sms_account_id`) REFERENCES `sms_panel_accounts` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_organization` FOREIGN KEY (`organization_id`) REFERENCES `sms_bulk_organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_panel` FOREIGN KEY (`panel_id`) REFERENCES `sms_panels` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_sms_bulk_dispatch_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_retry` FOREIGN KEY (`retry_of_dispatch_id`) REFERENCES `sms_bulk_dispatches` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_sender_number` FOREIGN KEY (`sender_number_id`) REFERENCES `sms_numbers` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- organization_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- description | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- panel_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- sms_account_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
@@ -1240,6 +1244,8 @@ CREATE TABLE `sms_bulk_dispatches` (
 -- idx_sms_bulk_dispatch_account | sms_account_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_org_created | organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_org_created | created_at | Unique=NO | Sequence=2
+-- idx_sms_bulk_dispatch_region_created | region_id | Unique=NO | Sequence=1
+-- idx_sms_bulk_dispatch_region_created | created_at | Unique=NO | Sequence=2
 -- idx_sms_bulk_dispatch_retry | retry_of_dispatch_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_status_created | status | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_status_created | created_at | Unique=NO | Sequence=2
@@ -1249,6 +1255,7 @@ CREATE TABLE `sms_bulk_dispatches` (
 -- sms_account_id -> sms_panel_accounts -> id | Constraint=fk_sms_bulk_dispatch_account
 -- organization_id -> sms_bulk_organizations -> id | Constraint=fk_sms_bulk_dispatch_organization
 -- panel_id -> sms_panels -> id | Constraint=fk_sms_bulk_dispatch_panel
+-- region_id -> regions -> id | Constraint=fk_sms_bulk_dispatch_region
 -- retry_of_dispatch_id -> sms_bulk_dispatches -> id | Constraint=fk_sms_bulk_dispatch_retry
 -- sender_number_id -> sms_numbers -> id | Constraint=fk_sms_bulk_dispatch_sender_number
 
@@ -1291,7 +1298,7 @@ CREATE TABLE `sms_bulk_message_reports` (
   CONSTRAINT `fk_sms_bulk_report_dispatch` FOREIGN KEY (`dispatch_id`) REFERENCES `sms_bulk_dispatches` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_report_number` FOREIGN KEY (`bulk_number_id`) REFERENCES `sms_bulk_numbers` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_report_queue` FOREIGN KEY (`queue_id`) REFERENCES `sms_bulk_queue` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1390,19 +1397,22 @@ CREATE TABLE `sms_bulk_numbers` (
 CREATE TABLE `sms_bulk_organizations` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `organization_name` varchar(190) NOT NULL,
+  `region_id` int(11) NOT NULL,
   `description` varchar(500) DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_by` int(11) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_sms_bulk_organizations_name` (`organization_name`),
-  KEY `idx_sms_bulk_organizations_created_by` (`created_by`)
+  KEY `idx_sms_bulk_organizations_created_by` (`created_by`),
+  KEY `idx_sms_bulk_organizations_region` (`region_id`),
+  CONSTRAINT `fk_sms_bulk_organizations_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
--- organization_name | varchar(190) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
+-- organization_name | varchar(190) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- region_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- description | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
 -- created_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
@@ -1411,10 +1421,11 @@ CREATE TABLE `sms_bulk_organizations` (
 
 -- Indexes:
 -- idx_sms_bulk_organizations_created_by | created_by | Unique=NO | Sequence=1
+-- idx_sms_bulk_organizations_region | region_id | Unique=NO | Sequence=1
 -- PRIMARY | id | Unique=YES | Sequence=1
--- uq_sms_bulk_organizations_name | organization_name | Unique=YES | Sequence=1
 
 -- Foreign Keys:
+-- region_id -> regions -> id | Constraint=fk_sms_bulk_organizations_region
 
 
 -- ========================================
@@ -1443,7 +1454,7 @@ CREATE TABLE `sms_bulk_queue` (
   KEY `idx_sms_bulk_queue_ready` (`status`,`available_at`,`id`),
   KEY `idx_sms_bulk_queue_dispatch` (`dispatch_id`,`status`),
   CONSTRAINT `fk_sms_bulk_queue_dispatch` FOREIGN KEY (`dispatch_id`) REFERENCES `sms_bulk_dispatches` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2029,3 +2040,61 @@ CREATE TABLE `user_branches` (
 -- PRIMARY | branch_id | Unique=YES | Sequence=2
 
 -- Foreign Keys:
+
+
+-- ========================================
+-- Object: user_permissions
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `user_permissions` (
+  `user_id` int(11) NOT NULL,
+  `permission_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`permission_id`),
+  KEY `idx_user_permissions_permission` (`permission_id`),
+  CONSTRAINT `fk_user_permissions_permission` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_user_permissions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- user_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- permission_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- created_at | timestamp | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_user_permissions_permission | permission_id | Unique=NO | Sequence=1
+-- PRIMARY | user_id | Unique=YES | Sequence=1
+-- PRIMARY | permission_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- permission_id -> permissions -> id | Constraint=fk_user_permissions_permission
+-- user_id -> users -> id | Constraint=fk_user_permissions_user
+
+
+-- ========================================
+-- Object: user_regions
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `user_regions` (
+  `user_id` int(11) NOT NULL,
+  `region_id` int(11) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`region_id`),
+  KEY `idx_user_regions_region` (`region_id`),
+  CONSTRAINT `fk_user_regions_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_user_regions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- user_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- region_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- created_at | timestamp | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_user_regions_region | region_id | Unique=NO | Sequence=1
+-- PRIMARY | user_id | Unique=YES | Sequence=1
+-- PRIMARY | region_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- region_id -> regions -> id | Constraint=fk_user_regions_region
+-- user_id -> users -> id | Constraint=fk_user_regions_user
