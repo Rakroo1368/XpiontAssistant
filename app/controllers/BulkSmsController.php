@@ -69,35 +69,125 @@ final class BulkSmsController
         $this->go($url);
     }
 
+    private function userId(): int
+    {
+        return (int)($_SESSION['user_id'] ?? 0);
+    }
+
+    private function assertRegionAccess(int $regionId): void
+    {
+        if ($regionId < 1) {
+            throw new InvalidArgumentException('منطقه معتبر نیست.');
+        }
+        $userId = $this->userId();
+        $allowed = $this->one("SELECT 1 AS allowed
+            FROM user_regions ur
+            INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+            WHERE ur.user_id=? AND ur.region_id=? LIMIT 1", 'ii', [$userId, $regionId]);
+        if (!$allowed) {
+            throw new InvalidArgumentException('شما به این منطقه دسترسی ندارید.');
+        }
+    }
+
+    private function organizationForUser(int $organizationId): ?array
+    {
+        $organization = $this->one("SELECT o.*, r.name AS region_name
+            FROM sms_bulk_organizations o
+            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+            WHERE o.id=? LIMIT 1", 'ii', [$this->userId(), $organizationId]);
+        if (!$organization) {
+            throw new InvalidArgumentException('گروه پیدا نشد یا به منطقه آن دسترسی ندارید.');
+        }
+        return $organization;
+    }
+
+    private function dispatchForUser(int $dispatchId, bool $forUpdate = false): ?array
+    {
+        $sql = "SELECT d.* FROM sms_bulk_dispatches d
+            INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
+            WHERE d.id=? LIMIT 1";
+        if ($forUpdate) $sql .= " FOR UPDATE";
+        return $this->one($sql, 'ii', [$this->userId(), $dispatchId]);
+    }
+
+    private function assertAccountAccess(int $accountId, int $regionId): void
+    {
+        $allowed = $this->one("SELECT 1 AS allowed
+            FROM branch_sms_accounts ba
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE ba.sms_account_id=? AND ba.is_active=1 AND b.region_id=?
+            LIMIT 1", 'iii', [$this->userId(), $accountId, $regionId]);
+        if (!$allowed) {
+            throw new InvalidArgumentException('حساب پنل به شعبه فعال در منطقه مجاز متصل نیست.');
+        }
+    }
+
     public function index(): void
     {
         $userId = $_SESSION['user_id'];
         $user_info = current_user();
         $this->guard(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports']);
+        $regions = $this->rows("SELECT r.id, r.name FROM regions r
+            INNER JOIN user_regions ur ON ur.region_id=r.id
+            WHERE ur.user_id=? AND r.is_active=1 ORDER BY r.name", 'i', [$this->userId()]);
         $organizations = $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
+            o.region_id, r.name AS region_name,
             COUNT(n.id) AS number_count,
             SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
             FROM sms_bulk_organizations o
+            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
             LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
-            GROUP BY o.id ORDER BY o.id DESC");
-        $countResult = $this->rows("
-    SELECT COUNT(*) AS total
-    FROM sms_bulk_numbers
-");
+            GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name
+            ORDER BY o.id DESC", 'i', [$this->userId()]);
+        $countResult = $this->rows("SELECT COUNT(*) AS total
+            FROM sms_bulk_numbers n
+            INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
+            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1", 'i', [$this->userId()]);
 
         $totalNumbers = (int)($countResult[0]['total'] ?? 0);
         $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
-            n.source, o.organization_name
-            FROM sms_bulk_numbers n JOIN sms_bulk_organizations o ON o.id=n.organization_id
-            ORDER BY n.id DESC LIMIT 250");
-        $dispatches = $this->rows("SELECT d.*, o.organization_name, p.panel_name
+            n.source, o.organization_name, o.region_id, r.name AS region_name
+            FROM sms_bulk_numbers n
+            INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
+            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+            ORDER BY n.id DESC LIMIT 250", 'i', [$this->userId()]);
+        $dispatches = $this->rows("SELECT d.*, o.organization_name, r.name AS region_name, p.panel_name
             FROM sms_bulk_dispatches d
+            INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
             LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
             LEFT JOIN sms_panels p ON p.id=d.panel_id
-            ORDER BY d.id DESC LIMIT 100");
-        $panels = $this->rows("SELECT id, panel_name, class_name, max_recipients_per_request FROM sms_panels WHERE is_active=1 ORDER BY panel_name");
-        $accounts = $this->rows("SELECT id, panel_id, account_name, username, api_key, price FROM sms_panel_accounts WHERE is_active=1 ORDER BY id");
-        $senders = $this->rows("SELECT id, panel_id, number FROM sms_numbers ORDER BY panel_id, number");
+            ORDER BY d.id DESC LIMIT 100", 'i', [$this->userId()]);
+        $panels = $this->rows("SELECT DISTINCT p.id, p.panel_name, p.class_name, p.max_recipients_per_request
+            FROM sms_panels p
+            INNER JOIN sms_panel_accounts a ON a.panel_id=p.id AND a.is_active=1
+            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE p.is_active=1 ORDER BY p.panel_name", 'i', [$this->userId()]);
+        $accounts = $this->rows("SELECT DISTINCT a.id, a.panel_id, a.account_name, a.username, a.api_key, a.price
+            FROM sms_panel_accounts a
+            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE a.is_active=1 ORDER BY a.id", 'i', [$this->userId()]);
+        $senders = $this->rows("SELECT DISTINCT n.id, n.panel_id, n.number
+            FROM sms_numbers n
+            INNER JOIN sms_panel_accounts a ON a.panel_id=n.panel_id AND a.is_active=1
+            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            ORDER BY n.panel_id, n.number", 'i', [$this->userId()]);
         $flash = get_flash();
         error_log('FLASH GET: ' . json_encode([
             'session_id' => session_id(),
@@ -115,17 +205,23 @@ final class BulkSmsController
         $this->csrf();
         $name = trim((string)($_POST['organization_name'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
+        $regionId = (int)($_POST['region_id'] ?? 0);
+        try {
+            $this->assertRegionAccess($regionId);
+        } catch (Throwable $e) {
+            $this->flashAndGo('error', $e->getMessage());
+        }
         if ($name === '') {
             $this->flashAndGo('error', 'نام سازمان یا گروه الزامی است.');
         }
-        $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations (organization_name, description, created_by) VALUES (?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations (organization_name, region_id, description, created_by) VALUES (?, ?, ?, ?)");
         if (!$stmt) {
             $this->flashAndGo('error', 'آماده‌سازی ثبت گروه ناموفق بود.');
         }
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $stmt->bind_param('ssi', $name, $description, $userId);
+        $stmt->bind_param('sisi', $name, $regionId, $description, $userId);
         if (!$stmt->execute()) {
-            $error = $stmt->errno === 1062 ? 'این نام گروه قبلاً ثبت شده است.' : 'ثبت گروه انجام نشد: ' . $stmt->error;
+            $error = 'ثبت گروه انجام نشد: ' . $stmt->error;
             $stmt->close();
             $this->flashAndGo('error', $error);
         }
@@ -140,6 +236,11 @@ final class BulkSmsController
         $id = (int)($_POST['organization_id'] ?? 0);
         if ($id < 1) {
             $this->flashAndGo('error', 'گروه انتخابی معتبر نیست.');
+        }
+        try {
+            $this->organizationForUser($id);
+        } catch (Throwable $e) {
+            $this->flashAndGo('error', $e->getMessage());
         }
         $stmt = $this->db->prepare("DELETE FROM sms_bulk_organizations WHERE id=?");
         $stmt->bind_param('i', $id);
@@ -162,6 +263,11 @@ final class BulkSmsController
         $normalized = BulkSmsPhoneNormalizer::normalize($raw);
         if ($organizationId < 1 || !$normalized['valid']) {
             $this->flashAndGo('error', $normalized['valid'] ? 'گروه را انتخاب کنید.' : 'شماره معتبر نیست: ' . ($normalized['reason'] ?? ''));
+        }
+        try {
+            $this->organizationForUser($organizationId);
+        } catch (Throwable $e) {
+            $this->flashAndGo('error', $e->getMessage());
         }
         $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, description, created_by) VALUES (?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
@@ -204,10 +310,17 @@ final class BulkSmsController
         $this->guard('manage_bulk_sms_numbers');
         $this->csrf();
         $id = (int)($_POST['number_id'] ?? 0);
-        $stmt = $this->db->prepare("UPDATE sms_bulk_numbers SET is_active=IF(is_active=1,0,1) WHERE id=?");
-        $stmt->bind_param('i', $id);
+        $stmt = $this->db->prepare("UPDATE sms_bulk_numbers n
+            INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
+            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+            SET n.is_active=IF(n.is_active=1,0,1) WHERE n.id=?");
+        $userId = $this->userId();
+        $stmt->bind_param('ii', $userId, $id);
         $stmt->execute();
+        $changed = $stmt->affected_rows;
         $stmt->close();
+        if ($changed !== 1) $this->flashAndGo('error', 'شماره پیدا نشد یا به منطقه شما تعلق ندارد.');
         $this->flashAndGo('success', 'وضعیت شماره تغییر کرد.');
     }
 
@@ -239,11 +352,11 @@ final class BulkSmsController
             $this->flashAndGo('error', 'حداکثر حجم فایل ۱۵ مگابایت است.');
         }
 
-        $organization = $this->one(
-            "SELECT id, organization_name FROM sms_bulk_organizations WHERE id=?",
-            'i',
-            [$organizationId]
-        );
+        try {
+            $organization = $this->organizationForUser($organizationId);
+        } catch (Throwable $e) {
+            $this->flashAndGo('error', $e->getMessage());
+        }
         if (!$organization) {
             $this->flashAndGo('error', 'گروه مقصد پیدا نشد.');
         }
@@ -282,7 +395,9 @@ final class BulkSmsController
             $_SESSION['bulk_sms_import_preview'] = [
                 'path' => $temporaryPath,
                 'organization_id' => $organizationId,
+                'region_id' => (int)$organization['region_id'],
                 'organization_name' => $organization['organization_name'],
+                'region_name' => $organization['region_name'],
                 'filename' => $filename,
                 'created_at' => time(),
                 'processed_rows' => (int)$preview['processed_rows'],
@@ -334,14 +449,14 @@ final class BulkSmsController
         }
 
         $organizationId = (int)$pending['organization_id'];
-        $organization = $this->one(
-            "SELECT id FROM sms_bulk_organizations WHERE id=?",
-            'i',
-            [$organizationId]
-        );
-        if (!$organization) {
+        try {
+            $organization = $this->organizationForUser($organizationId);
+            if ((int)($pending['region_id'] ?? 0) !== (int)$organization['region_id']) {
+                throw new InvalidArgumentException('منطقه گروه از زمان پیش‌نمایش تغییر کرده است؛ فایل را دوباره بارگذاری کنید.');
+            }
+        } catch (Throwable $e) {
             $this->clearPendingImportPreview();
-            $this->flashAndGo('error', 'گروه مقصد دیگر وجود ندارد.');
+            $this->flashAndGo('error', $e->getMessage());
         }
 
         $decoded = json_decode((string)file_get_contents($temporaryPath), true);
@@ -412,9 +527,13 @@ final class BulkSmsController
         $user_info = current_user();
         $this->guard('view_bulk_sms_reports');
         $id = (int)($_GET['id'] ?? 0);
-        $dispatch = $this->one("SELECT d.*, o.organization_name, p.panel_name FROM sms_bulk_dispatches d
+        $dispatch = $this->one("SELECT d.*, o.organization_name, r.name AS region_name, p.panel_name
+            FROM sms_bulk_dispatches d
+            INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
             LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
-            LEFT JOIN sms_panels p ON p.id=d.panel_id WHERE d.id=?", 'i', [$id]);
+            LEFT JOIN sms_panels p ON p.id=d.panel_id
+            WHERE d.id=?", 'ii', [$this->userId(), $id]);
         if (!$dispatch) {
             $this->flashAndGo('error', 'عملیات پیدا نشد.');
         }
@@ -455,7 +574,7 @@ final class BulkSmsController
 
     public function cancelQueuedDispatch(): void
     {
-        $this->guard('send_bulk_sms');
+        $this->guard('cancel_bulk_sms');
         $this->csrf();
         $id = (int)($_POST['dispatch_id'] ?? 0);
         if ($id < 1) {
@@ -469,8 +588,12 @@ final class BulkSmsController
 
             // Lock the dispatch first, then pending queue rows. The worker uses
             // row locks and a pending -> processing conditional update as well.
-            $dispatchStmt = $this->db->prepare("SELECT id FROM sms_bulk_dispatches WHERE id=? FOR UPDATE");
-            $dispatchStmt->bind_param('i', $id);
+            $userId = $this->userId();
+            $dispatchStmt = $this->db->prepare("SELECT d.id FROM sms_bulk_dispatches d
+                INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
+                WHERE d.id=? FOR UPDATE");
+            $dispatchStmt->bind_param('ii', $userId, $id);
             $dispatchStmt->execute();
             $exists = $dispatchStmt->get_result()->fetch_assoc();
             $dispatchStmt->close();
@@ -541,6 +664,9 @@ final class BulkSmsController
         $this->csrf();
         $id = (int)($_POST['dispatch_id'] ?? 0);
         try {
+            if ($id < 1 || !$this->dispatchForUser($id)) {
+                throw new InvalidArgumentException('کمپین پیدا نشد یا به منطقه آن دسترسی ندارید.');
+            }
             $result = (new BulkSmsReportSyncService($this->db))->sync($id);
             $updated = (int)($result['updated'] ?? $result['updated_recipients'] ?? 0);
 
