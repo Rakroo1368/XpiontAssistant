@@ -19,6 +19,39 @@ final class BulkSmsQueuedSubmitController
         exit;
     }
 
+    private function userCanAccessRegion(int $regionId): bool
+    {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId < 1 || $regionId < 1) return false;
+        $stmt = $this->db->prepare("SELECT 1 FROM user_regions ur
+            INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+            WHERE ur.user_id=? AND ur.region_id=? LIMIT 1");
+        $stmt->bind_param('ii', $userId, $regionId);
+        $stmt->execute();
+        $allowed = (bool)$stmt->get_result()->fetch_row();
+        $stmt->close();
+        return $allowed;
+    }
+
+    private function assertAccountAccess(int $accountId, int $regionId): void
+    {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        $stmt = $this->db->prepare("SELECT 1
+            FROM branch_sms_accounts ba
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE ba.sms_account_id=? AND ba.is_active=1 AND b.region_id=?
+            LIMIT 1");
+        $stmt->bind_param('iii', $userId, $accountId, $regionId);
+        $stmt->execute();
+        $allowed = (bool)$stmt->get_result()->fetch_row();
+        $stmt->close();
+        if (!$allowed) {
+            throw new InvalidArgumentException('این حساب پنل پیامک به شعبه فعالِ منطقه انتخاب‌شده متصل نیست یا دسترسی آن برای شما مجاز نیست.');
+        }
+    }
+
     public function submit(): void
     {
         require_login();
@@ -32,10 +65,23 @@ final class BulkSmsQueuedSubmitController
         $method = (string)($_POST['send_method'] ?? 'webservice');
         $message = trim((string)($_POST['message_text'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
+        $regionId = (int)($_POST['region_id'] ?? 0);
 
         try {
             $scheduledAt = $this->resolveScheduledAt();
             if ($organizationId > 0) {
+                $orgStmt = $this->db->prepare("SELECT region_id FROM sms_bulk_organizations
+                    WHERE id=? AND is_active=1 LIMIT 1");
+                $orgStmt->bind_param('i', $organizationId);
+                $orgStmt->execute();
+                $organization = $orgStmt->get_result()->fetch_assoc();
+                $orgStmt->close();
+                if (!$organization) throw new InvalidArgumentException('گروه انتخاب‌شده وجود ندارد یا غیرفعال است.');
+                $regionId = (int)$organization['region_id'];
+                if (!$this->userCanAccessRegion($regionId)) {
+                    throw new InvalidArgumentException('شما به منطقه این گروه دسترسی ندارید.');
+                }
+
                 $start = max(1, (int)($_POST['recipient_start'] ?? 1));
                 $end = (int)($_POST['recipient_end'] ?? 0);
                 $countStmt = $this->db->prepare("SELECT COUNT(*) AS total FROM sms_bulk_numbers WHERE organization_id=? AND is_active=1");
@@ -55,6 +101,9 @@ final class BulkSmsQueuedSubmitController
                 $recipients = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                 $stmt->close();
             } else {
+                if ($regionId < 1 || !$this->userCanAccessRegion($regionId)) {
+                    throw new InvalidArgumentException('برای ارسال دستی باید یک منطقه مجاز انتخاب کنید.');
+                }
                 $recipients = [];
                 foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
                     $phone = trim($phone);
@@ -66,12 +115,15 @@ final class BulkSmsQueuedSubmitController
                 $end = null;
             }
 
+            $this->assertAccountAccess($accountId, $regionId);
+
             $result = (new BulkSmsCampaignService($this->db))->create($recipients, $message, [
                 'panel_id' => $panelId,
                 'sms_account_id' => $accountId,
                 'sender_number_id' => $senderId,
             ], [
                 'organization_id' => $organizationId > 0 ? $organizationId : null,
+                'region_id' => $regionId,
                 'send_method' => $method,
                 'created_by' => (int)($_SESSION['user_id'] ?? 0),
                 'description' => $description,
