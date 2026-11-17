@@ -62,7 +62,7 @@ final class BulkSmsQueuedSubmitController
         $allowed = (bool)$stmt->get_result()->fetch_row();
         $stmt->close();
         if (!$allowed) {
-            throw new InvalidArgumentException('این حساب پنل پیامک به شعبه فعالِ منطقه انتخاب‌شده متصل نیست یا دسترسی آن برای شما مجاز نیست.');
+            throw new InvalidArgumentException('این حساب پنل به شعبه فعالی در هیچ‌یک از مناطق مجاز شما متصل نیست.');
         }
     }
 
