@@ -556,3 +556,18 @@
         border-radius: 14px;
         overflow: hidden;
     }
+
+
+/* User region assignment — reuse existing card and form styling */
+#userRegionsCard .user-region-checkbox {
+    flex: 0 0 auto;
+}
+#userRegionsCard label {
+    cursor: pointer;
+    background: #fff;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+#userRegionsCard label:hover {
+    border-color: #86b7fe !important;
+    background: #f8fbff;
+}
