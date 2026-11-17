@@ -11,8 +11,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
     <div class="bulk-hero">
         <div><span class="bulk-kicker">BULK SMS REPORT</span>
             <h1>گزارش عملیات شماره <?= (int)$dispatch['id'] ?></h1>
-            <p><?= bulk_detail_h($dispatch['organization_name'] ?? 'شماره‌های دستی') ?> ·
-                منطقه: <strong><?= bulk_detail_h($dispatch['region_name'] ?? '-') ?></strong> ·
+            <p><?= bulk_detail_h($dispatch['organization_name'] ? $dispatch['organization_name'] . ' (' . ($dispatch['region_name'] ?? '-') . ')' : 'شماره‌های دستی (' . ($dispatch['region_name'] ?? '-') . ')') ?> ·
                 <?= bulk_detail_h($dispatch['panel_name'] ?? '') ?></p>
         </div>
         <div><a href="/bulk-sms" class="btn btn-light">بازگشت به پیامک انبوه</a></div>
