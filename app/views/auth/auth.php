@@ -90,10 +90,6 @@ function refresh_permissions_if_needed()
     }
     $refreshedThisRequest = true;
 
-    if (empty($_SESSION['user_id'])) {
-        return;
-    }
-
     $userId = (int)$_SESSION['user_id'];
     $roleId = (int)($_SESSION['role_id'] ?? 0);
     $dbVersion = 0;
