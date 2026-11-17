@@ -51,6 +51,20 @@ ORDER BY name
            متغیرهای View
         ====================== */
 
+        $usersRows = fetch_all("
+            SELECT id, full_name, username
+            FROM users
+            WHERE deleted_at IS NULL
+            ORDER BY full_name
+        ");
+        $userRegionRows = fetch_all("
+            SELECT user_id, region_id FROM user_regions ORDER BY user_id, region_id
+        ");
+        $userRegionMap = [];
+        foreach ($userRegionRows as $assignment) {
+            $userRegionMap[(int)$assignment['user_id']][] = (int)$assignment['region_id'];
+        }
+
         $NAV = "مدیریت مناطق و شعب";
         include BASE_PATH . '/app/views/users/Regions-Branches.php';
     }
@@ -916,6 +930,60 @@ ORDER BY name
         ]);
     }
 
+
+    private function updateUserRegions(): void
+    {
+        $userId = $this->postInt('user_id');
+        $user = fetch_one("SELECT id FROM users WHERE id = ? AND deleted_at IS NULL", [$userId]);
+        if (!$user) {
+            json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
+        }
+
+        $regionIds = $_POST['regions'] ?? [];
+        if (!is_array($regionIds)) {
+            json_response(['success' => false, 'message' => 'فهرست مناطق نامعتبر است.'], 422);
+        }
+        $regionIds = array_values(array_unique(array_filter(
+            array_map('intval', $regionIds),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        $validRegions = [];
+        if ($regionIds) {
+            $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
+            $validRegions = fetch_all("SELECT id FROM regions WHERE id IN ({$placeholders})", $regionIds);
+        }
+        if (count($validRegions) !== count($regionIds)) {
+            json_response(['success' => false, 'message' => 'یک یا چند منطقه انتخاب‌شده معتبر نیست.'], 422);
+        }
+
+        global $mysqli;
+        try {
+            $mysqli->begin_transaction();
+            $deleted = execute_query("DELETE FROM user_regions WHERE user_id = ?", [$userId]);
+            if (empty($deleted['success'])) {
+                throw new RuntimeException('Could not clear user region assignments.');
+            }
+            foreach ($regionIds as $regionId) {
+                $inserted = execute_query(
+                    "INSERT INTO user_regions (user_id, region_id) VALUES (?, ?)",
+                    [$userId, $regionId]
+                );
+                if (empty($inserted['success'])) {
+                    throw new RuntimeException('Could not insert user region assignment.');
+                }
+            }
+            $mysqli->commit();
+            LogService::update('user_regions', $userId, 'بروزرسانی مناطق مجاز کاربر', null, [
+                'user_id' => $userId, 'regions' => $regionIds
+            ]);
+            json_response(['success' => true, 'message' => 'مناطق مجاز کاربر ذخیره شد.']);
+        } catch (Throwable $e) {
+            $mysqli->rollback();
+            LogService::exception('update', 'user_regions', $userId, $e);
+            json_response(['success' => false, 'message' => 'ذخیره مناطق انجام نشد؛ تخصیص‌های قبلی حفظ شد.'], 500);
+        }
+    }
 
     private function ensurePostRequest(): void
     {
