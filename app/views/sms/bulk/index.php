@@ -60,7 +60,7 @@ $statusLabels = [
     <div class="bulk-card" id="bulkImportPreview" style="margin: 18px 0; border: 2px solid #0d6efd;">
         <h2><i class="fa fa-clipboard-check"></i> پیش‌نمایش درون‌ریزی مخاطبان</h2>
         <p>فایل: <strong><?= bulk_h($importPreview['filename'] ?? '') ?></strong> | گروه مقصد:
-            <strong><?= bulk_h($importPreview['organization_name'] ?? '') ?></strong>
+            <strong><?= bulk_h($importPreview['organization_name'] ?? '') ?> (<?= bulk_h($importPreview['region_name'] ?? '-') ?>)</strong>
         </p>
         <p>ستون شماره: <strong><?= bulk_h($importPreview['phone_column'] ?? '') ?></strong>
             | ستون نام: <strong><?= bulk_h($importPreview['fullname_column'] ?? 'وجود ندارد') ?></strong></p>
