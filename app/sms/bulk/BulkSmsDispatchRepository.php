@@ -11,11 +11,11 @@ final class BulkSmsDispatchRepository
     public function createDispatch(array $data): int
     {
         $sql = "INSERT INTO sms_bulk_dispatches
-            (organization_id, panel_id, sms_account_id, sender_number_id, sender_number,
+            (organization_id, region_id, panel_id, sms_account_id, sender_number_id, sender_number,
              send_method, message_text, status, recipient_count, valid_count, invalid_count,
              duplicate_count, scheduled_at, retry_of_dispatch_id, created_by, description,
              recipient_start, recipient_end, message_segments, unit_segment_price, estimated_cost)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
         $stmt = $this->db->prepare($sql);
         if (!$stmt) {
@@ -23,6 +23,11 @@ final class BulkSmsDispatchRepository
         }
 
         $organizationId = isset($data['organization_id']) ? (int)$data['organization_id'] : null;
+        $regionId = (int)($data['region_id'] ?? 0);
+        if ($regionId < 1) {
+            $stmt->close();
+            throw new InvalidArgumentException('منطقه کمپین برای ثبت الزامی است.');
+        }
         $panelId = (int)$data['panel_id'];
         $accountId = (int)$data['sms_account_id'];
         $senderId = isset($data['sender_number_id']) ? (int)$data['sender_number_id'] : null;
@@ -44,8 +49,8 @@ final class BulkSmsDispatchRepository
         $estimatedCost = (string)($data['estimated_cost'] ?? '0');
 
         $stmt->bind_param(
-            'iiiisssiiiisiisiiiss',
-            $organizationId, $panelId, $accountId, $senderId, $senderNumber,
+            'iiiiisssiiiisiisiiiss',
+            $organizationId, $regionId, $panelId, $accountId, $senderId, $senderNumber,
             $method, $message, $recipientCount, $validCount, $invalidCount,
             $duplicateCount, $scheduledAt, $retryOf, $createdBy, $description,
             $recipientStart, $recipientEnd, $messageSegments, $unitPrice, $estimatedCost
