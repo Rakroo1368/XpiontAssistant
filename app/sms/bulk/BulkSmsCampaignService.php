@@ -38,6 +38,19 @@ final class BulkSmsCampaignService
         if (!in_array($method, ['file', 'webservice'], true)) {
             throw new InvalidArgumentException('روش ارسال نامعتبر است');
         }
+        $organizationId = isset($options['organization_id']) ? (int)$options['organization_id'] : 0;
+        if ($organizationId > 0) {
+            $organizationCheck = $this->db->prepare("SELECT 1 FROM sms_bulk_organizations
+                WHERE id=? AND region_id=? AND is_active=1 LIMIT 1");
+            $organizationCheck->bind_param('ii', $organizationId, $regionId);
+            $organizationCheck->execute();
+            $organizationMatchesRegion = (bool)$organizationCheck->get_result()->fetch_row();
+            $organizationCheck->close();
+            if (!$organizationMatchesRegion) {
+                throw new InvalidArgumentException('گروه انتخاب‌شده با منطقه کمپین مطابقت ندارد یا غیرفعال است.');
+            }
+        }
+
         $createdBy = (int)($options['created_by'] ?? 0);
         if ($createdBy < 1) {
             throw new InvalidArgumentException('کاربر ایجادکننده کمپین معتبر نیست.');
