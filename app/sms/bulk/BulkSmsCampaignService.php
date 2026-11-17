@@ -38,12 +38,44 @@ final class BulkSmsCampaignService
         if (!in_array($method, ['file', 'webservice'], true)) {
             throw new InvalidArgumentException('روش ارسال نامعتبر است');
         }
+        $createdBy = (int)($options['created_by'] ?? 0);
+        if ($createdBy < 1) {
+            throw new InvalidArgumentException('کاربر ایجادکننده کمپین معتبر نیست.');
+        }
+
+        $regionAccess = $this->db->prepare("SELECT 1
+            FROM user_regions ur
+            INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+            WHERE ur.user_id=? AND ur.region_id=? LIMIT 1");
+        $regionAccess->bind_param('ii', $createdBy, $regionId);
+        $regionAccess->execute();
+        $hasRegionAccess = (bool)$regionAccess->get_result()->fetch_row();
+        $regionAccess->close();
+        if (!$hasRegionAccess) {
+            throw new InvalidArgumentException('کاربر ایجادکننده به منطقه این کمپین دسترسی ندارد.');
+        }
+
         $selected = BulkSmsProviderFactory::create(
             $this->db,
             (int)($selection['panel_id'] ?? 0),
             (int)($selection['sms_account_id'] ?? 0),
             (int)($selection['sender_number_id'] ?? 0)
         );
+
+        $accountAccess = $this->db->prepare("SELECT 1
+            FROM branch_sms_accounts ba
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.user_id=? AND ur.region_id=b.region_id
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE ba.sms_account_id=? AND ba.is_active=1 LIMIT 1");
+        $accountAccess->bind_param('ii', $createdBy, $selected['sms_account_id']);
+        $accountAccess->execute();
+        $hasAccountAccess = (bool)$accountAccess->get_result()->fetch_row();
+        $accountAccess->close();
+        if (!$hasAccountAccess) {
+            throw new InvalidArgumentException('حساب پنل به شعبه فعالی در مناطق مجاز کاربر ایجادکننده متصل نیست.');
+        }
+
         if ($method === 'file' && $selected['class_name'] !== 'mediana') {
             throw new InvalidArgumentException('ارسال فایل فقط برای پنل مدیانا فعال است');
         }
