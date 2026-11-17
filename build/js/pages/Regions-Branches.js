@@ -830,3 +830,65 @@ function showExistingLocation() {
     );
 
 }
+
+/*
+============================================
+User Region Assignments
+============================================
+*/
+(function () {
+    const userSelect = document.getElementById('userRegionUser');
+    const options = document.getElementById('userRegionOptions');
+    const info = document.getElementById('userRegionInfo');
+    const saveButton = document.getElementById('saveUserRegions');
+    if (!userSelect || !options || !saveButton) return;
+
+    const assignments = window.UserRegionData?.assignments || {};
+    const endpoint = '/Regions-Branches/ajax-handler';
+
+    function applyUser(userId) {
+        const selected = (assignments[userId] || []).map(Number);
+        options.querySelectorAll('.user-region-checkbox').forEach(box => {
+            box.checked = selected.includes(Number(box.value));
+        });
+        const user = (window.UserRegionData?.users || []).find(item => String(item.id) === String(userId));
+        if (userId && user) {
+            info.textContent = `مناطق تخصیص‌یافته به ${user.name}: ${selected.length} منطقه`;
+            info.classList.remove('d-none');
+        } else {
+            info.classList.add('d-none');
+        }
+        saveButton.disabled = !userId;
+    }
+
+    userSelect.addEventListener('change', () => applyUser(userSelect.value));
+
+    options.addEventListener('change', event => {
+        if (event.target.matches('.user-region-checkbox') && userSelect.value) {
+            const count = options.querySelectorAll('.user-region-checkbox:checked').length;
+            const user = (window.UserRegionData?.users || []).find(item => String(item.id) === String(userSelect.value));
+            info.textContent = `مناطق انتخاب‌شده برای ${user?.name || 'کاربر'}: ${count} منطقه`;
+        }
+    });
+
+    saveButton.addEventListener('click', async () => {
+        const userId = userSelect.value;
+        if (!userId) return;
+        const formData = new FormData();
+        formData.append('_csrf_token', document.querySelector('input[name="_csrf_token"]')?.value || '');
+        formData.append('user_id', userId);
+        options.querySelectorAll('.user-region-checkbox:checked').forEach(box => {
+            formData.append('regions[]', box.value);
+        });
+
+        saveButton.disabled = true;
+        const result = await Ajax.send(endpoint, 'update_user_regions', formData);
+        handleAjaxResult(result, null, false);
+        saveButton.disabled = false;
+        if (result.success) {
+            assignments[userId] = [...options.querySelectorAll('.user-region-checkbox:checked')]
+                .map(box => Number(box.value));
+            applyUser(userId);
+        }
+    });
+})();
