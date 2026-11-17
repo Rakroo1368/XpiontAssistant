@@ -29,6 +29,11 @@ final class BulkSmsCampaignService
             throw new InvalidArgumentException('هیچ شماره معتبر و یکتایی برای ارسال وجود ندارد');
         }
 
+        $regionId = (int)($options['region_id'] ?? 0);
+        if ($regionId < 1) {
+            throw new InvalidArgumentException('منطقه کمپین مشخص نشده است.');
+        }
+
         $method = (string)($options['send_method'] ?? 'webservice');
         if (!in_array($method, ['file', 'webservice'], true)) {
             throw new InvalidArgumentException('روش ارسال نامعتبر است');
@@ -51,6 +56,7 @@ final class BulkSmsCampaignService
 
         $id = $this->dispatches->createDispatch([
             'organization_id' => $options['organization_id'] ?? null,
+            'region_id' => $regionId,
             'panel_id' => $selected['panel_id'],
             'sms_account_id' => $selected['sms_account_id'],
             'sender_number_id' => $selected['sender_number_id'],
