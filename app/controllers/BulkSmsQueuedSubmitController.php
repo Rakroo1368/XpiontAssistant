@@ -55,9 +55,9 @@ final class BulkSmsQueuedSubmitController
             INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
             INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
             INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-            WHERE ba.sms_account_id=? AND ba.is_active=1 AND b.region_id=?
+            WHERE ba.sms_account_id=? AND ba.is_active=1
             LIMIT 1");
-        $stmt->bind_param('iii', $userId, $accountId, $regionId);
+        $stmt->bind_param('ii', $userId, $accountId);
         $stmt->execute();
         $allowed = (bool)$stmt->get_result()->fetch_row();
         $stmt->close();
