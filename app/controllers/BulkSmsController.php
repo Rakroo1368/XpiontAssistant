@@ -128,77 +128,110 @@ final class BulkSmsController
 
     public function index(): void
     {
-        $userId = $_SESSION['user_id'];
-        $user_info = current_user();
         $this->guard(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports']);
-        $regions = $this->rows("SELECT r.id, r.name FROM regions r
-            INNER JOIN user_regions ur ON ur.region_id=r.id
-            WHERE ur.user_id=? AND r.is_active=1 ORDER BY r.name", 'i', [$this->userId()]);
-        $organizations = $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
-            o.region_id, r.name AS region_name,
-            COUNT(n.id) AS number_count,
-            SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
-            FROM sms_bulk_organizations o
-            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-            LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
-            GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name
-            ORDER BY o.id DESC", 'i', [$this->userId()]);
-        $countResult = $this->rows("SELECT COUNT(*) AS total
-            FROM sms_bulk_numbers n
-            INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1", 'i', [$this->userId()]);
 
-        $totalNumbers = (int)($countResult[0]['total'] ?? 0);
-        $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
-            n.source, o.organization_name, o.region_id, r.name AS region_name
-            FROM sms_bulk_numbers n
-            INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-            INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-            ORDER BY n.id DESC LIMIT 250", 'i', [$this->userId()]);
-        $dispatches = $this->rows("SELECT d.*, o.organization_name, r.name AS region_name, p.panel_name
-            FROM sms_bulk_dispatches d
-            INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
-            LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
-            LEFT JOIN sms_panels p ON p.id=d.panel_id
-            ORDER BY d.id DESC LIMIT 100", 'i', [$this->userId()]);
-        $panels = $this->rows("SELECT DISTINCT p.id, p.panel_name, p.class_name, p.max_recipients_per_request
-            FROM sms_panels p
-            INNER JOIN sms_panel_accounts a ON a.panel_id=p.id AND a.is_active=1
-            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
-            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
-            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-            WHERE p.is_active=1 ORDER BY p.panel_name", 'i', [$this->userId()]);
-        $accounts = $this->rows("SELECT DISTINCT a.id, a.panel_id, a.account_name, a.username, a.api_key, a.price
-            FROM sms_panel_accounts a
-            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
-            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
-            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-            WHERE a.is_active=1 ORDER BY a.id", 'i', [$this->userId()]);
-        $senders = $this->rows("SELECT DISTINCT n.id, n.panel_id, n.number
-            FROM sms_numbers n
-            INNER JOIN sms_panel_accounts a ON a.panel_id=n.panel_id AND a.is_active=1
-            INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
-            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
-            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
-            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-            ORDER BY n.panel_id, n.number", 'i', [$this->userId()]);
+        $userId = $this->userId();
+        $user_info = current_user();
+
+        // Each page section is independently permission-gated. A send-only
+        // user must never receive or see reports or contact-management data.
+        $canSendBulkSms = can('send_bulk_sms');
+        $canManageOrganizations = can('manage_bulk_sms_organizations');
+        $canManageNumbers = can('manage_bulk_sms_numbers');
+        $canViewReports = can('view_bulk_sms_reports');
+        $canUseGroups = $canSendBulkSms || $canManageOrganizations || $canManageNumbers;
+
+        $regions = ($canSendBulkSms || $canManageOrganizations)
+            ? $this->rows("SELECT r.id, r.name FROM regions r
+                INNER JOIN user_regions ur ON ur.region_id=r.id
+                WHERE ur.user_id=? AND r.is_active=1 ORDER BY r.name", 'i', [$userId])
+            : [];
+
+        $organizations = $canUseGroups
+            ? $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
+                o.region_id, r.name AS region_name,
+                COUNT(n.id) AS number_count,
+                SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
+                FROM sms_bulk_organizations o
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
+                GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name
+                ORDER BY o.id DESC", 'i', [$userId])
+            : [];
+
+        $totalNumbers = 0;
+        $numbers = [];
+        if ($canManageNumbers) {
+            $countResult = $this->rows("SELECT COUNT(*) AS total
+                FROM sms_bulk_numbers n
+                INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
+                INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1", 'i', [$userId]);
+            $totalNumbers = (int)($countResult[0]['total'] ?? 0);
+            $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
+                n.source, o.organization_name, o.region_id, r.name AS region_name
+                FROM sms_bulk_numbers n
+                INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                ORDER BY n.id DESC LIMIT 250", 'i', [$userId]);
+        }
+
+        $dispatches = $canViewReports
+            ? $this->rows("SELECT d.*, o.organization_name, r.name AS region_name, p.panel_name
+                FROM sms_bulk_dispatches d
+                INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
+                LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
+                LEFT JOIN sms_panels p ON p.id=d.panel_id
+                ORDER BY d.id DESC LIMIT 100", 'i', [$userId])
+            : [];
+
+        $panels = $canSendBulkSms
+            ? $this->rows("SELECT DISTINCT p.id, p.panel_name, p.class_name, p.max_recipients_per_request
+                FROM sms_panels p
+                INNER JOIN sms_panel_accounts a ON a.panel_id=p.id AND a.is_active=1
+                INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+                INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+                INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                WHERE p.is_active=1 ORDER BY p.panel_name", 'i', [$userId])
+            : [];
+
+        // Provider credentials are never needed by the view; only expose the
+        // account identifiers and display fields required by the send form.
+        $accounts = $canSendBulkSms
+            ? $this->rows("SELECT DISTINCT a.id, a.panel_id, a.account_name, a.price
+                FROM sms_panel_accounts a
+                INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+                INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+                INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                WHERE a.is_active=1 ORDER BY a.id", 'i', [$userId])
+            : [];
+
+        $senders = $canSendBulkSms
+            ? $this->rows("SELECT DISTINCT n.id, n.panel_id, n.number
+                FROM sms_numbers n
+                INNER JOIN sms_panel_accounts a ON a.panel_id=n.panel_id AND a.is_active=1
+                INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
+                INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+                INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                ORDER BY n.panel_id, n.number", 'i', [$userId])
+            : [];
+
         $flash = get_flash();
         error_log('FLASH GET: ' . json_encode([
             'session_id' => session_id(),
             'flash' => $flash
         ], JSON_UNESCAPED_UNICODE));
         $csrf = csrf_token();
-        $importPreview = $_SESSION['bulk_sms_import_preview'] ?? null;
+        $importPreview = $canManageNumbers ? ($_SESSION['bulk_sms_import_preview'] ?? null) : null;
         $NAV = 'ارسال پیامک انبوه';
         include BASE_PATH . '/app/views/sms/bulk/index.php';
     }
-
     public function organizationStore(): void
     {
         $this->guard('manage_bulk_sms_organizations');
