@@ -22,5 +22,9 @@ jobs:
         run: |
           find app/sms/bulk app/controllers cron app/views/sms/bulk app/views/auth -type f -name '*.php' -print0 | xargs -0 -n1 php -l
           php -l routing.php
+          php -l app/controllers/RolesManagementController.php
+          php -l app/controllers/RegionsBranchesManagementController.php
+          php -l app/views/users/roles-management.php
+          php -l app/views/users/Regions-Branches.php
       - name: Check bulk SMS JavaScript syntax
         run: node --check build/js/pages/bulk-sms.js
