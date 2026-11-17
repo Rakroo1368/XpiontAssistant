@@ -867,11 +867,7 @@ window.AppData = {
                             JSON_UNESCAPED_UNICODE
                         ); ?>,
 
-    treeRoles: <?= json_encode(
-                        array_values($indexed),
-                        JSON_UNESCAPED_UNICODE
-                    );
-
+    treeRoles: <?= json_encode(array_values($indexed), JSON_UNESCAPED_UNICODE); ?>,
     permissions: <?= json_encode(array_map(static function ($permission) {
         return [
             'id' => (int)$permission['id'],
@@ -879,7 +875,7 @@ window.AppData = {
             'slug' => $permission['permissions_slug'],
             'module' => $permission['permissions_module'] ?: 'سایر'
         ];
-    }, $permissions), JSON_UNESCAPED_UNICODE); ?> ?>
+    }, $permissions), JSON_UNESCAPED_UNICODE); ?>
 
 };
 </script>
