@@ -10,6 +10,39 @@ final class BulkSmsQueuedRetryController
 
     public function __construct(mysqli $db) { $this->db = $db; }
 
+    private function userCanAccessRegion(int $regionId): bool
+    {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId < 1 || $regionId < 1) return false;
+        $stmt = $this->db->prepare("SELECT 1 FROM user_regions ur
+            INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+            WHERE ur.user_id=? AND ur.region_id=? LIMIT 1");
+        $stmt->bind_param('ii', $userId, $regionId);
+        $stmt->execute();
+        $allowed = (bool)$stmt->get_result()->fetch_row();
+        $stmt->close();
+        return $allowed;
+    }
+
+    private function assertAccountAccess(int $accountId, int $regionId): void
+    {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        $stmt = $this->db->prepare("SELECT 1
+            FROM branch_sms_accounts ba
+            INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+            INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=?
+            INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+            WHERE ba.sms_account_id=? AND ba.is_active=1 AND b.region_id=?
+            LIMIT 1");
+        $stmt->bind_param('iii', $userId, $accountId, $regionId);
+        $stmt->execute();
+        $allowed = (bool)$stmt->get_result()->fetch_row();
+        $stmt->close();
+        if (!$allowed) {
+            throw new InvalidArgumentException('حساب پنل کمپین اصلی برای منطقه شما مجاز نیست.');
+        }
+    }
+
     public function retry(): void
     {
         require_login();
@@ -30,6 +63,11 @@ final class BulkSmsQueuedRetryController
             $original = $stmt->get_result()->fetch_assoc();
             $stmt->close();
             if (!$original) throw new InvalidArgumentException('عملیات اصلی پیدا نشد.');
+            $regionId = (int)($original['region_id'] ?? 0);
+            if (!$this->userCanAccessRegion($regionId)) {
+                throw new InvalidArgumentException('شما به منطقه کمپین اصلی دسترسی ندارید.');
+            }
+            $this->assertAccountAccess((int)$original['sms_account_id'], $regionId);
 
             $allowedTypes = ['blacklisted', 'sent_stale', 'connection', 'failed'];
             if (!in_array($retryType, $allowedTypes, true)) {
@@ -166,6 +204,7 @@ final class BulkSmsQueuedRetryController
                 'sender_number_id' => $senderId,
             ], [
                 'organization_id' => $original['organization_id'] ? (int)$original['organization_id'] : null,
+                'region_id' => $regionId,
                 'send_method' => (string)$original['send_method'],
                 'created_by' => (int)($_SESSION['user_id'] ?? 0),
                 'description' => 'ارسال مجدد ' . $labels[$retryType] . ' کمپین #' . $id,
