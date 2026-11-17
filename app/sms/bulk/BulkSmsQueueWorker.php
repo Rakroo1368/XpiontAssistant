@@ -44,13 +44,33 @@ final class BulkSmsQueueWorker
         }
 
         try {
-            $dispatchStmt = $this->db->prepare("SELECT * FROM sms_bulk_dispatches WHERE id=?");
+            $dispatchStmt = $this->db->prepare("SELECT d.*,
+                EXISTS(
+                    SELECT 1 FROM user_regions ur
+                    INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+                    WHERE ur.user_id=d.created_by AND ur.region_id=d.region_id
+                ) AS creator_region_allowed,
+                EXISTS(
+                    SELECT 1
+                    FROM branch_sms_accounts ba
+                    INNER JOIN branches b ON b.id=ba.branch_id AND b.is_active=1
+                    INNER JOIN user_regions ur ON ur.user_id=d.created_by AND ur.region_id=b.region_id
+                    INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+                    WHERE ba.sms_account_id=d.sms_account_id AND ba.is_active=1
+                ) AS account_region_allowed
+                FROM sms_bulk_dispatches d WHERE d.id=?");
             $dispatchStmt->bind_param('i', $dispatchId);
             $dispatchStmt->execute();
             $dispatch = $dispatchStmt->get_result()->fetch_assoc();
             $dispatchStmt->close();
             if (!$dispatch) {
                 throw new RuntimeException('کمپین مرتبط با کار صف پیدا نشد');
+            }
+            if (empty($dispatch['creator_region_allowed'])) {
+                throw new RuntimeException('دسترسی کاربر ایجادکننده به منطقه کمپین دیگر معتبر نیست؛ ارسال به پنل انجام نشد');
+            }
+            if (empty($dispatch['account_region_allowed'])) {
+                throw new RuntimeException('حساب پنل دیگر به شعبه فعالی در مناطق مجاز کاربر ایجادکننده متصل نیست؛ ارسال به پنل انجام نشد');
             }
 
             $recStmt = $this->db->prepare("SELECT id, recipient_number, recipient_fullname
