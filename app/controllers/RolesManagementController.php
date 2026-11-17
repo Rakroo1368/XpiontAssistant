@@ -326,6 +326,14 @@ class RolesManagementController
             'method' => 'getRoleDetails',
             'permission' => 'manage_roles',
         ],
+        'get_user_access_details' => [
+            'method' => 'getUserAccessDetails',
+            'permission' => 'apply_permissions',
+        ],
+        'update_user_permissions' => [
+            'method' => 'updateUserPermissions',
+            'permission' => 'apply_permissions',
+        ],
     ];
 
     public function ajaxHandler(): void
