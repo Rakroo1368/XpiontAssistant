@@ -85,7 +85,8 @@
 
     function updateManual() {
         const manualMode = !org || org.value === '0';
-        if (manual) manual.style.display = manualMode ? 'block' : 'none';
+        // Manual recipients remain available with or without a selected group.
+        if (manual) manual.style.display = 'block';
         if (manualRegion) manualRegion.style.display = manualMode ? 'block' : 'none';
         if (manualRegionSelect) {
             manualRegionSelect.required = manualMode;
