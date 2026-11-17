@@ -491,6 +491,34 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 </div>
 
 
+
+    <div class="card mt-4">
+        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <h5 class="mb-0">تخصیص دسترسی مستقیم به کاربران</h5>
+            <small class="text-muted">این دسترسی‌ها مستقل از نقش کاربر ذخیره می‌شوند.</small>
+        </div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="directPermissionUser" class="form-label">انتخاب کاربر</label>
+                <select class="form-select" id="directPermissionUser">
+                    <option value="">-- انتخاب کاربر --</option>
+                    <?php foreach ($users as $user): ?>
+                        <option value="<?= (int)$user['id'] ?>"><?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div id="directPermissionUserInfo" class="alert alert-light border d-none mb-3"></div>
+            <input type="text" id="directPermissionSearch" class="form-control mb-3" placeholder="جستجوی دسترسی...">
+            <div id="directPermissionList" class="direct-permission-list">
+                <div class="text-muted text-center py-4">ابتدا یک کاربر انتخاب کنید.</div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                <small class="text-muted">برچسب «از نقش» مجوزهای ارث‌رسیده را نشان می‌دهد؛ تیک‌ها فقط مجوزهای مستقیم را کنترل می‌کنند.</small>
+                <button type="button" class="btn btn-primary" id="saveDirectPermissions" disabled>ذخیره دسترسی‌های مستقیم</button>
+            </div>
+        </div>
+    </div>
+
 <?php endif; ?>
 
 
@@ -842,7 +870,16 @@ window.AppData = {
     treeRoles: <?= json_encode(
                         array_values($indexed),
                         JSON_UNESCAPED_UNICODE
-                    ); ?>
+                    );
+
+    permissions: <?= json_encode(array_map(static function ($permission) {
+        return [
+            'id' => (int)$permission['id'],
+            'name' => $permission['permissions_name'],
+            'slug' => $permission['permissions_slug'],
+            'module' => $permission['permissions_module'] ?: 'سایر'
+        ];
+    }, $permissions), JSON_UNESCAPED_UNICODE); ?> ?>
 
 };
 </script>
