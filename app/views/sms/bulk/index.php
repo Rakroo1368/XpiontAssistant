@@ -209,7 +209,7 @@ $activeTab = $canSendBulkSms
                             <option value="">ابتدا پنل را انتخاب کنید</option>
                             <?php foreach ($accounts as $account): ?><option value="<?= (int)$account['id'] ?>"
                                 data-panel="<?= (int)$account['panel_id'] ?>">
-                                <?= bulk_h(($account['account_name'] ?? $account['username']) . ' - قیمت هر بخش: ' . number_format((float)$account['price'], 4)) ?>
+                                <?= bulk_h($account['account_name'] . ' - قیمت هر بخش: ' . number_format((float)$account['price'], 4)) ?>
                             </option><?php endforeach; ?>
                         </select>
                     </label>
