@@ -229,8 +229,10 @@ $activeTab = $canSendBulkSms
                     </label>
                 </div>
                 <label>شرح کمپین<input name="description" maxlength="500"></label>
-                <label>از ردیف مخاطب<input type="number" name="recipient_start" min="1" value="1"></label>
-                <label>تا ردیف مخاطب<input type="number" name="recipient_end" min="0"></label>
+                <div id="bulkRecipientRangeWrap" class="bulk-form-grid">
+                    <label>از ردیف مخاطب<input type="number" name="recipient_start" min="1" value="1"></label>
+                    <label>تا ردیف مخاطب<input type="number" name="recipient_end" min="0"></label>
+                </div>
 
                 <div class="bulk-schedule-box bulk-wide-label">
                     <label>نحوه ارسال</label>
