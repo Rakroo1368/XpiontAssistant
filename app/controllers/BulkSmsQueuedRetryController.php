@@ -39,7 +39,7 @@ final class BulkSmsQueuedRetryController
         $allowed = (bool)$stmt->get_result()->fetch_row();
         $stmt->close();
         if (!$allowed) {
-            throw new InvalidArgumentException('حساب پنل کمپین اصلی برای منطقه شما مجاز نیست.');
+            throw new InvalidArgumentException('حساب پنل کمپین اصلی به شعبه فعالی در مناطق مجاز شما متصل نیست.');
         }
     }
 
