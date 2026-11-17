@@ -12,6 +12,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
         <div><span class="bulk-kicker">BULK SMS REPORT</span>
             <h1>گزارش عملیات شماره <?= (int)$dispatch['id'] ?></h1>
             <p><?= bulk_detail_h($dispatch['organization_name'] ?? 'شماره‌های دستی') ?> ·
+                منطقه: <strong><?= bulk_detail_h($dispatch['region_name'] ?? '-') ?></strong> ·
                 <?= bulk_detail_h($dispatch['panel_name'] ?? '') ?></p>
         </div>
         <div><a href="/bulk-sms" class="btn btn-light">بازگشت به پیامک انبوه</a></div>
@@ -30,6 +31,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
     <div class="bulk-card">
         <h2>اطلاعات عملیات</h2>
         <div class="bulk-form-grid">
+            <div><b>منطقه:</b> <?= bulk_detail_h($dispatch['region_name'] ?? '-') ?></div>
             <div><b>وضعیت:</b> <?= bulk_detail_h($dispatch['status']) ?></div>
             <div><b>سرشماره:</b> <span dir="ltr"><?= bulk_detail_h($dispatch['sender_number']) ?></span></div>
             <div><b>تاریخ ایجاد:</b> <?= bulk_detail_h(format_jalali_datetime($dispatch['created_at'])) ?></div>
@@ -40,7 +42,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
             <div><b>شرح:</b> <?= bulk_detail_h($dispatch['description'] ?? '-') ?></div>
         </div>
         <div class="bulk-warning"><b>متن پیام:</b><br><?= nl2br(bulk_detail_h($dispatch['message_text'])) ?></div>
-        <?php if (($pendingQueueCount ?? 0) > 0): ?>
+        <?php if (($pendingQueueCount ?? 0) > 0 && can('cancel_bulk_sms')): ?>
         <form method="post" action="/bulk-sms/dispatch/cancel" class="mt-3"
             onsubmit="return confirm('فقط کارهای در انتظار این کمپین لغو می‌شوند. کارهای در حال پردازش یا تحویل‌شده دست‌نخورده می‌مانند. ادامه می‌دهید؟')">
             <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
@@ -49,11 +51,14 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
         </form>
         <?php endif; ?>
         <div class="d-flex flex-column gap-3">
+            <?php if (can('sync_bulk_sms_reports')): ?>
             <form method="post" action="/bulk-sms/reports/sync">
                 <input type="hidden" name="_csrf_token" value="<?= bulk_detail_h($csrf) ?>">
                 <input type="hidden" name="dispatch_id" value="<?= (int)$dispatch['id'] ?>">
                 <button class="btn btn-outline-primary">به‌روزرسانی وضعیت از پنل</button>
             </form>
+            <?php endif; ?>
+            <?php if (can('retry_bulk_sms')): ?>
             <?php
             $retryGroups = [
                 ['type' => 'blacklisted', 'label' => 'ارسال مجدد گیرندگان مسدود', 'count' => (int)($retryCounts['blacklisted'] ?? 0), 'warning' => 'این گروه فقط برای سرشماره خدماتی جایگزین است.'],
@@ -90,6 +95,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
                 <button class="btn btn-warning" <?= $group['count'] < 1 ? 'disabled' : '' ?>>ثبت در صف جدید</button>
             </form>
             <?php endforeach; ?>
+            <?php endif; ?>
         </div>
         <?php if (!empty($dispatch['last_error'])): ?><div class="alert alert-warning mt-3">
             <?= bulk_detail_h($dispatch['last_error']) ?></div><?php endif; ?>
