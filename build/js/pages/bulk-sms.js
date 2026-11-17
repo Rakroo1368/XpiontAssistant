@@ -80,11 +80,16 @@
     // نمایش یا مخفی‌کردن ورود دستی شماره‌ها
     const org = document.getElementById('bulkOrganization');
     const manual = document.getElementById('bulkManualWrap');
+    const manualRegion = document.getElementById('bulkManualRegionWrap');
+    const manualRegionSelect = document.getElementById('bulkManualRegion');
 
     function updateManual() {
-        if (manual) {
-            manual.style.display =
-                org && org.value !== '0' ? 'none' : 'block';
+        const manualMode = !org || org.value === '0';
+        if (manual) manual.style.display = manualMode ? 'block' : 'none';
+        if (manualRegion) manualRegion.style.display = manualMode ? 'block' : 'none';
+        if (manualRegionSelect) {
+            manualRegionSelect.required = manualMode;
+            manualRegionSelect.disabled = !manualMode;
         }
     }
 
