@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-16 15:30:22
+-- Generated: 2026-11-17 13:05:49
 -- No data rows are exported.
 
 
@@ -1142,6 +1142,7 @@ CREATE TABLE `role_permissions` (
 CREATE TABLE `sms_bulk_dispatches` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `organization_id` int(11) DEFAULT NULL,
+  `region_id` int(11) DEFAULT NULL,
   `description` varchar(500) DEFAULT NULL,
   `panel_id` int(11) NOT NULL,
   `sms_account_id` int(11) NOT NULL,
@@ -1186,9 +1187,11 @@ CREATE TABLE `sms_bulk_dispatches` (
   KEY `idx_sms_bulk_dispatch_retry` (`retry_of_dispatch_id`),
   KEY `fk_sms_bulk_dispatch_panel` (`panel_id`),
   KEY `fk_sms_bulk_dispatch_sender_number` (`sender_number_id`),
+  KEY `idx_sms_bulk_dispatch_region_created` (`region_id`,`created_at`),
   CONSTRAINT `fk_sms_bulk_dispatch_account` FOREIGN KEY (`sms_account_id`) REFERENCES `sms_panel_accounts` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_organization` FOREIGN KEY (`organization_id`) REFERENCES `sms_bulk_organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_panel` FOREIGN KEY (`panel_id`) REFERENCES `sms_panels` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_sms_bulk_dispatch_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_retry` FOREIGN KEY (`retry_of_dispatch_id`) REFERENCES `sms_bulk_dispatches` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_dispatch_sender_number` FOREIGN KEY (`sender_number_id`) REFERENCES `sms_numbers` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1196,6 +1199,7 @@ CREATE TABLE `sms_bulk_dispatches` (
 -- Columns:
 -- id | bigint(20) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- organization_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- description | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- panel_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- sms_account_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
@@ -1240,6 +1244,8 @@ CREATE TABLE `sms_bulk_dispatches` (
 -- idx_sms_bulk_dispatch_account | sms_account_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_org_created | organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_org_created | created_at | Unique=NO | Sequence=2
+-- idx_sms_bulk_dispatch_region_created | region_id | Unique=NO | Sequence=1
+-- idx_sms_bulk_dispatch_region_created | created_at | Unique=NO | Sequence=2
 -- idx_sms_bulk_dispatch_retry | retry_of_dispatch_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_status_created | status | Unique=NO | Sequence=1
 -- idx_sms_bulk_dispatch_status_created | created_at | Unique=NO | Sequence=2
@@ -1249,6 +1255,7 @@ CREATE TABLE `sms_bulk_dispatches` (
 -- sms_account_id -> sms_panel_accounts -> id | Constraint=fk_sms_bulk_dispatch_account
 -- organization_id -> sms_bulk_organizations -> id | Constraint=fk_sms_bulk_dispatch_organization
 -- panel_id -> sms_panels -> id | Constraint=fk_sms_bulk_dispatch_panel
+-- region_id -> regions -> id | Constraint=fk_sms_bulk_dispatch_region
 -- retry_of_dispatch_id -> sms_bulk_dispatches -> id | Constraint=fk_sms_bulk_dispatch_retry
 -- sender_number_id -> sms_numbers -> id | Constraint=fk_sms_bulk_dispatch_sender_number
 
