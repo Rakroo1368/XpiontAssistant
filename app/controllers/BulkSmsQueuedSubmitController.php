@@ -33,6 +33,20 @@ final class BulkSmsQueuedSubmitController
         return $allowed;
     }
 
+    private function parseManualRecipients(): array
+    {
+        $recipients = [];
+        foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
+            $phone = trim($phone);
+            if ($phone === '') continue;
+            $normalized = BulkSmsPhoneNormalizer::normalize($phone);
+            if ($normalized['valid']) {
+                $recipients[] = ['phone' => $normalized['phone']];
+            }
+        }
+        return $recipients;
+    }
+
     private function assertAccountAccess(int $accountId, int $regionId): void
     {
         $userId = (int)($_SESSION['user_id'] ?? 0);
@@ -100,17 +114,14 @@ final class BulkSmsQueuedSubmitController
                 $stmt->execute();
                 $recipients = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                 $stmt->close();
+                // Optional manual numbers join the selected group's recipients
+                // and inherit the group's region in this same campaign.
+                $recipients = array_merge($recipients, $this->parseManualRecipients());
             } else {
                 if ($regionId < 1 || !$this->userCanAccessRegion($regionId)) {
                     throw new InvalidArgumentException('برای ارسال دستی باید یک منطقه مجاز انتخاب کنید.');
                 }
-                $recipients = [];
-                foreach (preg_split('/[\r\n,;]+/u', (string)($_POST['manual_recipients'] ?? '')) as $phone) {
-                    $phone = trim($phone);
-                    if ($phone === '') continue;
-                    $normalized = BulkSmsPhoneNormalizer::normalize($phone);
-                    if ($normalized['valid']) $recipients[] = ['phone' => $normalized['phone']];
-                }
+                $recipients = $this->parseManualRecipients();
                 $start = null;
                 $end = null;
             }
