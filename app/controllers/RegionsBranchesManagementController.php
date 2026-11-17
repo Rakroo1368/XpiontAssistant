@@ -96,6 +96,10 @@ ORDER BY name
             'method' => 'deleteBranch',
             'permission' => 'manage_branches',
         ],
+        'update_user_regions' => [
+            'method' => 'updateUserRegions',
+            'permission' => 'manage_regions',
+        ],
     ];
 
     public function ajaxHandler(): void
