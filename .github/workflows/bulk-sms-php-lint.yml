@@ -20,4 +20,7 @@ jobs:
           php-version: '8.2'
       - name: Lint bulk SMS PHP files
         run: |
-          find app/sms/bulk app/controllers cron -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          find app/sms/bulk app/controllers cron app/views/sms/bulk app/views/auth -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l routing.php
+      - name: Check bulk SMS JavaScript syntax
+        run: node --check build/js/pages/bulk-sms.js
