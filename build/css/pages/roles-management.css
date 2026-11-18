@@ -681,3 +681,129 @@
 .direct-permission-module {
     padding-bottom: .25rem;
 }
+
+
+/* Role permissions — shared visual language with direct user permissions */
+.role-permission-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.role-permission-module {
+    border: 1px solid #dee2e6;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.role-permission-module[hidden],
+.role-permission-item[hidden] {
+    display: none !important;
+}
+
+.role-permission-module-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.role-module-select-all {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin: 0;
+    cursor: pointer;
+    color: #495057;
+    font-size: .875rem;
+    white-space: nowrap;
+}
+
+.role-module-select-all .form-check-input {
+    margin: 0;
+}
+
+.role-permission-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .65rem;
+    padding: .85rem;
+}
+
+.role-permission-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-width: 0;
+    min-height: 66px;
+    padding: .7rem .8rem;
+    margin: 0;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.role-permission-item:hover {
+    border-color: #86b7fe;
+    background: #f8fbff;
+}
+
+.role-permission-item:has(.perm-checkbox:checked) {
+    border-color: #9ec5fe;
+    background: #f1f7ff;
+}
+
+.role-permission-item-text {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    min-width: 0;
+}
+
+.role-permission-item-text .fw-semibold {
+    overflow-wrap: anywhere;
+}
+
+.role-permission-item-text small {
+    direction: ltr;
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-size: .75rem;
+}
+
+.role-permission-item .perm-checkbox {
+    flex: 0 0 auto;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+}
+
+#rolePermissionSelectedCount {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@media (max-width: 1199.98px) {
+    .role-permission-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .role-permission-grid {
+        grid-template-columns: 1fr;
+        padding: .65rem;
+    }
+
+    .role-permission-module-header {
+        padding: .75rem;
+    }
+}
