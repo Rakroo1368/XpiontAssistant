@@ -490,210 +490,110 @@ function renderUsers(users) {
     const ROLE_PERMISSION_OPERATIONS = {
         UPDATE: 'update_permissions_access',
     };
+
     (function() {
+        const rolePermissionsForm = document.getElementById('rolePermissionsForm');
+        if (!rolePermissionsForm) return;
 
-        const rolePermissionsForm =
-            document.getElementById('rolePermissionsForm');
+        const roleSelect = document.getElementById('roleSelect');
+        const permissionCheckboxes = [...rolePermissionsForm.querySelectorAll('.perm-checkbox')];
+        const moduleSelectAll = [...rolePermissionsForm.querySelectorAll('.select-all-module')];
+        const searchInput = document.getElementById('permSearch');
+        const selectedCount = document.getElementById('rolePermissionSelectedCount');
+        const saveButton = document.getElementById('saveRolePermissions');
+        const numberFormat = new Intl.NumberFormat('fa-IR');
 
-        const roleSelect =
-            document.getElementById('roleSelect');
-
-        const permissionCheckboxes =
-            document.querySelectorAll('.perm-checkbox');
-
-        const searchInput =
-            document.getElementById('permSearch');
-
-
-        /*
-        ============================================
-        Functions
-        ============================================
-        */
-
-        function resetPermissions() {
-
-            permissionCheckboxes.forEach(cb => {
-                cb.checked = false;
+        function updateModuleState() {
+            rolePermissionsForm.querySelectorAll('[data-role-module]').forEach(module => {
+                const boxes = [...module.querySelectorAll('.perm-checkbox')];
+                const selected = boxes.filter(box => box.checked).length;
+                const selectAll = module.querySelector('.select-all-module');
+                if (!selectAll) return;
+                selectAll.checked = boxes.length > 0 && selected === boxes.length;
+                selectAll.indeterminate = selected > 0 && selected < boxes.length;
             });
 
-            document
-                .querySelectorAll('.select-all-module')
-                .forEach(cb => {
-                    cb.checked = false;
-                });
+            const totalSelected = permissionCheckboxes.filter(box => box.checked).length;
+            selectedCount.textContent = numberFormat.format(totalSelected) + ' دسترسی انتخاب‌شده';
+            saveButton.disabled = !roleSelect.value;
+        }
 
+        function resetPermissions() {
+            permissionCheckboxes.forEach(box => { box.checked = false; });
+            updateModuleState();
         }
 
         function applyRolePermissions(roleId) {
-
             resetPermissions();
-
-            if (!roleId || !rolePermMap[roleId]) {
-                return;
+            if (roleId && rolePermMap[roleId]) {
+                const permissions = rolePermMap[roleId].map(Number);
+                permissionCheckboxes.forEach(box => {
+                    box.checked = permissions.includes(Number(box.value));
+                });
             }
+            updateModuleState();
+        }
 
-            const permissions =
-                rolePermMap[roleId];
-
-            permissionCheckboxes.forEach(cb => {
-
-                if (permissions.includes(Number(cb.value))) {
-                    cb.checked = true;
-                }
-
+        function toggleModulePermissions(moduleElement, checked) {
+            moduleElement.querySelectorAll('.perm-checkbox').forEach(box => {
+                box.checked = checked;
             });
-
-            autoOpenModules(permissions);
-
-        }
-
-        function autoOpenModules(permissions) {
-
-            document
-                .querySelectorAll('.accordion-collapse')
-                .forEach(acc => {
-
-                    const hasPermission = [...acc.querySelectorAll('.perm-checkbox')]
-                        .some(cb =>
-                            permissions.includes(Number(cb.value))
-                        );
-
-                    if (hasPermission) {
-
-                        new bootstrap.Collapse(acc, {
-                            show: true
-                        });
-
-                    }
-
-                });
-
-        }
-
-        function toggleModulePermissions(module, checked) {
-
-            document
-                .querySelectorAll(
-                    `tr[data-module="${module}"] .perm-checkbox`
-                )
-                .forEach(cb => {
-
-                    cb.checked = checked;
-
-                });
-
+            updateModuleState();
         }
 
         function filterPermissions(query) {
-
-            const search =
-                query.toLowerCase();
-
-            document
-                .querySelectorAll('.perm-row')
-                .forEach(row => {
-
-                    const text = (
-                        row.dataset.name +
-                        ' ' +
-                        row.dataset.slug
-                    ).toLowerCase();
-
-                    row.style.display =
-                        text.includes(search) ?
-                        '' :
-                        'none';
-
+            const term = query.trim().toLocaleLowerCase();
+            rolePermissionsForm.querySelectorAll('[data-role-module]').forEach(module => {
+                let visibleCount = 0;
+                module.querySelectorAll('.role-permission-item').forEach(item => {
+                    const text = [item.dataset.name, item.dataset.slug, item.dataset.module]
+                        .join(' ').toLocaleLowerCase();
+                    const visible = text.includes(term);
+                    item.hidden = !visible;
+                    if (visible) visibleCount++;
                 });
-
+                module.hidden = visibleCount === 0;
+            });
         }
 
         async function submitRolePermissions() {
-
-            const formData =
-                createFormData(rolePermissionsForm);
-
-            const result =
-                await Ajax.send(
-                    targetPhpFile,
-                    ROLE_PERMISSION_OPERATIONS.UPDATE,
-                    formData
-                );
-
-            handleAjaxResult(
-                result,
-                null,
-                false
+            if (!roleSelect.value) return;
+            saveButton.disabled = true;
+            const formData = createFormData(rolePermissionsForm);
+            const result = await Ajax.send(
+                targetPhpFile,
+                ROLE_PERMISSION_OPERATIONS.UPDATE,
+                formData
             );
-
+            handleAjaxResult(result, null, false);
+            updateModuleState();
         }
 
-        /*
-        ============================================
-        Events
-        ============================================
-        */
+        roleSelect.addEventListener('change', function() {
+            applyRolePermissions(this.value);
+        });
 
-        roleSelect.addEventListener(
-            'change',
-            function() {
-
-                applyRolePermissions(
-                    this.value
-                );
-
-            }
-        );
-
-        document
-            .querySelectorAll('.select-all-module')
-            .forEach(box => {
-
-                box.addEventListener(
-                    'change',
-                    function() {
-
-                        toggleModulePermissions(
-                            this.dataset.module,
-                            this.checked
-                        );
-
-                    }
-                );
-
+        moduleSelectAll.forEach(box => {
+            box.addEventListener('change', function() {
+                const module = this.closest('[data-role-module]');
+                if (module) toggleModulePermissions(module, this.checked);
             });
+        });
 
-        searchInput.addEventListener(
-            'input',
-            function() {
+        permissionCheckboxes.forEach(box => {
+            box.addEventListener('change', updateModuleState);
+        });
 
-                filterPermissions(
-                    this.value
-                );
+        searchInput.addEventListener('input', function() {
+            filterPermissions(this.value);
+        });
 
-            }
-        );
+        rolePermissionsForm.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            await submitRolePermissions();
+        });
 
-        rolePermissionsForm.addEventListener(
-            'submit',
-            async function(e) {
-
-                e.preventDefault();
-
-                await submitRolePermissions();
-
-            }
-        );
-
-        if (roleSelect.value) {
-
-            applyRolePermissions(
-                roleSelect.value
-            );
-
-        }
-
+        applyRolePermissions(roleSelect.value);
     })();
 
     /*
