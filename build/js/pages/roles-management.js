@@ -514,8 +514,11 @@ function renderUsers(users) {
             });
 
             const totalSelected = permissionCheckboxes.filter(box => box.checked).length;
+            const hasRole = Boolean(roleSelect.value);
+            permissionCheckboxes.forEach(box => { box.disabled = !hasRole; });
+            moduleSelectAll.forEach(box => { box.disabled = !hasRole; });
             selectedCount.textContent = numberFormat.format(totalSelected) + ' دسترسی انتخاب‌شده';
-            saveButton.disabled = !roleSelect.value;
+            saveButton.disabled = !hasRole;
         }
 
         function resetPermissions() {
