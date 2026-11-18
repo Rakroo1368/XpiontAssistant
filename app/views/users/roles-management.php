@@ -385,11 +385,6 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-12 col-lg-7">
-                            <label class="form-label" for="permSearch">جستجوی دسترسی</label>
-                            <input type="text" id="permSearch" class="form-control"
-                                placeholder="عنوان، شناسه یا ماژول دسترسی را جستجو کنید...">
-                        </div>
                     </div>
 
                     <div id="rolePermissionInfo" class="alert alert-light border d-flex flex-wrap justify-content-between gap-2 mb-3">
