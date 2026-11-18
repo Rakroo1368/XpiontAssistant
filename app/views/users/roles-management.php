@@ -372,125 +372,89 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </div>
 
             <div class="card-body">
-
                 <form id="rolePermissionsForm" method="post" action="/role/updatePermissionsAccess">
-
-                    <!-- Role Select -->
-                    <div class="mb-3">
-                        <label class="form-label">انتخاب نقش</label>
-                        <select class="form-select" name="role_id" id="roleSelect" required>
-                            <option value="">-- انتخاب نقش --</option>
-                            <?php foreach ($roles as $role): ?>
-                            <option value="<?= $role['id'] ?>">
-                                <?= htmlspecialchars($role['role_name']) ?>
-                            </option>
-                            <?php endforeach; ?>
-                        </select>
+                    <div class="row g-3 align-items-end mb-4">
+                        <div class="col-12 col-lg-5">
+                            <label class="form-label" for="roleSelect">انتخاب نقش</label>
+                            <select class="form-select" name="role_id" id="roleSelect" required>
+                                <option value="">-- انتخاب نقش --</option>
+                                <?php foreach ($roles as $role): ?>
+                                    <option value="<?= (int)$role['id'] ?>">
+                                        <?= htmlspecialchars($role['role_name'], ENT_QUOTES, 'UTF-8') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-12 col-lg-7">
+                            <label class="form-label" for="permSearch">جستجوی دسترسی</label>
+                            <input type="text" id="permSearch" class="form-control"
+                                placeholder="عنوان، شناسه یا ماژول دسترسی را جستجو کنید...">
+                        </div>
                     </div>
 
-                    <!-- Accordion -->
-                    <div class="accordion" id="permAccordion">
+                    <div id="rolePermissionInfo" class="alert alert-light border d-flex flex-wrap justify-content-between gap-2 mb-3">
+                        <span>ابتدا یک نقش انتخاب کنید تا دسترسی‌های آن نمایش داده شود.</span>
+                        <span id="rolePermissionSelectedCount" class="text-muted">۰ دسترسی انتخاب‌شده</span>
+                    </div>
 
+                    <div id="rolePermissionGroups" class="role-permission-list">
                         <?php
                             $modules = [];
                             foreach ($permissions as $p) {
-                                $modules[$p['permissions_module']][] = $p;
+                                $moduleName = $p['permissions_module'] ?: 'سایر';
+                                $modules[$moduleName][] = $p;
                             }
-                            $i = 0;
-                            ?>
+                            ksort($modules);
+                        ?>
 
                         <?php foreach ($modules as $module => $perms): ?>
-
-                        <?php
-                                $collapseId = "collapse_" . $i;
-                                $headingId  = "heading_" . $i;
-                                $i++;
-                                ?>
-
-                        <div class="accordion-item" data-module-item>
-
-                            <h2 class="accordion-header" id="<?= $headingId ?>">
-                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#<?= $collapseId ?>">
-                                    <?= htmlspecialchars($module ?: 'سایر') ?>
-
-                                    <span class="badge bg-secondary ms-2">
-                                        <?= count($perms) ?>
-                                    </span>
-
-                                    <!-- ☑ Select All -->
-                                    <div class="ms-auto me-3">
-                                        <input type="checkbox" class="form-check-input select-all-module"
-                                            data-module="<?= htmlspecialchars($module) ?>">
-                                        <small>انتخاب همه</small>
+                            <section class="role-permission-module" data-role-module>
+                                <div class="role-permission-module-header">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="fw-semibold"><?= htmlspecialchars($module, ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="badge bg-secondary"><?= count($perms) ?></span>
                                     </div>
-
-                                </button>
-                            </h2>
-
-                            <div id="<?= $collapseId ?>" class="accordion-collapse collapse"
-                                data-bs-parent="#permAccordion">
-
-                                <div class="accordion-body p-0">
-
-                                    <table class="table table-hover mb-0">
-
-                                        <tbody>
-
-                                            <?php foreach ($perms as $perm): ?>
-
-                                            <tr class="perm-row"
-                                                data-name="<?= htmlspecialchars($perm['permissions_name']) ?>"
-                                                data-slug="<?= htmlspecialchars($perm['permissions_slug']) ?>"
-                                                data-module="<?= htmlspecialchars($module) ?>">
-
-                                                <td>
-                                                    <div class="fw-semibold">
-                                                        <?= htmlspecialchars($perm['permissions_name']) ?>
-                                                    </div>
-                                                    <small class="text-muted">
-                                                        <?= htmlspecialchars($perm['permissions_slug']) ?>
-                                                    </small>
-                                                </td>
-
-                                                <td class="text-end" style="width:80px">
-
-                                                    <input type="checkbox" class="form-check-input perm-checkbox"
-                                                        name="permissions[]" value="<?= $perm['id'] ?>">
-
-                                                </td>
-
-                                            </tr>
-
-                                            <?php endforeach; ?>
-
-                                        </tbody>
-
-                                    </table>
-
+                                    <label class="role-module-select-all">
+                                        <input type="checkbox" class="form-check-input select-all-module"
+                                            data-module="<?= htmlspecialchars($module, ENT_QUOTES, 'UTF-8') ?>">
+                                        <span>انتخاب همه</span>
+                                    </label>
                                 </div>
 
-                            </div>
-
-                        </div>
-
+                                <div class="role-permission-grid">
+                                    <?php foreach ($perms as $perm): ?>
+                                        <label class="role-permission-item"
+                                            data-name="<?= htmlspecialchars($perm['permissions_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-slug="<?= htmlspecialchars($perm['permissions_slug'], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-module="<?= htmlspecialchars($module, ENT_QUOTES, 'UTF-8') ?>">
+                                            <span class="role-permission-item-text">
+                                                <span class="fw-semibold"><?= htmlspecialchars($perm['permissions_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                <small class="text-muted" dir="ltr"><?= htmlspecialchars($perm['permissions_slug'], ENT_QUOTES, 'UTF-8') ?></small>
+                                            </span>
+                                            <input type="checkbox" class="form-check-input perm-checkbox"
+                                                name="permissions[]" value="<?= (int)$perm['id'] ?>">
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </section>
                         <?php endforeach; ?>
 
+                        <?php if (empty($modules)): ?>
+                            <div class="text-center text-muted py-4">هیچ دسترسی‌ای برای تخصیص ثبت نشده است.</div>
+                        <?php endif; ?>
                     </div>
 
-                    <div class="mt-3 text-start">
-                        <button class="btn btn-danger">ذخیره دسترسی‌ها</button>
+                    <div class="d-flex justify-content-end mt-4">
+                        <button type="submit" class="btn btn-primary" id="saveRolePermissions" disabled>
+                            <i class="bi bi-save me-1"></i>
+                            ذخیره دسترسی‌های نقش
+                        </button>
                     </div>
-
                 </form>
-
             </div>
         </div>
     </div>
-
 </div>
-
-
 
     <div class="card mt-4">
         <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
