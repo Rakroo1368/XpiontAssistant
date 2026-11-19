@@ -5,6 +5,7 @@
 -- `regions` becomes the canonical province table without breaking user_regions ACLs.
 
 -- Preflight: do not start a DDL migration if legacy customer state IDs contain data.
+DROP PROCEDURE IF EXISTS `xpoint_preflight_drop_unused_states`;
 DELIMITER //
 CREATE PROCEDURE `xpoint_preflight_drop_unused_states`()
 BEGIN
