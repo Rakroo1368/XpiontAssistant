@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-17 13:05:49
+-- Generated: 2026-11-19 17:28:42
 -- No data rows are exported.
 
 
@@ -639,7 +639,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1152 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1175 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
