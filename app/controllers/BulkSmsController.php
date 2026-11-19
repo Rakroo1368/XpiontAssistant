@@ -358,19 +358,19 @@ final class BulkSmsController
             $stmt->close();
 
             $this->db->commit();
-            LogService::update('sms_bulk_organizations', $id, 'ویرایش گروه مخاطبان', $old, [
-                'organization_name' => $name,
-                'region_id' => $regionId,
-                'city_id' => $cityId,
-                'master_organization_id' => $masterOrganizationId,
-                'description' => $description,
-            ]);
         } catch (Throwable $e) {
             $this->db->rollback();
             error_log('[BulkSmsController::organizationUpdate] ' . $e->getMessage());
             $this->flashAndGo('error', 'ویرایش گروه انجام نشد؛ اطلاعات قبلی حفظ شد.');
         }
 
+        LogService::update('sms_bulk_organizations', $id, 'ویرایش گروه مخاطبان', $old, [
+            'organization_name' => $name,
+            'region_id' => $regionId,
+            'city_id' => $cityId,
+            'master_organization_id' => $masterOrganizationId,
+            'description' => $description,
+        ]);
         $this->flashAndGo('success', 'گروه مخاطبان با موفقیت بروزرسانی شد.');
     }
 
