@@ -87,8 +87,8 @@ $statusLabels = [
                         'name' => $number['display_name'] ?? '',
                         'gender' => $number['display_gender'] ?? 'نامشخص',
                         'age_group' => $number['display_age_group'] ?? 'نامشخص',
-                        'region_id' => (int)$number['region_id'],
-                        'city_id' => $number['city_id'] !== null ? (int)$number['city_id'] : '',
+                        'region_id' => (int)$number['display_region_id'],
+                        'city_id' => $number['display_city_id'] !== null ? (int)$number['display_city_id'] : '',
                         'master_organization_id' => $number['master_organization_id'] !== null ? (int)$number['master_organization_id'] : '',
                     ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                     $contactStatus = $number['contact_status'] ?? 'unchecked';
