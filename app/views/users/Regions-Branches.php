@@ -12,13 +12,13 @@ require_once BASE_PATH . '/app/views/includes/header.php';
         <div class="card-header d-flex justify-content-between align-items-center">
 
             <div class="fw-bold">
-                مدیریت مناطق
+                مدیریت استان‌ها
             </div>
 
             <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#regionModal"
                 data-mode="create">
 
-                افزودن منطقه
+                افزودن استان
 
             </button>
 
@@ -28,7 +28,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
             <div class="mb-3">
 
-                <input type="text" id="regionsSearch" class="form-control" placeholder="جستجوی منطقه ...">
+                <input type="text" id="regionsSearch" class="form-control" placeholder="جستجوی استان ...">
 
             </div>
             <div class="table-responsive">
@@ -41,7 +41,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                             <th style="width:70px">#</th>
 
-                            <th>نام منطقه</th>
+                            <th>نام استان</th>
 
                             <th style="width:120px">وضعیت</th>
 
@@ -169,7 +169,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                         <h5 id="regionModalTitle">
 
-                            ایجاد منطقه
+                            ایجاد استان
 
                         </h5>
 
@@ -187,7 +187,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                             <label class="form-label">
 
-                                نام منطقه
+                                نام استان
 
                             </label>
 
@@ -234,10 +234,69 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
     </div>
 
+<div class="card mt-4 mb-4" id="citiesCard">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="fw-bold">مدیریت شهرها</div>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cityModal" data-mode="create">افزودن شهر</button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="citiesTable">
+                <thead class="table-light"><tr><th>#</th><th>استان</th><th>شهر</th><th>وضعیت</th><th class="text-end">عملیات</th></tr></thead>
+                <tbody>
+                <?php foreach ($citiesRows as $index => $city): ?>
+                    <?php $cityJson = htmlspecialchars(json_encode([
+                        'id' => (int)$city['id'], 'name' => $city['name'],
+                        'region_id' => (int)$city['region_id'], 'is_active' => (int)$city['is_active']
+                    ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>
+                    <tr>
+                        <td><?= $index + 1 ?></td>
+                        <td><?= htmlspecialchars($city['region_name'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($city['name'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= (int)$city['is_active'] === 1 ? 'فعال' : 'غیرفعال' ?></td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#cityModal" data-mode="edit" data-city='<?= $cityJson ?>'>ویرایش</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-action="city-delete" data-id="<?= (int)$city['id'] ?>" data-name="<?= htmlspecialchars($city['name'], ENT_QUOTES, 'UTF-8') ?>">حذف</button>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cityModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="cityForm" method="post">
+                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="id" id="cityId">
+                <div class="modal-header"><h5 id="cityModalTitle">افزودن شهر</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <label class="form-label" for="cityRegionId">استان</label>
+                    <select class="form-select mb-3" id="cityRegionId" name="region_id" required>
+                        <option value="">انتخاب استان</option>
+                        <?php foreach ($regionsRows as $region): ?>
+                            <?php if ((int)$region['is_active'] === 1): ?>
+                                <option value="<?= (int)$region['id'] ?>"><?= htmlspecialchars($region['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </select>
+                    <label class="form-label" for="cityName">نام شهر</label>
+                    <input class="form-control mb-3" id="cityName" name="name" maxlength="120" required>
+                    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="cityStatus" name="is_active" value="1" checked><label class="form-check-label" for="cityStatus">فعال باشد</label></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button><button type="submit" class="btn btn-primary" id="citySubmitBtn">ذخیره</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="card mt-4 mb-4" id="userRegionsCard">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div class="fw-bold">تخصیص مناطق مجاز به کاربران</div>
-            <small class="text-muted">دسترسی منطقه‌ای مستقل از دسترسی شعب است.</small>
+            <div class="fw-bold">تخصیص استان‌ها مجاز به کاربران</div>
+            <small class="text-muted">دسترسی استان‌ای مستقل از دسترسی شعب است.</small>
         </div>
         <div class="card-body">
             <div class="mb-3">
@@ -262,7 +321,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                 <?php endforeach; ?>
             </div>
             <div class="d-flex justify-content-end mt-3">
-                <button type="button" class="btn btn-primary" id="saveUserRegions" disabled>ذخیره مناطق کاربر</button>
+                <button type="button" class="btn btn-primary" id="saveUserRegions" disabled>ذخیره استان‌ها کاربر</button>
             </div>
         </div>
     </div>
@@ -306,7 +365,8 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             <th>#</th>
                             <th>نام شعبه</th>
                             <th>شماره شعبه</th>
-                            <th>منطقه</th>
+                            <th>استان</th>
+                            <th>شهر</th>
                             <th>نام کامل</th>
                             <th>آدرس</th>
                             <th>لوکیشن</th>
@@ -331,7 +391,8 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                     'address' => $branch['address'],
                                     'location' => $branch['location'],
                                     'Full_Name' => $branch['Full_Name'],
-                                    'region_id' => $branch['region_id']
+                                    'region_id' => $branch['region_id'],
+                                    'city_id' => $branch['city_id']
                                 ], JSON_UNESCAPED_UNICODE),
                                 ENT_QUOTES
                             );
@@ -347,6 +408,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                 <td><?= htmlspecialchars($branch['branch_number']) ?></td>
 
                                 <td><?= htmlspecialchars($branch['region_name'] ?? '-') ?></td>
+                                <td><?= htmlspecialchars($branch['city_name'] ?? '-') ?></td>
 
                                 <td><?= htmlspecialchars($branch['Full_Name']) ?></td>
 
@@ -506,13 +568,13 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             <div class="col-md-6 mb-3">
 
                                 <label class="form-label">
-                                    منطقه
+                                    استان
                                 </label>
 
                                 <select class="form-select" id="branchRegionId" name="region_id">
 
                                     <option value="">
-                                        انتخاب منطقه
+                                        انتخاب استان
                                     </option>
 
                                     <?php foreach ($regionsRows as $region): ?>
@@ -525,6 +587,19 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                 </select>
 
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="branchCityId">شهر</label>
+                                <select class="form-select" id="branchCityId" name="city_id" required>
+                                    <option value="">ابتدا استان را انتخاب کنید</option>
+                                    <?php foreach ($citiesRows as $city): ?>
+                                        <?php if ((int)$city['is_active'] === 1): ?>
+                                            <option value="<?= (int)$city['id'] ?>" data-region-id="<?= (int)$city['region_id'] ?>">
+                                                <?= htmlspecialchars($city['name'], ENT_QUOTES, 'UTF-8') ?>
+                                            </option>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
 
                             <div class="col-md-6 mb-3">
