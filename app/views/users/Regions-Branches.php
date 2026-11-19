@@ -296,7 +296,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 <div class="card mt-4 mb-4" id="userRegionsCard">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="fw-bold">تخصیص استان‌ها مجاز به کاربران</div>
-            <small class="text-muted">دسترسی استان‌ای مستقل از دسترسی شعب است.</small>
+            <small class="text-muted">دسترسی استانی مستقل از دسترسی شعب است.</small>
         </div>
         <div class="card-body">
             <div class="mb-3">
@@ -321,7 +321,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                 <?php endforeach; ?>
             </div>
             <div class="d-flex justify-content-end mt-3">
-                <button type="button" class="btn btn-primary" id="saveUserRegions" disabled>ذخیره استان‌ها کاربر</button>
+                <button type="button" class="btn btn-primary" id="saveUserRegions" disabled>ذخیره استان‌های کاربر</button>
             </div>
         </div>
     </div>
