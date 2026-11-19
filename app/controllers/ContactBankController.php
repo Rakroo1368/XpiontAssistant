@@ -62,8 +62,10 @@ final class ContactBankController
             $offset = ($page - 1) * $perPage;
 
             $sql = "SELECT n.id,n.phone_number,n.normalized_phone,n.fullname,n.gender,n.age_group,
-                           n.contact_status,n.description,n.region_id,n.city_id,n.customer_id,
-                           COALESCE(n.master_organization_id,o.master_organization_id) AS master_organization_id,
+                           n.contact_status,n.description,n.customer_id,
+                           COALESCE(cu.region_id,n.region_id) AS display_region_id,
+                           COALESCE(cu.city_id,n.city_id) AS display_city_id,
+                           COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id) AS master_organization_id,
                            m.organization_name AS master_organization_name,
                            COALESCE(cu.customer_name,n.fullname) AS display_name,
                            COALESCE(cu.gender,n.gender) AS display_gender,
@@ -74,8 +76,8 @@ final class ContactBankController
                     INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                     INNER JOIN regions r ON r.id=n.region_id
                     LEFT JOIN cities ci ON ci.id=n.city_id
-                    LEFT JOIN organizations m ON m.id=COALESCE(n.master_organization_id,o.master_organization_id)
                     LEFT JOIN customers_tb cu ON cu.id=n.customer_id
+                    LEFT JOIN organizations m ON m.id=COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id)
                     WHERE o.id=? AND o.region_id=? AND (o.city_id IS NULL OR o.city_id=?)
                       AND o.is_active=1 AND n.is_active=1";
             $params = [$userId, $groupId, (int)$branch['region_id'], (int)($branch['city_id'] ?? 0)];
@@ -189,7 +191,7 @@ final class ContactBankController
     {
         return fetch_one(
             "SELECT * FROM customers_tb
-             WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone_number,' ',''),'-',''),'+',''),'(',''),')','')
+             WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone_number,' ',''),'-',''),'+',''),'(',''),')',''),'.','')
                    IN (?,?,?,?)
              ORDER BY deleted_at IS NULL DESC,id DESC LIMIT 1",
             $this->phoneVariants($phone)
