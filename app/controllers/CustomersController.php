@@ -26,7 +26,8 @@ class CustomersController
             'order_statuses',
             'organizations',
             'products',
-            'states'
+            'regions',
+            'cities'
         ];
 
         $all_data = [];
@@ -194,8 +195,10 @@ class CustomersController
             ON branches.id = customers_tb.customer_branch_id
         LEFT JOIN organizations
             ON organizations.id = customers_tb.organization_id
-        LEFT JOIN states
-            ON states.id = customers_tb.state_id
+        LEFT JOIN regions
+            ON regions.id = customers_tb.region_id
+        LEFT JOIN cities
+            ON cities.id = customers_tb.city_id
         WHERE customers_tb.deleted_at IS NULL
     ";
 
@@ -359,7 +362,8 @@ class CustomersController
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
             organizations.organization_name AS organization_name,
-            states.state_name AS state_name
+            regions.name AS region_name,
+            cities.name AS city_name
         {$baseSql}
         {$where}
         ORDER BY customers_tb.created_at DESC
@@ -433,8 +437,10 @@ class CustomersController
             ON branches.id = customers_tb.customer_branch_id
         LEFT JOIN organizations
             ON organizations.id = customers_tb.organization_id
-        LEFT JOIN states
-            ON states.id = customers_tb.state_id
+        LEFT JOIN regions
+            ON regions.id = customers_tb.region_id
+        LEFT JOIN cities
+            ON cities.id = customers_tb.city_id
         WHERE customers_tb.deleted_at IS NOt NULL
     ";
 
@@ -598,7 +604,8 @@ class CustomersController
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
             organizations.organization_name AS organization_name,
-            states.state_name AS state_name
+            regions.name AS region_name,
+            cities.name AS city_name
         {$baseSql}
         {$where}
         ORDER BY customers_tb.created_at DESC
@@ -655,7 +662,8 @@ class CustomersController
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
             organizations.organization_name AS organization_name,
-            states.state_name AS state_name
+            regions.name AS region_name,
+            cities.name AS city_name
         FROM customers_tb
         LEFT JOIN information_sources
             ON information_sources.id = customers_tb.information_source_id
@@ -663,8 +671,10 @@ class CustomersController
             ON branches.id = customers_tb.customer_branch_id
         LEFT JOIN organizations
             ON organizations.id = customers_tb.organization_id
-        LEFT JOIN states
-            ON states.id = customers_tb.state_id
+        LEFT JOIN regions
+            ON regions.id = customers_tb.region_id
+        LEFT JOIN cities
+            ON cities.id = customers_tb.city_id
         WHERE customers_tb.id = ?
         LIMIT 1
     ", [$id]);
@@ -699,7 +709,8 @@ class CustomersController
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
             organizations.organization_name AS organization_name,
-            states.state_name AS state_name
+            regions.name AS region_name,
+            cities.name AS city_name
         FROM customers_tb
         LEFT JOIN information_sources
             ON information_sources.id = customers_tb.information_source_id
@@ -707,8 +718,10 @@ class CustomersController
             ON branches.id = customers_tb.customer_branch_id
         LEFT JOIN organizations
             ON organizations.id = customers_tb.organization_id
-        LEFT JOIN states
-            ON states.id = customers_tb.state_id
+        LEFT JOIN regions
+            ON regions.id = customers_tb.region_id
+        LEFT JOIN cities
+            ON cities.id = customers_tb.city_id
         WHERE customers_tb.customer_phone_number = ?
         LIMIT 1
     ", [$customerPhoneNumber]);
@@ -1260,8 +1273,10 @@ UNION ALL
             ON branches.id = customers_tb.customer_branch_id
         LEFT JOIN organizations
             ON organizations.id = customers_tb.organization_id
-        LEFT JOIN states
-            ON states.id = customers_tb.state_id
+        LEFT JOIN regions
+            ON regions.id = customers_tb.region_id
+        LEFT JOIN cities
+            ON cities.id = customers_tb.city_id
         WHERE {$whereDeleted}
         ";
 
@@ -1366,7 +1381,8 @@ UNION ALL
 
             branches.branch_name AS branch_name,
             organizations.organization_name AS organization_name,
-            states.state_name AS state_name,
+            regions.name AS region_name,
+            cities.name AS city_name,
             information_sources.source_name AS information_source_name
 
         " . $base_sql . $where . "
