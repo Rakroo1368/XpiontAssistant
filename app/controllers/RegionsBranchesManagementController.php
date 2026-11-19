@@ -531,6 +531,18 @@ ORDER BY name
         if (!$region) json_response(['success' => false, 'message' => 'استان انتخاب‌شده معتبر یا فعال نیست.'], 422);
         $duplicate = fetch_one("SELECT id FROM cities WHERE region_id=? AND name=? AND id<>? LIMIT 1", [$regionId, $name, $id]);
         if ($duplicate) json_response(['success' => false, 'message' => 'این شهر قبلاً در استان انتخاب‌شده ثبت شده است.'], 409);
+        if ((int)$oldData['region_id'] !== $regionId) {
+            foreach ([
+                ['branches', 'city_id', 'شعبه'],
+                ['sms_bulk_organizations', 'city_id', 'گروه پیامکی'],
+                ['sms_bulk_numbers', 'city_id', 'مخاطب'],
+                ['customers_tb', 'city_id', 'مشتری'],
+            ] as [$table, $column, $label]) {
+                if (fetch_one("SELECT id FROM {$table} WHERE {$column}=? LIMIT 1", [$id])) {
+                    json_response(['success' => false, 'message' => "این شهر به {$label} متصل است؛ برای حفظ سازگاری امکان انتقال آن به استان دیگر وجود ندارد."], 409);
+                }
+            }
+        }
         $result = execute_query("UPDATE cities SET region_id=?, name=?, is_active=? WHERE id=?", [$regionId, $name, $isActive, $id]);
         if (!$result) json_response(['success' => false, 'message' => 'ویرایش شهر انجام نشد.'], 500);
         LogService::update('cities', $id, 'ویرایش شهر', $oldData, ['region_id' => $regionId, 'name' => $name, 'is_active' => $isActive]);
