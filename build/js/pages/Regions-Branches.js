@@ -97,7 +97,7 @@ const REGION_OPERATIONS = {
 
         const confirmResult =
             await confirmAction(
-                `آیا از حذف منطقه "${name}" مطمئن هستید؟`
+                `آیا از حذف استان "${name}" مطمئن هستید؟`
             );
 
         if (!confirmResult.isConfirmed) {
@@ -146,7 +146,7 @@ const REGION_OPERATIONS = {
             resetRegionForm();
 
             regionModalTitle.textContent =
-                'ایجاد منطقه';
+                'ایجاد استان';
 
             regionSubmitBtn.textContent =
                 'ایجاد';
@@ -181,7 +181,7 @@ const REGION_OPERATIONS = {
             fillRegionForm(region);
 
             regionModalTitle.textContent =
-                'ویرایش منطقه';
+                'ویرایش استان';
 
             regionSubmitBtn.textContent =
                 'ذخیره تغییرات';
@@ -935,7 +935,7 @@ User Region Assignments
         });
         const user = (window.UserRegionData?.users || []).find(item => String(item.id) === String(userId));
         if (userId && user) {
-            info.textContent = `مناطق تخصیص‌یافته به ${user.name}: ${selected.length} منطقه`;
+            info.textContent = `استان‌ها تخصیص‌یافته به ${user.name}: ${selected.length} استان`;
             info.classList.remove('d-none');
         } else {
             info.classList.add('d-none');
@@ -949,7 +949,7 @@ User Region Assignments
         if (event.target.matches('.user-region-checkbox') && userSelect.value) {
             const count = options.querySelectorAll('.user-region-checkbox:checked').length;
             const user = (window.UserRegionData?.users || []).find(item => String(item.id) === String(userSelect.value));
-            info.textContent = `مناطق انتخاب‌شده برای ${user?.name || 'کاربر'}: ${count} منطقه`;
+            info.textContent = `استان‌ها انتخاب‌شده برای ${user?.name || 'کاربر'}: ${count} استان`;
         }
     });
 
