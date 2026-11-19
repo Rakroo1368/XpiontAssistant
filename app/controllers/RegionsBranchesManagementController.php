@@ -459,6 +459,16 @@ ORDER BY name
 
 
 
+        foreach ([
+            ['cities', 'استان دارای شهر است و قابل حذف نیست.'],
+            ['sms_bulk_organizations', 'استان به گروه‌های پیامکی متصل است و قابل حذف نیست.'],
+            ['sms_bulk_dispatches', 'استان دارای سابقه ارسال پیامک است و قابل حذف نیست.'],
+        ] as [$table, $message]) {
+            if (fetch_one("SELECT id FROM {$table} WHERE region_id=? LIMIT 1", [$id])) {
+                json_response(['success' => false, 'message' => $message], 409);
+            }
+        }
+
         $result = execute_query("
         DELETE FROM regions
         WHERE id = ?
