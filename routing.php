@@ -60,6 +60,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->organizationStore();
         break;
+    case 'bulk-sms/organizations/update':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->organizationUpdate();
+        break;
     case 'bulk-sms/organizations/delete':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->organizationDelete();
