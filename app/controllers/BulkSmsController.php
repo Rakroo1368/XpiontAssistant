@@ -91,10 +91,13 @@ final class BulkSmsController
 
     private function organizationForUser(int $organizationId): ?array
     {
-        $organization = $this->one("SELECT o.*, r.name AS region_name
+        $organization = $this->one("SELECT o.*, r.name AS region_name, c.name AS city_name,
+                m.organization_name AS master_organization_name
             FROM sms_bulk_organizations o
             INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+            LEFT JOIN cities c ON c.id=o.city_id
+            LEFT JOIN organizations m ON m.id=o.master_organization_id
             WHERE o.id=? LIMIT 1", 'ii', [$this->userId(), $organizationId]);
         if (!$organization) {
             throw new InvalidArgumentException('گروه پیدا نشد یا به منطقه آن دسترسی ندارید.');
@@ -147,16 +150,31 @@ final class BulkSmsController
                 WHERE ur.user_id=? AND r.is_active=1 ORDER BY r.name", 'i', [$userId])
             : [];
 
+        $cities = $canUseGroups
+            ? $this->rows("SELECT c.id, c.name, c.region_id
+                FROM cities c
+                INNER JOIN regions r ON r.id=c.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
+                WHERE c.is_active=1 ORDER BY r.name, c.name", 'i', [$userId])
+            : [];
+        $masterOrganizations = $canManageOrganizations
+            ? $this->rows("SELECT id, organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name")
+            : [];
+
         $organizations = $canUseGroups
             ? $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
-                o.region_id, r.name AS region_name,
+                o.region_id, r.name AS region_name, o.city_id, c.name AS city_name,
+                o.master_organization_id, m.organization_name AS master_organization_name,
                 COUNT(n.id) AS number_count,
                 SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
                 FROM sms_bulk_organizations o
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                LEFT JOIN cities c ON c.id=o.city_id
+                LEFT JOIN organizations m ON m.id=o.master_organization_id
                 LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
-                GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name
+                GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name,
+                    o.city_id, c.name, o.master_organization_id, m.organization_name
                 ORDER BY o.id DESC", 'i', [$userId])
             : [];
 
@@ -170,11 +188,15 @@ final class BulkSmsController
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1", 'i', [$userId]);
             $totalNumbers = (int)($countResult[0]['total'] ?? 0);
             $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
-                n.source, o.organization_name, o.region_id, r.name AS region_name
+                n.source, n.region_id, n.city_id, n.master_organization_id, n.contact_status,
+                o.organization_name, o.region_id, r.name AS region_name, c.name AS city_name,
+                m.organization_name AS master_organization_name
                 FROM sms_bulk_numbers n
                 INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                LEFT JOIN cities c ON c.id=n.city_id
+                LEFT JOIN organizations m ON m.id=COALESCE(n.master_organization_id,o.master_organization_id)
                 ORDER BY n.id DESC LIMIT 250", 'i', [$userId]);
         }
 
@@ -239,20 +261,34 @@ final class BulkSmsController
         $name = trim((string)($_POST['organization_name'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $regionId = (int)($_POST['region_id'] ?? 0);
+        $cityId = (int)($_POST['city_id'] ?? 0);
+        $masterOrganizationId = (int)($_POST['master_organization_id'] ?? 0);
+        $cityId = $cityId > 0 ? $cityId : null;
+        $masterOrganizationId = $masterOrganizationId > 0 ? $masterOrganizationId : null;
         try {
             $this->assertRegionAccess($regionId);
         } catch (Throwable $e) {
             $this->flashAndGo('error', $e->getMessage());
         }
         if ($name === '') {
-            $this->flashAndGo('error', 'نام سازمان یا گروه الزامی است.');
+            $this->flashAndGo('error', 'نام گروه الزامی است.');
         }
-        $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations (organization_name, region_id, description, created_by) VALUES (?, ?, ?, ?)");
+        if ($cityId !== null) {
+            $validCity = $this->one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", 'ii', [$cityId, $regionId]);
+            if (!$validCity) $this->flashAndGo('error', 'شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
+        }
+        if ($masterOrganizationId !== null) {
+            $validMaster = $this->one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", 'i', [$masterOrganizationId]);
+            if (!$validMaster) $this->flashAndGo('error', 'سازمان مادر انتخاب‌شده معتبر نیست.');
+        }
+        $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations
+            (organization_name, region_id, city_id, master_organization_id, description, created_by)
+            VALUES (?, ?, ?, ?, ?, ?)");
         if (!$stmt) {
             $this->flashAndGo('error', 'آماده‌سازی ثبت گروه ناموفق بود.');
         }
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $stmt->bind_param('sisi', $name, $regionId, $description, $userId);
+        $stmt->bind_param('siiisi', $name, $regionId, $cityId, $masterOrganizationId, $description, $userId);
         if (!$stmt->execute()) {
             $error = 'ثبت گروه انجام نشد: ' . $stmt->error;
             $stmt->close();
@@ -298,15 +334,20 @@ final class BulkSmsController
             $this->flashAndGo('error', $normalized['valid'] ? 'گروه را انتخاب کنید.' : 'شماره معتبر نیست: ' . ($normalized['reason'] ?? ''));
         }
         try {
-            $this->organizationForUser($organizationId);
+            $organization = $this->organizationForUser($organizationId);
         } catch (Throwable $e) {
             $this->flashAndGo('error', $e->getMessage());
         }
-        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers (organization_id, phone_number, fullname, normalized_phone, source, description, created_by) VALUES (?, ?, ?, ?, 'manual', ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers
+            (organization_id, region_id, city_id, master_organization_id, phone_number, fullname, normalized_phone, source, description, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $phone = $normalized['phone'];
+        $regionId = (int)$organization['region_id'];
+        $cityId = $organization['city_id'] !== null ? (int)$organization['city_id'] : null;
+        $masterOrganizationId = $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null;
 
-        $stmt->bind_param('issssi', $organizationId, $raw, $fullname, $phone, $description, $userId);
+        $stmt->bind_param('iiiissssi', $organizationId, $regionId, $cityId, $masterOrganizationId, $raw, $fullname, $phone, $description, $userId);
 
         try {
             if (!$stmt->execute()) {
@@ -429,8 +470,11 @@ final class BulkSmsController
                 'path' => $temporaryPath,
                 'organization_id' => $organizationId,
                 'region_id' => (int)$organization['region_id'],
+                'city_id' => $organization['city_id'] !== null ? (int)$organization['city_id'] : null,
+                'master_organization_id' => $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null,
                 'organization_name' => $organization['organization_name'],
                 'region_name' => $organization['region_name'],
+                'city_name' => $organization['city_name'],
                 'filename' => $filename,
                 'created_at' => time(),
                 'processed_rows' => (int)$preview['processed_rows'],
@@ -484,8 +528,12 @@ final class BulkSmsController
         $organizationId = (int)$pending['organization_id'];
         try {
             $organization = $this->organizationForUser($organizationId);
-            if ((int)($pending['region_id'] ?? 0) !== (int)$organization['region_id']) {
-                throw new InvalidArgumentException('منطقه گروه از زمان پیش‌نمایش تغییر کرده است؛ فایل را دوباره بارگذاری کنید.');
+            if (
+                (int)($pending['region_id'] ?? 0) !== (int)$organization['region_id'] ||
+                (int)($pending['city_id'] ?? 0) !== (int)($organization['city_id'] ?? 0) ||
+                (int)($pending['master_organization_id'] ?? 0) !== (int)($organization['master_organization_id'] ?? 0)
+            ) {
+                throw new InvalidArgumentException('مشخصات مکانی یا سازمان مادر گروه از زمان پیش‌نمایش تغییر کرده است؛ فایل را دوباره بارگذاری کنید.');
             }
         } catch (Throwable $e) {
             $this->clearPendingImportPreview();
@@ -506,8 +554,9 @@ final class BulkSmsController
 
             $stmt = $this->db->prepare(
                 "INSERT IGNORE INTO sms_bulk_numbers
-                    (organization_id, phone_number, fullname, normalized_phone, source, created_by)
-                 VALUES (?, ?, ?, ?, 'excel', ?)"
+                    (organization_id, region_id, city_id, master_organization_id,
+                     phone_number, fullname, normalized_phone, source, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'excel', ?)"
             );
             if (!$stmt) {
                 throw new RuntimeException('آماده‌سازی ثبت شماره‌ها ناموفق بود: ' . $this->db->error);
@@ -520,7 +569,10 @@ final class BulkSmsController
                 if ($phone === '') {
                     continue;
                 }
-                $stmt->bind_param('isssi', $organizationId, $phone, $fullname, $phone, $userId);
+                $regionId = (int)$organization['region_id'];
+                $cityId = $organization['city_id'] !== null ? (int)$organization['city_id'] : null;
+                $masterOrganizationId = $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null;
+                $stmt->bind_param('iiiisssi', $organizationId, $regionId, $cityId, $masterOrganizationId, $phone, $fullname, $phone, $userId);
                 if (!$stmt->execute()) {
                     throw new RuntimeException('ثبت شماره ناموفق بود: ' . $stmt->error);
                 }
