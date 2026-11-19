@@ -127,6 +127,44 @@
         filterGroupCities();
     }
 
+    // ویرایش گروه‌های موجود و اتصال آن‌ها به سازمان مادر / شهر
+    const groupEditModalElement = document.getElementById('bulkGroupEditModal');
+    const groupEditModal = groupEditModalElement ? new bootstrap.Modal(groupEditModalElement) : null;
+    const groupEditCity = document.getElementById('bulkGroupEditCity');
+    const groupEditRegionId = document.getElementById('bulkGroupEditRegionId');
+    const groupEditCityOptions = groupEditCity ? [...groupEditCity.options].slice(1) : [];
+
+    function filterEditedGroupCities(selectedId = '') {
+        if (!groupEditCity || !groupEditRegionId) return;
+        const regionId = String(groupEditRegionId.value || '');
+        groupEditCityOptions.forEach(option => {
+            const visible = regionId !== '' && option.dataset.regionId === regionId;
+            option.hidden = !visible;
+            option.disabled = !visible;
+        });
+        const selected = groupEditCityOptions.find(option =>
+            option.value === String(selectedId || groupEditCity.value) &&
+            option.dataset.regionId === regionId
+        );
+        groupEditCity.value = selected ? selected.value : '';
+    }
+
+    document.addEventListener('click', event => {
+        const button = event.target.closest('[data-group-edit]');
+        if (!button || !groupEditModal) return;
+        const group = JSON.parse(button.dataset.groupEdit);
+        document.getElementById('bulkGroupEditId').value = group.id;
+        document.getElementById('bulkGroupEditName').value = group.organization_name || '';
+        document.getElementById('bulkGroupEditRegionId').value = group.region_id || '';
+        const regionOption = [...document.getElementById('bulkGroupRegion').options]
+            .find(option => option.value === String(group.region_id));
+        document.getElementById('bulkGroupEditRegionName').value = regionOption ? regionOption.textContent.trim() : '';
+        document.getElementById('bulkGroupEditMaster').value = group.master_organization_id || '';
+        document.getElementById('bulkGroupEditDescription').value = group.description || '';
+        filterEditedGroupCities(String(group.city_id || ''));
+        groupEditModal.show();
+    });
+
     // شمارش کاراکتر و بخش‌های پیامک
     const message = document.getElementById('bulkMessage');
     const chars = document.getElementById('bulkCharCount');
