@@ -27,7 +27,6 @@
         if (checkButton) {
             const data = new FormData();
             data.append('_csrf_token', detailsForm?.querySelector('input[name="_csrf_token"]')?.value || '');
-            data.append('operation', 'check_number');
             data.append('number_id', checkButton.dataset.contactCheck);
             data.append('branch_id', detailsForm?.querySelector('input[name="branch_id"]')?.value || new URLSearchParams(location.search).get('branch_id') || '');
             checkButton.disabled = true;
