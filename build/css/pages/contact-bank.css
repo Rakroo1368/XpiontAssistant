@@ -1,0 +1,25 @@
+.contact-bank-page{padding:18px 0 32px;direction:rtl}
+.contact-bank-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.contact-bank-heading h2{font-size:22px;margin:0 0 6px;font-weight:700}
+.contact-bank-heading p{margin:0;color:#6b7280}
+.contact-bank-branch{background:#f3f4f6;border-radius:10px;padding:9px 13px;font-size:13px}
+.contact-bank-filters{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr)) auto;gap:12px;align-items:end;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:16px}
+.contact-bank-filters label{display:flex;flex-direction:column;gap:7px;font-weight:600;font-size:13px}
+.contact-bank-empty{padding:28px;text-align:center;background:#fff;border:1px dashed #d1d5db;border-radius:12px;color:#6b7280}
+.contact-bank-summary{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:12px 2px;color:#6b7280;font-size:13px}
+.contact-bank-table-wrap{background:#fff;border:1px solid #e5e7eb;border-radius:12px}
+.contact-bank-table{margin:0;white-space:nowrap}
+.contact-bank-table th{background:#f8fafc;font-size:12px;color:#475569}
+.contact-bank-table td{font-size:13px}
+.contact-bank-phone{font-weight:700;letter-spacing:.3px}
+.contact-bank-status{display:inline-block;border-radius:30px;padding:5px 9px;font-size:11px;background:#f3f4f6;color:#475569}
+.contact-bank-status.status-in_club{background:#dcfce7;color:#166534}
+.contact-bank-status.status-no_data{background:#fee2e2;color:#991b1b}
+.contact-bank-actions{display:flex;gap:6px;align-items:center}
+.contact-bank-actions .btn{font-size:11px}
+.contact-bank-pagination{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:18px 0}
+.contact-bank-pagination a{min-width:34px;height:34px;display:grid;place-items:center;border:1px solid #e5e7eb;border-radius:8px;color:#374151;text-decoration:none}
+.contact-bank-pagination a.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.contact-bank-modal-phone{font-size:18px;font-weight:700;direction:ltr;text-align:right;margin-top:5px}
+@media(max-width:850px){.contact-bank-filters{grid-template-columns:1fr 1fr}.contact-bank-filters button{min-height:40px}}
+@media(max-width:560px){.contact-bank-filters{grid-template-columns:1fr}.contact-bank-heading h2{font-size:19px}}
