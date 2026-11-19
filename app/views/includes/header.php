@@ -172,7 +172,7 @@
                 <!-- Sidebar Menu -->
                 <ul class="sidebar-menu">
 
-                    <?php if (can(['view_customers', 'view_orders'])): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank'])): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
 
@@ -183,6 +183,9 @@
                             <?php if (can('view_customers')): ?>
 
                             <li><a href="<?= BASE_URL ?>customers">باشگاه مشتریان</a></li>
+                            <?php endif ?>
+                            <?php if (can('view_contact_bank')): ?>
+                            <li><a href="<?= BASE_URL ?>contact-bank">بانک اطلاعات مخاطبان</a></li>
                             <?php endif ?>
                             <?php if (can('view_orders')): ?>
 
