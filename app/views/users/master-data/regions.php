@@ -5,13 +5,13 @@
         <div class="card-header d-flex justify-content-between align-items-center">
 
             <div class="fw-bold">
-                مدیریت مناطق
+                مدیریت استان‌ها
             </div>
 
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#regionModal"
                 data-mode="create">
 
-                افزودن منطقه
+                افزودن استان
 
             </button>
 
@@ -29,7 +29,7 @@
 
                             <th style="width:70px">#</th>
 
-                            <th>نام منطقه</th>
+                            <th>نام استان</th>
 
                             <th style="width:120px">وضعیت</th>
 
@@ -154,7 +154,7 @@
 
                         <h5 id="regionModalTitle">
 
-                            ایجاد منطقه
+                            ایجاد استان
 
                         </h5>
 
@@ -172,7 +172,7 @@
 
                             <label class="form-label">
 
-                                نام منطقه
+                                نام استان
 
                             </label>
 
