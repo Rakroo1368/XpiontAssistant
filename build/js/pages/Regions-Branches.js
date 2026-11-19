@@ -233,6 +233,66 @@ const REGION_OPERATIONS = {
 })();
 
 
+
+/***************************************************************************
+ * Cities
+ ***************************************************************************/
+const CITY_OPERATIONS = { CREATE: 'cities_store', UPDATE: 'cities_update', DELETE: 'cities_delete' };
+(function () {
+    const modalElement = document.getElementById('cityModal');
+    const form = document.getElementById('cityForm');
+    if (!modalElement || !form) return;
+    const modal = new bootstrap.Modal(modalElement);
+    const idInput = document.getElementById('cityId');
+    const nameInput = document.getElementById('cityName');
+    const regionInput = document.getElementById('cityRegionId');
+    const statusInput = document.getElementById('cityStatus');
+    const title = document.getElementById('cityModalTitle');
+    const submitButton = document.getElementById('citySubmitBtn');
+
+    function resetForm() {
+        form.reset();
+        idInput.value = '';
+        statusInput.checked = true;
+    }
+    function fillForm(city) {
+        idInput.value = city.id ?? '';
+        nameInput.value = city.name ?? '';
+        regionInput.value = String(city.region_id ?? '');
+        statusInput.checked = Number(city.is_active) === 1;
+    }
+
+    document.addEventListener('click', async event => {
+        let button = event.target.closest('[data-mode][data-bs-target="#cityModal"]');
+        if (button) {
+            if (button.dataset.mode === 'edit' && button.dataset.city) {
+                fillForm(JSON.parse(button.dataset.city));
+                title.textContent = 'ویرایش شهر';
+                submitButton.textContent = 'ذخیره تغییرات';
+                form.dataset.operation = CITY_OPERATIONS.UPDATE;
+            } else {
+                resetForm();
+                title.textContent = 'افزودن شهر';
+                submitButton.textContent = 'ایجاد';
+                form.dataset.operation = CITY_OPERATIONS.CREATE;
+            }
+            return;
+        }
+        button = event.target.closest('[data-action="city-delete"]');
+        if (!button) return;
+        const confirmed = await confirmAction(`آیا از حذف شهر "${button.dataset.name}" مطمئن هستید؟`);
+        if (!confirmed.isConfirmed) return;
+        const result = await Ajax.send(targetPhpFile, CITY_OPERATIONS.DELETE, createFormData({ id: button.dataset.id }));
+        handleAjaxResult(result);
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const result = await Ajax.send(targetPhpFile, form.dataset.operation, createFormData(form));
+        handleAjaxResult(result, modal);
+    });
+})();
+
     /*
     ============================================
     Branches
@@ -264,6 +324,26 @@ const REGION_OPERATIONS = {
 
         const branchRegionId =
             document.getElementById('branchRegionId');
+        const branchCityId = document.getElementById('branchCityId');
+        const cityOptions = branchCityId ? Array.from(branchCityId.options).slice(1) : [];
+
+        function filterBranchCities(selectedId = '') {
+            if (!branchCityId) return;
+            const regionId = String(branchRegionId.value || '');
+            cityOptions.forEach(option => {
+                const visible = regionId !== '' && option.dataset.regionId === regionId;
+                option.hidden = !visible;
+                option.disabled = !visible;
+            });
+            const selectedOption = cityOptions.find(option => option.value === String(selectedId || branchCityId.value));
+            if (selectedOption && selectedOption.dataset.regionId === regionId) {
+                branchCityId.value = selectedOption.value;
+            } else {
+                branchCityId.value = '';
+            }
+        }
+        if (branchCityId) branchRegionId.addEventListener('change', () => filterBranchCities(''));
+
 
         const fullName =
             document.getElementById('fullName');
@@ -291,6 +371,7 @@ function resetBranchForm() {
     branchId.value = '';
     branchSourceServerId.value = '';
     branchRegionId.value = '';
+    filterBranchCities('');
 
     selectedLocation.innerHTML =
         'هنوز موقعیتی انتخاب نشده است';
@@ -312,6 +393,7 @@ function fillBranchForm(branch) {
 
     branchRegionId.value =
         String(branch.region_id ?? '');
+    filterBranchCities(String(branch.city_id ?? ''));
 
     fullName.value =
         branch.Full_Name ?? '';
