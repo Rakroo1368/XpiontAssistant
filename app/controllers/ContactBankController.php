@@ -74,9 +74,9 @@ final class ContactBankController
                     FROM sms_bulk_numbers n
                     INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
                     INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-                    INNER JOIN regions r ON r.id=n.region_id
-                    LEFT JOIN cities ci ON ci.id=n.city_id
                     LEFT JOIN customers_tb cu ON cu.id=n.customer_id
+                    INNER JOIN regions r ON r.id=COALESCE(cu.region_id,n.region_id)
+                    LEFT JOIN cities ci ON ci.id=COALESCE(cu.city_id,n.city_id)
                     LEFT JOIN organizations m ON m.id=COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id)
                     WHERE o.id=? AND o.region_id=? AND (o.city_id IS NULL OR o.city_id=?)
                       AND o.is_active=1 AND n.is_active=1";
