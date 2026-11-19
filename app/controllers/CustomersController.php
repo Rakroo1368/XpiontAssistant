@@ -1508,7 +1508,7 @@ UNION ALL
                                 <td><?= htmlspecialchars($customer['age_group'] ?? '---', ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= htmlspecialchars($customer['branch_name'] ?? '---', ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= htmlspecialchars($customer['organization_name'] ?? '---', ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><?= htmlspecialchars($customer['state_name'] ?? '---', ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= htmlspecialchars(($customer['region_name'] ?? '---') . (!empty($customer['city_name']) ? ' / ' . $customer['city_name'] : ''), ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= htmlspecialchars($customer['information_source_name'] ?? '---', ENT_QUOTES, 'UTF-8') ?></td>
                                 <td><?= htmlspecialchars($created_at_sh, ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
