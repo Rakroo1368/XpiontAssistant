@@ -93,7 +93,7 @@ final class BulkSmsQueuedSubmitController
                 if (!$organization) throw new InvalidArgumentException('گروه انتخاب‌شده وجود ندارد یا غیرفعال است.');
                 $regionId = (int)$organization['region_id'];
                 if (!$this->userCanAccessRegion($regionId)) {
-                    throw new InvalidArgumentException('شما به منطقه این گروه دسترسی ندارید.');
+                    throw new InvalidArgumentException('شما به استان این گروه دسترسی ندارید.');
                 }
 
                 $start = max(1, (int)($_POST['recipient_start'] ?? 1));
@@ -119,7 +119,7 @@ final class BulkSmsQueuedSubmitController
                 $recipients = array_merge($recipients, $this->parseManualRecipients());
             } else {
                 if ($regionId < 1 || !$this->userCanAccessRegion($regionId)) {
-                    throw new InvalidArgumentException('برای ارسال دستی باید یک منطقه مجاز انتخاب کنید.');
+                    throw new InvalidArgumentException('برای ارسال دستی باید یک استان مجاز انتخاب کنید.');
                 }
                 $recipients = $this->parseManualRecipients();
                 $start = null;
