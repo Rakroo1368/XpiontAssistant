@@ -28,15 +28,17 @@ ORDER BY ss.name
 ");
 
         $branchesRows = fetch_all("
-SELECT
-    b.*,
-    r.name AS region_name
+SELECT b.*, r.name AS region_name, c.name AS city_name
 FROM branches b
-LEFT JOIN regions r
-    ON r.id = b.region_id
-    LEFT JOIN source_servers ss
-    ON ss.id = b.source_server_id
+LEFT JOIN regions r ON r.id = b.region_id
+LEFT JOIN cities c ON c.id = b.city_id
+LEFT JOIN source_servers ss ON ss.id = b.source_server_id
 ORDER BY b.branch_name
+");
+        $citiesRows = fetch_all("
+SELECT c.*, r.name AS region_name
+FROM cities c INNER JOIN regions r ON r.id=c.region_id
+ORDER BY r.name, c.name
 ");
 
         $regionsRows = fetch_all("
@@ -100,6 +102,9 @@ ORDER BY name
             'method' => 'updateUserRegions',
             'permission' => 'manage_regions',
         ],
+        'cities_store' => ['method' => 'createCity', 'permission' => 'manage_regions'],
+        'cities_update' => ['method' => 'updateCity', 'permission' => 'manage_regions'],
+        'cities_delete' => ['method' => 'deleteCity', 'permission' => 'manage_regions'],
     ];
 
     public function ajaxHandler(): void
@@ -499,6 +504,60 @@ ORDER BY name
         ]);
     }
 
+    private function createCity(): void
+    {
+        $name = $this->postString('name', true);
+        $regionId = $this->postInt('region_id');
+        $isActive = $this->postStatus('is_active');
+        $region = fetch_one("SELECT id FROM regions WHERE id=? AND is_active=1 LIMIT 1", [$regionId]);
+        if (!$region) json_response(['success' => false, 'message' => 'استان انتخاب‌شده معتبر یا فعال نیست.'], 422);
+        $duplicate = fetch_one("SELECT id FROM cities WHERE region_id=? AND name=? LIMIT 1", [$regionId, $name]);
+        if ($duplicate) json_response(['success' => false, 'message' => 'این شهر قبلاً در استان انتخاب‌شده ثبت شده است.'], 409);
+        $result = execute_query("INSERT INTO cities (region_id, name, is_active) VALUES (?, ?, ?)", [$regionId, $name, $isActive], true);
+        if (!$result || empty($result['success'])) json_response(['success' => false, 'message' => 'ثبت شهر انجام نشد.'], 500);
+        LogService::create('cities', $result['last_id'], 'ایجاد شهر', ['region_id' => $regionId, 'name' => $name, 'is_active' => $isActive]);
+        json_response(['success' => true, 'message' => 'شهر با موفقیت ثبت شد.']);
+    }
+
+    private function updateCity(): void
+    {
+        $id = $this->postInt('id');
+        $name = $this->postString('name', true);
+        $regionId = $this->postInt('region_id');
+        $isActive = $this->postStatus('is_active');
+        $oldData = fetch_one("SELECT * FROM cities WHERE id=? LIMIT 1", [$id]);
+        if (!$oldData) json_response(['success' => false, 'message' => 'شهر موردنظر پیدا نشد.'], 404);
+        $region = fetch_one("SELECT id FROM regions WHERE id=? AND is_active=1 LIMIT 1", [$regionId]);
+        if (!$region) json_response(['success' => false, 'message' => 'استان انتخاب‌شده معتبر یا فعال نیست.'], 422);
+        $duplicate = fetch_one("SELECT id FROM cities WHERE region_id=? AND name=? AND id<>? LIMIT 1", [$regionId, $name, $id]);
+        if ($duplicate) json_response(['success' => false, 'message' => 'این شهر قبلاً در استان انتخاب‌شده ثبت شده است.'], 409);
+        $result = execute_query("UPDATE cities SET region_id=?, name=?, is_active=? WHERE id=?", [$regionId, $name, $isActive, $id]);
+        if (!$result) json_response(['success' => false, 'message' => 'ویرایش شهر انجام نشد.'], 500);
+        LogService::update('cities', $id, 'ویرایش شهر', $oldData, ['region_id' => $regionId, 'name' => $name, 'is_active' => $isActive]);
+        json_response(['success' => true, 'message' => 'شهر با موفقیت بروزرسانی شد.']);
+    }
+
+    private function deleteCity(): void
+    {
+        $id = $this->postInt('id');
+        $oldData = fetch_one("SELECT * FROM cities WHERE id=? LIMIT 1", [$id]);
+        if (!$oldData) json_response(['success' => false, 'message' => 'شهر موردنظر پیدا نشد.'], 404);
+        $references = [
+            ['branches', 'city_id', 'شعبه'],
+            ['sms_bulk_organizations', 'city_id', 'گروه پیامکی'],
+            ['sms_bulk_numbers', 'city_id', 'مخاطب'],
+            ['customers_tb', 'city_id', 'مشتری'],
+        ];
+        foreach ($references as [$table, $column, $label]) {
+            $linked = fetch_one("SELECT id FROM {$table} WHERE {$column}=? LIMIT 1", [$id]);
+            if ($linked) json_response(['success' => false, 'message' => "این شهر به اطلاعات {$label} متصل است و قابل حذف نیست؛ آن را غیرفعال کنید."], 409);
+        }
+        $result = execute_query("DELETE FROM cities WHERE id=?", [$id]);
+        if (!$result) json_response(['success' => false, 'message' => 'حذف شهر انجام نشد.'], 500);
+        LogService::delete('cities', $id, 'حذف شهر', $oldData);
+        json_response(['success' => true, 'message' => 'شهر با موفقیت حذف شد.']);
+    }
+
     private function createBranch(): void
     {
         $branchName = $this->postString('branch_name', true);
@@ -509,7 +568,11 @@ ORDER BY name
         $sourceServerId = $sourceServerId > 0 ? $sourceServerId : null;
 
         $regionId = $this->postInt('region_id');
-        $regionId = $regionId > 0 ? $regionId : null;
+        $cityId = $this->postInt('city_id');
+        $validCity = fetch_one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", [$cityId, $regionId]);
+        if ($regionId < 1 || !$validCity) {
+            json_response(['success' => false, 'message' => 'انتخاب استان و شهر معتبر الزامی است.'], 422);
+        }
 
         $fullName = $this->postString('Full_Name');
         $address = $this->postString('address');
@@ -613,16 +676,18 @@ ORDER BY name
             branch_number,
             source_server_id,
             region_id,
+            city_id,
             Full_Name,
             address,
             location
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ", [
             $branchName,
             $branchNumber,
             $sourceServerId,
             $regionId,
+            $cityId,
             $fullName,
             $address,
             $location
@@ -689,7 +754,11 @@ ORDER BY name
         $sourceServerId = $sourceServerId > 0 ? $sourceServerId : null;
 
         $regionId = $this->postInt('region_id');
-        $regionId = $regionId > 0 ? $regionId : null;
+        $cityId = $this->postInt('city_id');
+        $validCity = fetch_one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", [$cityId, $regionId]);
+        if ($regionId < 1 || !$validCity) {
+            json_response(['success' => false, 'message' => 'انتخاب استان و شهر معتبر الزامی است.'], 422);
+        }
 
         $fullName = $this->postString('Full_Name');
         $address = $this->postString('address');
@@ -847,6 +916,7 @@ ORDER BY name
             branch_number = ?,
             source_server_id = ?,
             region_id = ?,
+            city_id = ?,
             Full_Name = ?,
             address = ?,
             location = ?
@@ -856,6 +926,7 @@ ORDER BY name
             $branchNumber,
             $sourceServerId,
             $regionId,
+            $cityId,
             $fullName,
             $address,
             $location,
