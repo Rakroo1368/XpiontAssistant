@@ -44,6 +44,14 @@ $parts = array_values(
 
 // if (str_starts_with($uri, '')) {
 switch ($uri) {
+    case 'contact-bank':
+        require_once BASE_PATH . '/app/controllers/ContactBankController.php';
+        (new ContactBankController($mysqli))->index();
+        break;
+    case 'contact-bank/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/ContactBankController.php';
+        (new ContactBankController($mysqli))->ajaxHandler();
+        break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->index();
