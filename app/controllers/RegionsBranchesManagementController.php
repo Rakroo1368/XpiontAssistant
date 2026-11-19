@@ -67,7 +67,7 @@ ORDER BY name
             $userRegionMap[(int)$assignment['user_id']][] = (int)$assignment['region_id'];
         }
 
-        $NAV = "مدیریت مناطق و شعب";
+        $NAV = "مدیریت استان‌ها و شعب";
         include BASE_PATH . '/app/views/users/Regions-Branches.php';
     }
 
@@ -179,7 +179,7 @@ ORDER BY name
             LogService::create(
                 'regions',
                 0,
-                'خطا در ایجاد منطقه (نام تکراری)',
+                'خطا در ایجاد استان (نام تکراری)',
                 [
                     'name' => $name
                 ],
@@ -189,7 +189,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'این منطقه قبلاً ثبت شده است.',
+                'message' => 'این استان قبلاً ثبت شده است.',
             ], 409);
         }
 
@@ -214,7 +214,7 @@ ORDER BY name
             LogService::create(
                 'regions',
                 0,
-                'خطا در ایجاد منطقه',
+                'خطا در ایجاد استان',
                 [
                     'name' => $name,
                     'is_active' => $isActive
@@ -225,7 +225,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'خطا در ایجاد منطقه.',
+                'message' => 'خطا در ایجاد استان.',
             ], 500);
         }
 
@@ -234,7 +234,7 @@ ORDER BY name
         LogService::create(
             'regions',
             $result['last_id'],
-            'ایجاد منطقه',
+            'ایجاد استان',
             [
                 'name' => $name,
                 'is_active' => $isActive
@@ -245,7 +245,7 @@ ORDER BY name
 
         json_response([
             'success' => true,
-            'message' => 'منطقه با موفقیت ایجاد شد.',
+            'message' => 'استان با موفقیت ایجاد شد.',
         ]);
     }
     private function updateRegion(): void
@@ -273,7 +273,7 @@ ORDER BY name
             LogService::update(
                 'regions',
                 $id,
-                'خطا در ویرایش منطقه (یافت نشد)',
+                'خطا در ویرایش استان (یافت نشد)',
                 null,
                 null,
                 'fail'
@@ -282,7 +282,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'منطقه موردنظر یافت نشد.',
+                'message' => 'استان موردنظر یافت نشد.',
             ], 404);
         }
 
@@ -307,7 +307,7 @@ ORDER BY name
             LogService::update(
                 'regions',
                 $id,
-                'خطا در ویرایش منطقه (نام تکراری)',
+                'خطا در ویرایش استان (نام تکراری)',
                 $oldData,
                 [
                     'name' => $name,
@@ -319,7 +319,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'منطقه‌ای با این نام قبلاً ثبت شده است.',
+                'message' => 'استانی با این نام قبلاً ثبت شده است.',
             ], 409);
         }
 
@@ -357,7 +357,7 @@ ORDER BY name
             LogService::update(
                 'regions',
                 $id,
-                'خطا در ویرایش منطقه',
+                'خطا در ویرایش استان',
                 $oldData,
                 $newData,
                 'fail'
@@ -366,7 +366,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'خطا در ویرایش منطقه.',
+                'message' => 'خطا در ویرایش استان.',
             ], 500);
         }
 
@@ -376,7 +376,7 @@ ORDER BY name
         LogService::update(
             'regions',
             $id,
-            'ویرایش منطقه',
+            'ویرایش استان',
             $oldData,
             $newData
         );
@@ -385,7 +385,7 @@ ORDER BY name
 
         json_response([
             'success' => true,
-            'message' => 'منطقه با موفقیت بروزرسانی شد.',
+            'message' => 'استان با موفقیت بروزرسانی شد.',
         ]);
     }
     private function deleteRegion(): void
@@ -409,7 +409,7 @@ ORDER BY name
             LogService::delete(
                 'regions',
                 $id,
-                'خطا در حذف منطقه (یافت نشد)',
+                'خطا در حذف استان (یافت نشد)',
                 null,
                 'fail'
             );
@@ -417,7 +417,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'منطقه موردنظر یافت نشد.',
+                'message' => 'استان موردنظر یافت نشد.',
             ], 404);
         }
 
@@ -444,7 +444,7 @@ ORDER BY name
             LogService::delete(
                 'regions',
                 $id,
-                'خطا در حذف منطقه (دارای شعبه)',
+                'خطا در حذف استان (دارای شعبه)',
                 $oldData,
                 'fail'
             );
@@ -452,7 +452,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'این منطقه دارای شعبه است و قابل حذف نیست.',
+                'message' => 'این استان دارای شعبه است و قابل حذف نیست.',
             ], 409);
         }
 
@@ -484,7 +484,7 @@ ORDER BY name
             LogService::delete(
                 'regions',
                 $id,
-                'خطا در حذف منطقه',
+                'خطا در حذف استان',
                 $oldData,
                 'fail'
             );
@@ -492,7 +492,7 @@ ORDER BY name
 
             json_response([
                 'success' => false,
-                'message' => 'خطا در حذف منطقه.',
+                'message' => 'خطا در حذف استان.',
             ], 500);
         }
 
@@ -502,7 +502,7 @@ ORDER BY name
         LogService::delete(
             'regions',
             $id,
-            'حذف منطقه',
+            'حذف استان',
             $oldData
         );
 
@@ -510,7 +510,7 @@ ORDER BY name
 
         json_response([
             'success' => true,
-            'message' => 'منطقه با موفقیت حذف شد.',
+            'message' => 'استان با موفقیت حذف شد.',
         ]);
     }
 
@@ -1038,7 +1038,7 @@ ORDER BY name
 
         $regionIds = $_POST['regions'] ?? [];
         if (!is_array($regionIds)) {
-            json_response(['success' => false, 'message' => 'فهرست مناطق نامعتبر است.'], 422);
+            json_response(['success' => false, 'message' => 'فهرست استان‌ها نامعتبر است.'], 422);
         }
         $regionIds = array_values(array_unique(array_filter(
             array_map('intval', $regionIds),
@@ -1051,7 +1051,7 @@ ORDER BY name
             $validRegions = fetch_all("SELECT id FROM regions WHERE id IN ({$placeholders})", $regionIds);
         }
         if (count($validRegions) !== count($regionIds)) {
-            json_response(['success' => false, 'message' => 'یک یا چند منطقه انتخاب‌شده معتبر نیست.'], 422);
+            json_response(['success' => false, 'message' => 'یک یا چند استان انتخاب‌شده معتبر نیست.'], 422);
         }
 
         global $mysqli;
@@ -1071,14 +1071,14 @@ ORDER BY name
                 }
             }
             $mysqli->commit();
-            LogService::update('user_regions', $userId, 'بروزرسانی مناطق مجاز کاربر', null, [
+            LogService::update('user_regions', $userId, 'بروزرسانی استان‌ها مجاز کاربر', null, [
                 'user_id' => $userId, 'regions' => $regionIds
             ]);
-            json_response(['success' => true, 'message' => 'مناطق مجاز کاربر ذخیره شد.']);
+            json_response(['success' => true, 'message' => 'استان‌ها مجاز کاربر ذخیره شد.']);
         } catch (Throwable $e) {
             $mysqli->rollback();
             LogService::exception('update', 'user_regions', $userId, $e);
-            json_response(['success' => false, 'message' => 'ذخیره مناطق انجام نشد؛ تخصیص‌های قبلی حفظ شد.'], 500);
+            json_response(['success' => false, 'message' => 'ذخیره استان‌ها انجام نشد؛ تخصیص‌های قبلی حفظ شد.'], 500);
         }
     }
 
