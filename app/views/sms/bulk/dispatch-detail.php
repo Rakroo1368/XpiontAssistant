@@ -30,7 +30,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
     <div class="bulk-card">
         <h2>اطلاعات عملیات</h2>
         <div class="bulk-form-grid">
-            <div><b>منطقه:</b> <?= bulk_detail_h($dispatch['region_name'] ?? '-') ?></div>
+            <div><b>استان:</b> <?= bulk_detail_h($dispatch['region_name'] ?? '-') ?></div>
             <div><b>وضعیت:</b> <?= bulk_detail_h($dispatch['status']) ?></div>
             <div><b>سرشماره:</b> <span dir="ltr"><?= bulk_detail_h($dispatch['sender_number']) ?></span></div>
             <div><b>تاریخ ایجاد:</b> <?= bulk_detail_h(format_jalali_datetime($dispatch['created_at'])) ?></div>
