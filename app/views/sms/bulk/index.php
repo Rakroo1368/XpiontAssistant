@@ -190,9 +190,9 @@ $activeTab = $canSendBulkSms
                             </option><?php endforeach; ?>
                         </select>
                     </label>
-                    <label id="bulkManualRegionWrap">منطقه کمپین (برای شماره‌های دستی)
+                    <label id="bulkManualRegionWrap">استان کمپین (برای شماره‌های دستی)
                         <select name="region_id" id="bulkManualRegion">
-                            <option value="">انتخاب منطقه</option>
+                            <option value="">انتخاب استان</option>
                             <?php foreach ($regions as $region): ?><option value="<?= (int)$region['id'] ?>"><?= bulk_h($region['name']) ?></option><?php endforeach; ?>
                         </select>
                     </label>
@@ -271,7 +271,7 @@ $activeTab = $canSendBulkSms
                 <div class="bulk-message-meta"><span id="bulkCharCount">۰ کاراکتر</span><span
                         id="bulkSegmentCount">تعداد بخش: ۱</span><span>تعداد بخش تقریبی است؛ شمارش نهایی به پنل و نوع
                         متن وابسته است.</span></div>
-                <label class="bulk-wide-label" id="bulkManualWrap">شماره‌های دستی <small>هر شماره در یک خط یا با ویرگول جدا شود. اگر گروهی انتخاب کرده‌اید، این شماره‌ها به همان کمپین و همان منطقه اضافه می‌شوند.</small>
+                <label class="bulk-wide-label" id="bulkManualWrap">شماره‌های دستی <small>هر شماره در یک خط یا با ویرگول جدا شود. اگر گروهی انتخاب کرده‌اید، این شماره‌ها به همان کمپین و همان استان اضافه می‌شوند.</small>
                     <textarea name="manual_recipients" id="bulkManualRecipients" rows="3"
                         placeholder="0912xxxxxxx&#10;0935xxxxxxx"></textarea>
                 </label>
