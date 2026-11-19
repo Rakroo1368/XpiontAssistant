@@ -108,6 +108,25 @@
         updateManual();
     }
 
+    // شهر گروه فقط از میان شهرهای استان انتخاب‌شده قابل انتخاب است.
+    const groupRegion = document.getElementById('bulkGroupRegion');
+    const groupCity = document.getElementById('bulkGroupCity');
+    if (groupRegion && groupCity) {
+        const groupCityOptions = [...groupCity.options].slice(1);
+        function filterGroupCities() {
+            const regionId = String(groupRegion.value || '');
+            groupCityOptions.forEach(option => {
+                const visible = regionId !== '' && option.dataset.regionId === regionId;
+                option.hidden = !visible;
+                option.disabled = !visible;
+            });
+            const selected = groupCityOptions.find(option => option.value === groupCity.value);
+            if (selected && selected.dataset.regionId !== regionId) groupCity.value = '';
+        }
+        groupRegion.addEventListener('change', filterGroupCities);
+        filterGroupCities();
+    }
+
     // شمارش کاراکتر و بخش‌های پیامک
     const message = document.getElementById('bulkMessage');
     const chars = document.getElementById('bulkCharCount');
