@@ -505,6 +505,6 @@ jalaliDatepicker.startWatch({
 });
 </script>
 
-<script src="<?= BASE_URL ?>build/js/pages/bulk-sms.js"></script>
+<script src="<?= BASE_URL ?>build/js/pages/bulk-sms.js" defer></script>
 
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
