@@ -4,6 +4,20 @@
 -- This migration intentionally keeps the existing `regions` table and IDs:
 -- `regions` becomes the canonical province table without breaking user_regions ACLs.
 
+-- Preflight: do not start a DDL migration if legacy customer state IDs contain data.
+DELIMITER //
+CREATE PROCEDURE `xpoint_preflight_drop_unused_states`()
+BEGIN
+    IF EXISTS (SELECT 1 FROM `customers_tb` WHERE `state_id` IS NOT NULL LIMIT 1) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Migration stopped: customers_tb.state_id contains data; map it to regions before dropping states.';
+    END IF;
+END//
+DELIMITER ;
+
+CALL `xpoint_preflight_drop_unused_states`();
+DROP PROCEDURE `xpoint_preflight_drop_unused_states`;
+
 CREATE TABLE `cities` (
     `id` int(11) NOT NULL AUTO_INCREMENT,
     `region_id` int(11) NOT NULL,
@@ -93,27 +107,13 @@ ALTER TABLE `sms_bulk_numbers`
         FOREIGN KEY (`customer_id`) REFERENCES `customers_tb` (`id`)
         ON UPDATE CASCADE ON DELETE SET NULL;
 
--- The legacy states/state_id field was never populated for customer records.
--- Stop rather than discard data if that assumption is no longer true.
-DELIMITER //
-CREATE PROCEDURE `xpoint_migrate_drop_unused_states`()
-BEGIN
-    IF EXISTS (SELECT 1 FROM `customers_tb` WHERE `state_id` IS NOT NULL LIMIT 1) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Migration stopped: customers_tb.state_id contains data; map it to regions before dropping states.';
-    END IF;
+-- Remove the confirmed-unused legacy states relation after the preflight check.
+ALTER TABLE `customers_tb`
+    DROP FOREIGN KEY `fk_customer_state`,
+    DROP INDEX `fk_customer_state`,
+    DROP COLUMN `state_id`;
 
-    ALTER TABLE `customers_tb`
-        DROP FOREIGN KEY `fk_customer_state`,
-        DROP INDEX `fk_customer_state`,
-        DROP COLUMN `state_id`;
-
-    DROP TABLE `states`;
-END//
-DELIMITER ;
-
-CALL `xpoint_migrate_drop_unused_states`();
-DROP PROCEDURE `xpoint_migrate_drop_unused_states`;
+DROP TABLE `states`;
 
 -- NOTE:
 -- After this migration, populate cities for each province before assigning cities
