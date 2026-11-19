@@ -357,7 +357,16 @@ $activeTab = $canSendBulkSms
                         <?php if ($canManageOrganizations): ?><th>عملیات</th><?php endif; ?>
                     </tr></thead>
                     <tbody>
-                        <?php foreach ($organizations as $org): ?><tr>
+                        <?php foreach ($organizations as $org): ?>
+                            <?php $groupPayload = htmlspecialchars(json_encode([
+                                'id' => (int)$org['id'],
+                                'organization_name' => $org['organization_name'],
+                                'region_id' => (int)$org['region_id'],
+                                'city_id' => $org['city_id'] !== null ? (int)$org['city_id'] : '',
+                                'master_organization_id' => $org['master_organization_id'] !== null ? (int)$org['master_organization_id'] : '',
+                                'description' => $org['description'] ?? '',
+                            ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>
+                            <tr>
                             <td><?= bulk_h($org['organization_name']) ?></td>
                             <td><?= bulk_h($org['master_organization_name'] ?? '---') ?></td>
                             <td><?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' / ' . bulk_h($org['city_name']) : ' / کل استان' ?></td>
@@ -365,6 +374,7 @@ $activeTab = $canSendBulkSms
                             <td><?= (int)$org['active_count'] ?></td>
                             <td><?= bulk_h($org['description']) ?></td>
                             <?php if ($canManageOrganizations): ?><td>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-group-edit='<?= $groupPayload ?>'>ویرایش</button>
                                 <form method="post" action="/bulk-sms/organizations/delete" onsubmit="return confirm('گروه حذف شود؟')" class="bulk-inline">
                                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                                     <input type="hidden" name="organization_id" value="<?= (int)$org['id'] ?>">
@@ -377,6 +387,37 @@ $activeTab = $canSendBulkSms
                 </table>
             </div>
         </div>
+        <?php if ($canManageOrganizations): ?>
+        <div class="modal fade" id="bulkGroupEditModal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form method="post" action="/bulk-sms/organizations/update" id="bulkGroupEditForm">
+                        <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
+                        <input type="hidden" name="organization_id" id="bulkGroupEditId">
+                        <div class="modal-header"><h5 class="modal-title">ویرایش گروه مخاطبان</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                        <div class="modal-body bulk-stacked">
+                            <label>نام گروه<input name="organization_name" id="bulkGroupEditName" maxlength="190" required></label>
+                            <label>استان گروه<input id="bulkGroupEditRegionName" class="form-control" readonly></label>
+                            <input type="hidden" id="bulkGroupEditRegionId">
+                            <label>شهر گروه (خالی = کل استان)
+                                <select name="city_id" id="bulkGroupEditCity">
+                                    <option value="">کل استان</option>
+                                    <?php foreach ($cities as $city): ?><option value="<?= (int)$city['id'] ?>" data-region-id="<?= (int)$city['region_id'] ?>"><?= bulk_h($city['name']) ?></option><?php endforeach; ?>
+                                </select>
+                            </label>
+                            <label>سازمان مادر<select name="master_organization_id" id="bulkGroupEditMaster">
+                                <option value="">بدون اتصال به سازمان مادر</option>
+                                <?php foreach ($masterOrganizations as $master): ?><option value="<?= (int)$master['id'] ?>"><?= bulk_h($master['organization_name']) ?></option><?php endforeach; ?>
+                            </select></label>
+                            <label>توضیحات<input name="description" id="bulkGroupEditDescription" maxlength="500"></label>
+                            <small>استان گروه ثابت است. در صورت تغییر شهر یا سازمان مادر، شماره‌هایی که هنوز مقدار اختصاصی ندارند با گروه هماهنگ می‌شوند.</small>
+                        </div>
+                        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button><button class="btn btn-primary">ذخیره تغییرات</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
         <?php endif; ?>
 
         <?php if ($canManageNumbers): ?>
