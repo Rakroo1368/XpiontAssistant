@@ -285,7 +285,7 @@
                             <li><a href="<?= BASE_URL ?>roles-management">مدیریت نقش‌ها</a></li>
                             <?php endif ?>
                             <?php if (can(['manage_branches', 'manage_regions'])): ?>
-                            <li><a href="<?= BASE_URL ?>Regions-Branches">شعب و منطقه فروش</a></li>
+                            <li><a href="<?= BASE_URL ?>Regions-Branches">شعب و استان فروش</a></li>
                             <?php endif ?>
                             <?php if (can(['data_managment'])): ?>
                             <li><a href="<?= BASE_URL ?>data-management">اطلاعات پایه</a></li>
