@@ -115,6 +115,11 @@ ALTER TABLE `customers_tb`
 
 DROP TABLE `states`;
 
+-- Add the contact-bank permissions, but do not grant them to any user or role.
+INSERT IGNORE INTO `permissions` (`permissions_name`, `permissions_slug`) VALUES
+    ('مشاهده بانک اطلاعات مخاطبان', 'view_contact_bank'),
+    ('مدیریت بانک اطلاعات مخاطبان', 'manage_contact_bank');
+
 -- NOTE:
 -- After this migration, populate cities for each province before assigning cities
 -- to branches or city-specific bulk groups. Province-wide groups keep city_id NULL.
