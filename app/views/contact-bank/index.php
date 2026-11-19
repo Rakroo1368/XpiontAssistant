@@ -202,6 +202,6 @@ $statusLabels = [
         </div>
     </div>
 </div>
-<script src="<?= BASE_URL ?>build/js/pages/contact-bank.js"></script>
+<script src="<?= BASE_URL ?>build/js/pages/contact-bank.js" defer></script>
 <?php endif; ?>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
