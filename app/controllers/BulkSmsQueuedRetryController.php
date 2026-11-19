@@ -65,7 +65,7 @@ final class BulkSmsQueuedRetryController
             if (!$original) throw new InvalidArgumentException('عملیات اصلی پیدا نشد.');
             $regionId = (int)($original['region_id'] ?? 0);
             if (!$this->userCanAccessRegion($regionId)) {
-                throw new InvalidArgumentException('شما به منطقه کمپین اصلی دسترسی ندارید.');
+                throw new InvalidArgumentException('شما به استان کمپین اصلی دسترسی ندارید.');
             }
             $this->assertAccountAccess((int)$original['sms_account_id'], $regionId);
 
