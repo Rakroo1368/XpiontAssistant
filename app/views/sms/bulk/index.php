@@ -186,7 +186,7 @@ $activeTab = $canSendBulkSms
                         <select name="organization_id" id="bulkOrganization">
                             <option value="0">شماره‌ها را دستی وارد می‌کنم</option>
                             <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>">
-                                <?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>) — <?= (int)$org['active_count'] ?> شماره فعال
+                                <?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' - ' . bulk_h($org['city_name']) : ' - کل استان' ?>) — <?= (int)$org['active_count'] ?> شماره فعال
                             </option><?php endforeach; ?>
                         </select>
                     </label>
@@ -294,11 +294,21 @@ $activeTab = $canSendBulkSms
                 <h2>ایجاد گروه مخاطبان</h2>
                 <form method="post" action="/bulk-sms/organizations/store" class="bulk-stacked">
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
-                    <label>منطقه گروه<select name="region_id" required>
-                            <option value="">انتخاب منطقه</option>
+                    <label>استان گروه<select name="region_id" id="bulkGroupRegion" required>
+                            <option value="">انتخاب استان</option>
                             <?php foreach ($regions as $region): ?><option value="<?= (int)$region['id'] ?>"><?= bulk_h($region['name']) ?></option><?php endforeach; ?>
                         </select></label>
-                    <label>نام گروه یا سازمان<input name="organization_name" maxlength="190" required placeholder="مثلاً مشتریان ویژه"></label>
+                    <label>شهر گروه (اختیاری؛ خالی = کل استان)
+                        <select name="city_id" id="bulkGroupCity">
+                            <option value="">کل استان</option>
+                            <?php foreach ($cities as $city): ?><option value="<?= (int)$city['id'] ?>" data-region-id="<?= (int)$city['region_id'] ?>"><?= bulk_h($city['name']) ?></option><?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label>سازمان مادر<select name="master_organization_id">
+                        <option value="">بدون اتصال به سازمان مادر</option>
+                        <?php foreach ($masterOrganizations as $master): ?><option value="<?= (int)$master['id'] ?>"><?= bulk_h($master['organization_name']) ?></option><?php endforeach; ?>
+                    </select></label>
+                    <label>نام گروه مخاطبان<input name="organization_name" maxlength="190" required placeholder="مثلاً بازنشستگان آموزش‌وپرورش"></label>
                     <label>توضیحات<input name="description" maxlength="500" placeholder="توضیحات اختیاری"></label>
                     <button class="btn btn-primary">ثبت گروه</button>
                 </form>
@@ -312,7 +322,7 @@ $activeTab = $canSendBulkSms
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه مقصد<select name="organization_id" required>
                         <option value="">انتخاب گروه</option>
-                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option><?php endforeach; ?>
+                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' - ' . bulk_h($org['city_name']) : ' - کل استان' ?>)</option><?php endforeach; ?>
                     </select></label>
                     <label>فایل CSV یا XLSX<input type="file" name="contacts_file" accept=".csv,.xlsx" required></label>
                     <small>پس از بارگذاری، پیش‌نمایش نمایش داده می‌شود و ثبت فقط پس از تأیید شما انجام خواهد شد.</small>
@@ -325,7 +335,7 @@ $activeTab = $canSendBulkSms
                     <input type="hidden" name="_csrf_token" value="<?= bulk_h($csrf) ?>">
                     <label>گروه<select name="organization_id" required>
                         <option value="">انتخاب گروه</option>
-                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</option><?php endforeach; ?>
+                        <?php foreach ($organizations as $org): ?><option value="<?= (int)$org['id'] ?>"><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' - ' . bulk_h($org['city_name']) : ' - کل استان' ?>)</option><?php endforeach; ?>
                     </select></label>
                     <label>نام مخاطب<input name="fullname" maxlength="200" placeholder="نام و نام خانوادگی (اختیاری)"></label>
                     <label>شماره موبایل<input name="phone_number" inputmode="tel" required placeholder="0912xxxxxxx"></label>
@@ -343,12 +353,14 @@ $activeTab = $canSendBulkSms
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead><tr>
-                        <th>گروه</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th>
+                        <th>گروه مخاطبان</th><th>سازمان مادر</th><th>استان / شهر</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th>
                         <?php if ($canManageOrganizations): ?><th>عملیات</th><?php endif; ?>
                     </tr></thead>
                     <tbody>
                         <?php foreach ($organizations as $org): ?><tr>
-                            <td><?= bulk_h($org['organization_name']) ?> (<?= bulk_h($org['region_name']) ?>)</td>
+                            <td><?= bulk_h($org['organization_name']) ?></td>
+                            <td><?= bulk_h($org['master_organization_name'] ?? '---') ?></td>
+                            <td><?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' / ' . bulk_h($org['city_name']) : ' / کل استان' ?></td>
                             <td><?= (int)$org['number_count'] ?></td>
                             <td><?= (int)$org['active_count'] ?></td>
                             <td><?= bulk_h($org['description']) ?></td>
@@ -360,7 +372,7 @@ $activeTab = $canSendBulkSms
                                 </form>
                             </td><?php endif; ?>
                         </tr><?php endforeach; ?>
-                        <?php if (!$organizations): ?><tr><td colspan="<?= $canManageOrganizations ? 5 : 4 ?>" class="text-center">هنوز گروهی ثبت نشده است.</td></tr><?php endif; ?>
+                        <?php if (!$organizations): ?><tr><td colspan="<?= $canManageOrganizations ? 7 : 6 ?>" class="text-center">هنوز گروهی ثبت نشده است.</td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>
@@ -377,7 +389,7 @@ $activeTab = $canSendBulkSms
                         <?php foreach ($numbers as $number): ?><tr>
                             <td><?= bulk_h($number['fullname'] ?? '-') ?></td>
                             <td dir="ltr"><?= bulk_h($number['normalized_phone']) ?></td>
-                            <td><?= bulk_h($number['organization_name']) ?> (<?= bulk_h($number['region_name']) ?>)</td>
+                            <td><?= bulk_h($number['organization_name']) ?> (<?= bulk_h($number['region_name']) ?><?= !empty($number['city_name']) ? ' - ' . bulk_h($number['city_name']) : '' ?>)</td>
                             <td><?= bulk_h($number['source']) ?></td>
                             <td><?= (int)$number['is_active'] ? 'فعال' : 'غیرفعال' ?></td>
                             <td><form method="post" action="/bulk-sms/numbers/toggle" class="bulk-inline">
