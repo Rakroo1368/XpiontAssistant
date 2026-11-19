@@ -86,6 +86,22 @@ final class ContactBankController
             $numbers = fetch_all($sql, $params) ?: [];
         }
 
+        $regions = fetch_all(
+            "SELECT r.id,r.name FROM regions r
+             INNER JOIN user_regions ur ON ur.region_id=r.id AND ur.user_id=?
+             WHERE r.is_active=1 ORDER BY r.name",
+            [$userId]
+        ) ?: [];
+        $cities = fetch_all(
+            "SELECT c.id,c.name,c.region_id FROM cities c
+             INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
+             WHERE c.is_active=1 ORDER BY c.name",
+            [$userId]
+        ) ?: [];
+        $masterOrganizations = fetch_all(
+            "SELECT id,organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name"
+        ) ?: [];
+
         $canManage = can('manage_contact_bank');
         $csrf = csrf_token();
         $NAV = 'بانک اطلاعات مخاطبان';
