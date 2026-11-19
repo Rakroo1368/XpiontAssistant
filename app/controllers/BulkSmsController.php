@@ -77,7 +77,7 @@ final class BulkSmsController
     private function assertRegionAccess(int $regionId): void
     {
         if ($regionId < 1) {
-            throw new InvalidArgumentException('منطقه معتبر نیست.');
+            throw new InvalidArgumentException('استان معتبر نیست.');
         }
         $userId = $this->userId();
         $allowed = $this->one("SELECT 1 AS allowed
@@ -85,7 +85,7 @@ final class BulkSmsController
             INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
             WHERE ur.user_id=? AND ur.region_id=? LIMIT 1", 'ii', [$userId, $regionId]);
         if (!$allowed) {
-            throw new InvalidArgumentException('شما به این منطقه دسترسی ندارید.');
+            throw new InvalidArgumentException('شما به این استان دسترسی ندارید.');
         }
     }
 
@@ -100,7 +100,7 @@ final class BulkSmsController
             LEFT JOIN organizations m ON m.id=o.master_organization_id
             WHERE o.id=? LIMIT 1", 'ii', [$this->userId(), $organizationId]);
         if (!$organization) {
-            throw new InvalidArgumentException('گروه پیدا نشد یا به منطقه آن دسترسی ندارید.');
+            throw new InvalidArgumentException('گروه پیدا نشد یا به استان آن دسترسی ندارید.');
         }
         return $organization;
     }
@@ -125,7 +125,7 @@ final class BulkSmsController
             WHERE ba.sms_account_id=? AND ba.is_active=1
             LIMIT 1", 'ii', [$this->userId(), $accountId]);
         if (!$allowed) {
-            throw new InvalidArgumentException('حساب پنل به شعبه فعال در منطقه مجاز متصل نیست.');
+            throw new InvalidArgumentException('حساب پنل به شعبه فعال در استان مجاز متصل نیست.');
         }
     }
 
@@ -394,7 +394,7 @@ final class BulkSmsController
         $stmt->execute();
         $changed = $stmt->affected_rows;
         $stmt->close();
-        if ($changed !== 1) $this->flashAndGo('error', 'شماره پیدا نشد یا به منطقه شما تعلق ندارد.');
+        if ($changed !== 1) $this->flashAndGo('error', 'شماره پیدا نشد یا به استان شما تعلق ندارد.');
         $this->flashAndGo('success', 'وضعیت شماره تغییر کرد.');
     }
 
@@ -750,7 +750,7 @@ final class BulkSmsController
         $id = (int)($_POST['dispatch_id'] ?? 0);
         try {
             if ($id < 1 || !$this->dispatchForUser($id)) {
-                throw new InvalidArgumentException('کمپین پیدا نشد یا به منطقه آن دسترسی ندارید.');
+                throw new InvalidArgumentException('کمپین پیدا نشد یا به استان آن دسترسی ندارید.');
             }
             $result = (new BulkSmsReportSyncService($this->db))->sync($id);
             $updated = (int)($result['updated'] ?? $result['updated_recipients'] ?? 0);
