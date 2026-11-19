@@ -263,11 +263,20 @@ final class ContactBankController
             throw new InvalidArgumentException('سازمان انتخاب‌شده معتبر نیست.');
 
         $phone=(string)$number['normalized_phone'];
-        $customer=!empty($number['customer_id'])?(fetch_one("SELECT * FROM customers_tb WHERE id=? LIMIT 1",[(int)$number['customer_id']] )?:null):null;
-        if(!$customer) $customer=$this->findCustomerByPhone($phone);
+        $customer = null;
+        if (!empty($number['customer_id'])) {
+            $linkedCustomer = fetch_one("SELECT * FROM customers_tb WHERE id=? LIMIT 1", [(int)$number['customer_id']]);
+            if ($linkedCustomer) {
+                $linkedPhone = BulkSmsPhoneNormalizer::normalize((string)($linkedCustomer['customer_phone_number'] ?? ''));
+                if (!empty($linkedPhone['valid']) && $linkedPhone['phone'] === $phone) {
+                    $customer = $linkedCustomer;
+                }
+            }
+        }
+        if (!$customer) $customer = $this->findCustomerByPhone($phone);
 
-        $this->db->begin_transaction();
-        try{
+        try {
+            if (!$this->db->begin_transaction()) throw new RuntimeException('شروع تراکنش ذخیره مخاطب ناموفق بود.');
             if($customer){
                 $customerId=(int)$customer['id'];
                 $stmt=$this->db->prepare("UPDATE customers_tb
