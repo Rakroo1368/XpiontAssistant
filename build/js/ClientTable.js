@@ -141,20 +141,27 @@ class ClientTable {
         ul.className =
             'pagination justify-content-center mb-0';
 
+        // فقط پنج صفحه اطراف صفحه جاری نمایش داده می‌شود.
+        // برای رفتن به صفحات دورتر از دکمه‌های قبلی و بعدی استفاده می‌شود.
         ul.appendChild(
             this.createPageButton(
-                '«',
+                'قبلی',
                 this.currentPage - 1,
                 this.currentPage === 1
             )
         );
 
-        for (
-            let i = 1;
-            i <= this.totalPages;
-            i++
-        ) {
+        const windowSize = 2;
+        const startPage = Math.max(
+            1,
+            this.currentPage - windowSize
+        );
+        const endPage = Math.min(
+            this.totalPages,
+            this.currentPage + windowSize
+        );
 
+        for (let i = startPage; i <= endPage; i++) {
             ul.appendChild(
                 this.createPageButton(
                     i,
@@ -163,12 +170,11 @@ class ClientTable {
                     i === this.currentPage
                 )
             );
-
         }
 
         ul.appendChild(
             this.createPageButton(
-                '»',
+                'بعدی',
                 this.currentPage + 1,
                 this.currentPage === this.totalPages
             )
