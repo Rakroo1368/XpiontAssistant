@@ -240,6 +240,9 @@ require_once BASE_PATH . '/app/views/includes/header.php';
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#cityModal" data-mode="create">افزودن شهر</button>
     </div>
     <div class="card-body">
+        <div class="mb-3">
+            <input type="text" id="citiesSearch" class="form-control" placeholder="جستجوی شهر یا استان ...">
+        </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0" id="citiesTable">
                 <thead class="table-light"><tr><th>#</th><th>استان</th><th>شهر</th><th>وضعیت</th><th class="text-end">عملیات</th></tr></thead>
@@ -263,6 +266,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                 </tbody>
             </table>
         </div>
+        <div id="citiesPagination" class="mt-3"></div>
     </div>
 </div>
 
@@ -721,6 +725,19 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
             regionsTable.filter(this.value);
 
+        });
+
+    const citiesTable = new ClientTable({
+        table: '#citiesTable',
+        pageSize: 20,
+        paginationContainer: '#citiesPagination'
+    });
+
+    citiesTable.init();
+    document
+        .getElementById('citiesSearch')
+        .addEventListener('input', function() {
+            citiesTable.filter(this.value);
         });
 
     const branchesTable = new ClientTable({
