@@ -72,6 +72,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         $categoryKeyLabels = [
                                             'customers' => 'مشتریان',
                                             'orders' => 'سفارشات',
+                                            'contact-bank' => 'بانک مخاطبین',
                                             'others' => 'سایر'
                                         ];
 
@@ -188,6 +189,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                 <option value="">انتخاب کنید</option>
                                 <option value="customers">مشتریان</option>
                                 <option value="orders">سفارشات</option>
+                                <option value="contact-bank">بانک مخاطبین</option>
                                 <option value="others">سایر</option>
                             </select>
                             <div class="form-text">مشخص می‌کند این دسته از الگوها در کدام بخش سیستم استفاده می‌شود.
