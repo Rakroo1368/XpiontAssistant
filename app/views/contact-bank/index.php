@@ -155,7 +155,7 @@ $statusLabels = [
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="contactMasterOrganization">سازمان</label>
-                            <select class="form-select" id="contactMasterOrganization" name="master_organization_id">
+                            <select class="form-select" id="contactMasterOrganization" name="master_organization_id" required>
                                 <option value="">انتخاب سازمان</option>
                                 <?php foreach ($masterOrganizations as $org): ?>
                                     <option value="<?= (int)$org['id'] ?>"><?= htmlspecialchars($org['organization_name'], ENT_QUOTES, 'UTF-8') ?></option>
