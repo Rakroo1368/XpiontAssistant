@@ -104,7 +104,7 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
             <div><span>نامعتبر</span><strong><?= (int)$importPreview['invalid_count'] ?></strong></div>
             <div><span>تکراری در فایل</span><strong><?= (int)$importPreview['duplicate_count'] ?></strong></div>
         </div>
-        <div class="bulk-warning"><i class="fa fa-info-circle"></i> تا این لحظه هیچ شماره‌ای ثبت نشده است. فقط با انتخاب
+        <div class="bulk-warning"><i class="fa fa-info-circle"></i> تا این لحظه هیچ <?= $numbersSearch !== '' ? 'شماره‌ای با این عبارت پیدا نشد.' : 'شماره‌ای ثبت نشده است.' ?> فقط با انتخاب
             «تأیید و ثبت شماره‌ها» اطلاعات معتبر در گروه مقصد ذخیره می‌شوند. شماره‌های تکراری و نامعتبر ثبت نخواهند شد.
             حداکثر ۱۰۰ ردیف نمونه نمایش داده می‌شود.</div>
         <?php if (!empty($importPreview['valid_sample'])): ?>
@@ -417,7 +417,7 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
                                 </form>
                             </td><?php endif; ?>
                         </tr><?php endforeach; ?>
-                        <?php if (!$organizations): ?><tr><td colspan="<?= $canManageOrganizations ? 7 : 6 ?>" class="text-center">هنوز گروهی ثبت نشده است.</td></tr><?php endif; ?>
+                        <?php if (!$organizations): ?><tr><td colspan="<?= $canManageOrganizations ? 7 : 6 ?>" class="text-center"><?= $groupsSearch !== '' ? 'موردی با این عبارت پیدا نشد.' : 'هنوز گروهی ثبت نشده است.' ?></td></tr><?php endif; ?>
                     </tbody>
                 </table>
             </div>
@@ -534,7 +534,7 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
                                     href="/bulk-sms/dispatch?id=<?= (int)$dispatch['id'] ?>">گزارش</a></td>
                         </tr><?php endforeach; ?>
                         <?php if (!$dispatches): ?><tr>
-                            <td colspan="9" class="text-center">هنوز عملیات ارسالی وجود ندارد.</td>
+                            <td colspan="9" class="text-center"><?= $dispatchesSearch !== '' ? 'عملیاتی با این عبارت پیدا نشد.' : 'هنوز عملیات ارسالی وجود ندارد.' ?></td>
                         </tr><?php endif; ?></tbody>
                 </table>
             </div>
