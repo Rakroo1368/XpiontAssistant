@@ -258,10 +258,11 @@ function makeSearchableSelectVer01(select, options = {}) {
     |--------------------------------------------------------------------------
     */
 
-    const originalOptions = Array.from(select.options).map(option => ({
+    // Read live options so dependent selects can update their available choices.
+    const getOptions = () => Array.from(select.options).map(option => ({
         value: option.value,
         text: option.textContent.trim(),
-        disabled: option.disabled
+        disabled: option.disabled || option.hidden
     }));
 
 
@@ -423,7 +424,7 @@ function makeSearchableSelectVer01(select, options = {}) {
         dropdown.innerHTML = '';
 
         const results =
-            originalOptions
+            getOptions()
                 .filter(option => !option.disabled)
                 .filter(option =>
                     matches(option, searchText)
@@ -491,7 +492,7 @@ function makeSearchableSelectVer01(select, options = {}) {
     function selectOption(value) {
 
         const option =
-            originalOptions.find(
+            getOptions().find(
                 item => item.value === value
             );
 
@@ -624,7 +625,7 @@ function makeSearchableSelectVer01(select, options = {}) {
             select.value &&
             normalizeText(value) !==
             normalizeText(
-                originalOptions.find(
+                getOptions().find(
                     item =>
                         item.value === select.value
                 )?.text || ''
@@ -714,7 +715,7 @@ function makeSearchableSelectVer01(select, options = {}) {
     if (select.value) {
 
         const selected =
-            originalOptions.find(
+            getOptions().find(
                 item =>
                     item.value === select.value
             );
@@ -874,7 +875,7 @@ function makeSearchableSelect(select, options = {}) {
     |--------------------------------------------------------------------------
     */
 
-    let originalOptions =
+    let getOptions() =
         Array.from(select.options).map(option => ({
 
             value: option.value,
@@ -1212,7 +1213,7 @@ function makeSearchableSelect(select, options = {}) {
     function getFilteredOptions(searchText = '') {
 
         let results =
-            originalOptions.filter(
+            getOptions().filter(
                 option => !option.disabled
             );
 
@@ -1542,7 +1543,7 @@ function makeSearchableSelect(select, options = {}) {
     function selectOption(value) {
 
         const option =
-            originalOptions.find(
+            getOptions().find(
                 item =>
                     String(item.value) ===
                     String(value)
@@ -1785,7 +1786,7 @@ function makeSearchableSelect(select, options = {}) {
             */
 
             const selectedOption =
-                originalOptions.find(
+                getOptions().find(
                     option =>
                         String(
                             option.value
@@ -2121,7 +2122,7 @@ function makeSearchableSelect(select, options = {}) {
     if (select.value) {
 
         const selected =
-            originalOptions.find(
+            getOptions().find(
                 option =>
                     String(
                         option.value
@@ -2285,7 +2286,7 @@ function makeSearchableSelect(select, options = {}) {
 
         getOptions() {
 
-            return [...originalOptions];
+            return [...getOptions()];
 
         },
 
@@ -2298,7 +2299,7 @@ function makeSearchableSelect(select, options = {}) {
 
 refresh() {
 
-    originalOptions =
+    getOptions() =
         Array.from(select.options).map(option => ({
 
             value: option.value,
@@ -2313,7 +2314,7 @@ refresh() {
 
 
     const selected =
-        originalOptions.find(
+        getOptions().find(
             option =>
                 String(option.value) ===
                 String(select.value)
