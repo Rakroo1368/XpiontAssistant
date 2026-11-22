@@ -134,7 +134,7 @@ $statusLabels = [
 
 <?php if ($canManage): ?>
 <div class="modal fade" id="contactDetailsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <form id="contactDetailsForm">
                 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
