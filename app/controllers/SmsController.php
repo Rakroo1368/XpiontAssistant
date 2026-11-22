@@ -405,13 +405,13 @@ class SmsController
             $this->dispatch($operation);
         } catch (Throwable $e) {
 
-    json_response([
-        'success' => false,
-        'message' => $e->getMessage(),
-        'file'    => $e->getFile(),
-        'line'    => $e->getLine(),
-    ], 500);
-}
+            json_response([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+            ], 500);
+        }
     }
 
     private function dispatch(string $operation): void
@@ -1635,7 +1635,7 @@ ORDER BY a.id DESC
         $categoryKey = $this->postString('category_key', true);
         $isActive = $this->postStatus('is_active');
 
-        $allowedCategoryKeys = ['customers', 'orders', 'others'];
+        $allowedCategoryKeys = ['customers', 'orders', 'others', 'contact-bank'];
 
         if ($name === '') {
             json_response([
@@ -1739,7 +1739,7 @@ ORDER BY a.id DESC
         $categoryKey = $this->postString('category_key', true);
         $isActive = $this->postStatus('is_active');
 
-        $allowedCategoryKeys = ['customers', 'orders', 'others'];
+        $allowedCategoryKeys = ['customers', 'orders', 'others', 'contact-bank'];
 
         if (mb_strlen($name, 'UTF-8') > 255) {
             json_response([
@@ -2783,7 +2783,7 @@ ORDER BY a.id DESC
             ], 422);
         }
 
-        $allowedCategoryKeys = ['customers', 'orders', 'others'];
+        $allowedCategoryKeys = ['customers', 'orders', 'others', 'contact-bank'];   
 
         if (!in_array($category_key, $allowedCategoryKeys, true)) {
             json_response([
