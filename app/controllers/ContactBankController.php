@@ -13,7 +13,7 @@ final class ContactBankController
         require_login();
         abort_if_cannot('view_contact_bank');
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $user = current_user();
+        $user_info = current_user();
 
         $branchesRows = fetch_all(
             "SELECT b.id,b.branch_name,b.region_id,b.city_id,r.name AS region_name,c.name AS city_name
@@ -28,7 +28,7 @@ final class ContactBankController
 
         $allowedBranchIds = array_map('intval', array_column($branchesRows, 'id'));
         $requestedBranchId = (int)($_GET['branch_id'] ?? 0);
-        $defaultBranchId = (int)($user['user_branch_id'] ?? 0);
+        $defaultBranchId = (int)($user_info['user_branch_id'] ?? 0);
         $branchId = in_array($requestedBranchId, $allowedBranchIds, true) ? $requestedBranchId
             : (in_array($defaultBranchId, $allowedBranchIds, true) ? $defaultBranchId : (int)($allowedBranchIds[0] ?? 0));
         $branch = $branchId ? $this->branchForUser($branchId, $userId) : null;
