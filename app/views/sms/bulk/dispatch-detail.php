@@ -4,6 +4,30 @@ function bulk_detail_h($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+
+function bulk_detail_render_pagination(int $page, int $totalPages): string
+{
+    if ($totalPages <= 1) return '';
+    $pages = [1];
+    for ($p = max(2, $page - 2); $p <= min($totalPages - 1, $page + 2); $p++) $pages[] = $p;
+    if ($totalPages > 1) $pages[] = $totalPages;
+    $pages = array_values(array_unique($pages));
+    $query = $_GET;
+    $html = '<nav class="mt-3" aria-label="صفحه‌بندی گزارش گیرندگان"><ul class="pagination pagination-sm justify-content-center flex-wrap">';
+    $query['report_page'] = max(1, $page - 1);
+    $html .= '<li class="page-item' . ($page <= 1 ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms/dispatch?' . bulk_detail_h(http_build_query($query)) . '">قبلی</a></li>';
+    $last = 0;
+    foreach ($pages as $number) {
+        if ($last && $number > $last + 1) $html .= '<li class="page-item disabled"><span class="page-link">…</span></li>';
+        $query['report_page'] = $number;
+        $html .= '<li class="page-item' . ($number === $page ? ' active' : '') . '"><a class="page-link" href="/bulk-sms/dispatch?' . bulk_detail_h(http_build_query($query)) . '">' . $number . '</a></li>';
+        $last = $number;
+    }
+    $query['report_page'] = min($totalPages, $page + 1);
+    $html .= '<li class="page-item' . ($page >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms/dispatch?' . bulk_detail_h(http_build_query($query)) . '">بعدی</a></li>';
+    return $html . '</ul></nav>';
+}
+
 $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پردازش', 'submitted' => 'تحویل به پنل', 'sent' => 'ارسال‌شده', 'delivered' => 'تحویل‌شده', 'failed' => 'ناموفق', 'blacklisted' => 'مسدود', 'not_sent' => 'ارسال‌نشده', 'unknown' => 'نامشخص', 'cancelled' => 'لغوشده'];
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/pages/bulk-sms.css">
@@ -129,7 +153,13 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
         </div>
     </div>
     <div class="bulk-card">
-        <h2>گزارش هر گیرنده (حداکثر ۲۰۰۰ ردیف اخیر)</h2>
+        <h2>گزارش هر گیرنده</h2>
+        <form method="get" action="/bulk-sms/dispatch" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
+            <input type="hidden" name="id" value="<?= (int)$dispatch['id'] ?>">
+            <input type="search" class="form-control" name="report_q" value="<?= bulk_detail_h($reportsSearch) ?>" placeholder="جستجو در نام، شماره، وضعیت، کد پنل، شناسه مرجع یا خطا" aria-label="جستجوی گزارش گیرندگان">
+            <button class="btn btn-outline-primary" type="submit">جستجو</button>
+            <?php if ($reportsSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms/dispatch?id=<?= (int)$dispatch['id'] ?>">پاک‌کردن</a><?php endif; ?>
+        </form>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
@@ -161,6 +191,8 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
                     </tr><?php endif; ?></tbody>
             </table>
         </div>
+        <div class="small text-muted text-center">نمایش <?= count($reports) ?> مورد از <?= number_format((int)$reportsTotal) ?> گزارش</div>
+        <?= bulk_detail_render_pagination($reportsPage, $reportsTotalPages) ?>
     </div>
 </div>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
