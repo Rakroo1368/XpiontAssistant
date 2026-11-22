@@ -875,7 +875,7 @@ function makeSearchableSelect(select, options = {}) {
     |--------------------------------------------------------------------------
     */
 
-    let getOptions() =
+    let originalOptions =
         Array.from(select.options).map(option => ({
 
             value: option.value,
@@ -1213,7 +1213,7 @@ function makeSearchableSelect(select, options = {}) {
     function getFilteredOptions(searchText = '') {
 
         let results =
-            getOptions().filter(
+            originalOptions.filter(
                 option => !option.disabled
             );
 
@@ -1543,7 +1543,7 @@ function makeSearchableSelect(select, options = {}) {
     function selectOption(value) {
 
         const option =
-            getOptions().find(
+            originalOptions.find(
                 item =>
                     String(item.value) ===
                     String(value)
@@ -1786,7 +1786,7 @@ function makeSearchableSelect(select, options = {}) {
             */
 
             const selectedOption =
-                getOptions().find(
+                originalOptions.find(
                     option =>
                         String(
                             option.value
@@ -2122,7 +2122,7 @@ function makeSearchableSelect(select, options = {}) {
     if (select.value) {
 
         const selected =
-            getOptions().find(
+            originalOptions.find(
                 option =>
                     String(
                         option.value
@@ -2286,7 +2286,7 @@ function makeSearchableSelect(select, options = {}) {
 
         getOptions() {
 
-            return [...getOptions()];
+            return [...originalOptions];
 
         },
 
@@ -2299,7 +2299,7 @@ function makeSearchableSelect(select, options = {}) {
 
 refresh() {
 
-    getOptions() =
+    originalOptions =
         Array.from(select.options).map(option => ({
 
             value: option.value,
@@ -2314,7 +2314,7 @@ refresh() {
 
 
     const selected =
-        getOptions().find(
+        originalOptions.find(
             option =>
                 String(option.value) ===
                 String(select.value)
