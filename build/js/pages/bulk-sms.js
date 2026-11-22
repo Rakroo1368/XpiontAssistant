@@ -17,6 +17,25 @@
         });
     });
 
+    // جستجوپذیر کردن سلکتورهای پرتکرار در فرم‌های پیامک انبوه
+    if (typeof makeSearchableSelectVer01 === 'function') {
+        const searchableSelects = [
+            ['bulkOrganization', 'انتخاب گروه گیرندگان', 'جستجوی نام گروه، استان یا شهر...'],
+            ['bulkManualRegion', 'انتخاب استان کمپین', 'جستجوی نام استان...'],
+            ['bulkGroupRegion', 'انتخاب استان گروه', 'جستجوی نام استان...'],
+            ['bulkGroupCity', 'کل استان', 'جستجوی نام شهر...'],
+            ['bulkGroupMasterOrganization', 'بدون اتصال به سازمان مادر', 'جستجوی نام سازمان مادر...'],
+            ['bulkImportOrganization', 'انتخاب گروه مقصد', 'جستجوی نام گروه، استان یا شهر...'],
+            ['bulkManualOrganization', 'انتخاب گروه', 'جستجوی نام گروه، استان یا شهر...'],
+            ['bulkGroupEditCity', 'کل استان', 'جستجوی نام شهر...'],
+            ['bulkGroupEditMaster', 'بدون اتصال به سازمان مادر', 'جستجوی نام سازمان مادر...']
+        ];
+        searchableSelects.forEach(([id, placeholder, searchPlaceholder]) => {
+            const select = document.getElementById(id);
+            if (select) makeSearchableSelectVer01(select, { placeholder, searchPlaceholder });
+        });
+    }
+
     // انتخاب پنل، حساب و سرشماره
     const panel = document.getElementById('bulkPanel');
     const account = document.getElementById('bulkAccount');
