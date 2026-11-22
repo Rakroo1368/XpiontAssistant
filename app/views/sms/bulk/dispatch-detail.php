@@ -187,7 +187,7 @@ $labels = ['pending' => 'در انتظار', 'processing' => 'در حال پرد
                         <td><?= bulk_detail_h($report['last_checked_at'] ?? '-') ?></td>
                     </tr><?php endforeach; ?>
                     <?php if (!$reports): ?><tr>
-                        <td colspan="8" class="text-center">گزارشی برای گیرندگان ثبت نشده است.</td>
+                        <td colspan="8" class="text-center"><?= $reportsSearch !== '' ? 'گزارشی با این عبارت پیدا نشد.' : 'گزارشی برای گیرندگان ثبت نشده است.' ?></td>
                     </tr><?php endif; ?></tbody>
             </table>
         </div>
