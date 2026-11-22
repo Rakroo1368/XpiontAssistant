@@ -44,6 +44,7 @@
         const wanted = String(selectedId || citySelect.value || '');
         const selected = cityOptions.find(option => option.value === wanted && option.dataset.regionId === regionId);
         citySelect.value = selected ? selected.value : '';
+        if (citySelect._searchableInstance) citySelect._searchableInstance.setValue(citySelect.value);
     }
 
     if (regionSelect) regionSelect.addEventListener('change', () => filterCities(''));
@@ -79,9 +80,12 @@
         document.getElementById('contactModalPhone').textContent = contact.phone || '';
         document.getElementById('contactCustomerName').value = contact.name || '';
         document.getElementById('contactMasterOrganization').value = contact.master_organization_id || '';
+        const masterSelect = document.getElementById('contactMasterOrganization');
+        if (masterSelect._searchableInstance) masterSelect._searchableInstance.setValue(masterSelect.value);
         document.getElementById('contactGender').value = ['آقا', 'خانم'].includes(contact.gender) ? contact.gender : '';
         document.getElementById('contactAgeGroup').value = ['جوان', 'میانسال', 'کهنسال'].includes(contact.age_group) ? contact.age_group : '';
         regionSelect.value = String(contact.region_id || '');
+        if (regionSelect._searchableInstance) regionSelect._searchableInstance.setValue(regionSelect.value);
         filterCities(String(contact.city_id || ''));
         modal.show();
     });
