@@ -23,6 +23,14 @@
                 searchPlaceholder: 'جستجوی نام گروه یا استان...'
             });
         }
+        const modalSelects = [
+            [document.getElementById('contactRegion'), 'انتخاب استان', 'جستجوی نام استان...'],
+            [document.getElementById('contactCity'), 'بدون انتخاب شهر', 'جستجوی نام شهر...'],
+            [document.getElementById('contactMasterOrganization'), 'انتخاب سازمان', 'جستجوی نام سازمان...']
+        ];
+        modalSelects.forEach(([select, placeholder, searchPlaceholder]) => {
+            if (select) makeSearchableSelectVer01(select, { placeholder, searchPlaceholder });
+        });
     }
 
     function filterCities(selectedId = '') {
