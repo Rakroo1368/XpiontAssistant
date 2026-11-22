@@ -161,6 +161,48 @@ final class BulkSmsController
             ? $this->rows("SELECT id, organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name")
             : [];
 
+        // Dropdown options are kept separate from the paginated group table.
+        // This prevents table pagination from hiding groups in send/import forms.
+        $organizationOptions = $canUseGroups
+            ? $this->rows("SELECT o.id, o.organization_name, o.region_id, r.name AS region_name,
+                    o.city_id, c.name AS city_name,
+                    (SELECT COUNT(*) FROM sms_bulk_numbers an
+                     WHERE an.organization_id=o.id AND an.is_active=1) AS active_count
+                FROM sms_bulk_organizations o
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                LEFT JOIN cities c ON c.id=o.city_id
+                ORDER BY o.organization_name, o.id DESC", 'i', [$userId])
+            : [];
+
+        // Group list: server-side search and 30-row pagination.
+        $groupsSearch = trim((string)($_GET['groups_q'] ?? ''));
+        $groupsSearch = mb_substr($groupsSearch, 0, 100, 'UTF-8');
+        $groupsPage = max(1, (int)($_GET['groups_page'] ?? 1));
+        $groupsPerPage = 30;
+        $groupsLike = '%' . $groupsSearch . '%';
+        $groupsWhere = '';
+        $groupsTypes = 'i';
+        $groupsParams = [$userId];
+        if ($groupsSearch !== '') {
+            $groupsWhere = " AND (o.organization_name LIKE ? OR m.organization_name LIKE ?
+                OR r.name LIKE ? OR c.name LIKE ?)";
+            $groupsTypes .= 'ssss';
+            array_push($groupsParams, $groupsLike, $groupsLike, $groupsLike, $groupsLike);
+        }
+        $groupsCount = $canUseGroups
+            ? $this->one("SELECT COUNT(DISTINCT o.id) AS total
+                FROM sms_bulk_organizations o
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
+                LEFT JOIN cities c ON c.id=o.city_id
+                LEFT JOIN organizations m ON m.id=o.master_organization_id
+                WHERE 1=1" . $groupsWhere, $groupsTypes, $groupsParams)
+            : ['total' => 0];
+        $groupsTotal = (int)($groupsCount['total'] ?? 0);
+        $groupsTotalPages = max(1, (int)ceil($groupsTotal / $groupsPerPage));
+        $groupsPage = min($groupsPage, $groupsTotalPages);
+        $groupsOffset = ($groupsPage - 1) * $groupsPerPage;
         $organizations = $canUseGroups
             ? $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
                 o.region_id, r.name AS region_name, o.city_id, c.name AS city_name,
@@ -172,21 +214,48 @@ final class BulkSmsController
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                 LEFT JOIN cities c ON c.id=o.city_id
                 LEFT JOIN organizations m ON m.id=o.master_organization_id
-                LEFT JOIN sms_bulk_numbers n ON n.organization_id = o.id
+                LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id
+                WHERE 1=1" . $groupsWhere . "
                 GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name,
                     o.city_id, c.name, o.master_organization_id, m.organization_name
-                ORDER BY o.id DESC", 'i', [$userId])
+                ORDER BY o.id DESC LIMIT ? OFFSET ?",
+                $groupsTypes . 'ii',
+                array_merge($groupsParams, [$groupsPerPage, $groupsOffset]))
             : [];
 
+        // Recent numbers: no fixed 250-row ceiling; search/count/page in SQL.
         $totalNumbers = 0;
         $numbers = [];
-        if ($canManageNumbers) {
-            $countResult = $this->rows("SELECT COUNT(*) AS total
+        $numbersSearch = trim((string)($_GET['numbers_q'] ?? ''));
+        $numbersSearch = mb_substr($numbersSearch, 0, 100, 'UTF-8');
+        $numbersPage = max(1, (int)($_GET['numbers_page'] ?? 1));
+        $numbersPerPage = 30;
+        $numbersWhere = '';
+        $numbersTypes = 'i';
+        $numbersParams = [$userId];
+        if ($numbersSearch !== '') {
+            $numbersWhere = " AND (n.fullname LIKE ? OR n.normalized_phone LIKE ?
+                OR n.phone_number LIKE ? OR o.organization_name LIKE ? OR r.name LIKE ?
+                OR c.name LIKE ? OR n.source LIKE ?)";
+            $numbersTypes .= 'sssssss';
+            $numbersLike = '%' . $numbersSearch . '%';
+            array_push($numbersParams, $numbersLike, $numbersLike, $numbersLike,
+                $numbersLike, $numbersLike, $numbersLike, $numbersLike);
+        }
+        $numbersCount = $canManageNumbers
+            ? $this->one("SELECT COUNT(*) AS total
                 FROM sms_bulk_numbers n
                 INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1", 'i', [$userId]);
-            $totalNumbers = (int)($countResult[0]['total'] ?? 0);
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                LEFT JOIN cities c ON c.id=n.city_id
+                WHERE 1=1" . $numbersWhere, $numbersTypes, $numbersParams)
+            : ['total' => 0];
+        $totalNumbers = (int)($numbersCount['total'] ?? 0);
+        $numbersTotalPages = max(1, (int)ceil($totalNumbers / $numbersPerPage));
+        $numbersPage = min($numbersPage, $numbersTotalPages);
+        $numbersOffset = ($numbersPage - 1) * $numbersPerPage;
+        if ($canManageNumbers) {
             $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
                 n.source, n.region_id, n.city_id, n.master_organization_id, n.contact_status,
                 o.organization_name, o.region_id, r.name AS region_name, c.name AS city_name,
@@ -197,9 +266,43 @@ final class BulkSmsController
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                 LEFT JOIN cities c ON c.id=n.city_id
                 LEFT JOIN organizations m ON m.id=COALESCE(n.master_organization_id,o.master_organization_id)
-                ORDER BY n.id DESC LIMIT 250", 'i', [$userId]);
+                WHERE 1=1" . $numbersWhere . "
+                ORDER BY n.id DESC LIMIT ? OFFSET ?",
+                $numbersTypes . 'ii',
+                array_merge($numbersParams, [$numbersPerPage, $numbersOffset]));
         }
+        $numbersTotalPages = max(1, (int)ceil($totalNumbers / $numbersPerPage));
 
+        // Dispatches: server-side search and 30-row pagination.
+        $dispatchesSearch = trim((string)($_GET['dispatches_q'] ?? ''));
+        $dispatchesSearch = mb_substr($dispatchesSearch, 0, 100, 'UTF-8');
+        $dispatchesPage = max(1, (int)($_GET['dispatches_page'] ?? 1));
+        $dispatchesPerPage = 30;
+        $dispatchesWhere = '';
+        $dispatchesTypes = 'i';
+        $dispatchesParams = [$userId];
+        if ($dispatchesSearch !== '') {
+            $dispatchesWhere = " AND (CAST(d.id AS CHAR) LIKE ? OR o.organization_name LIKE ?
+                OR r.name LIKE ? OR p.panel_name LIKE ? OR d.status LIKE ?)";
+            $dispatchesTypes .= 'sssss';
+            $dispatchesLike = '%' . $dispatchesSearch . '%';
+            array_push($dispatchesParams, $dispatchesLike, $dispatchesLike,
+                $dispatchesLike, $dispatchesLike, $dispatchesLike);
+        }
+        $dispatchesCount = $canViewReports
+            ? $this->one("SELECT COUNT(*) AS total
+                FROM sms_bulk_dispatches d
+                INNER JOIN regions r ON r.id=d.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
+                LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
+                LEFT JOIN sms_panels p ON p.id=d.panel_id
+                WHERE 1=1" . $dispatchesWhere, $dispatchesTypes, $dispatchesParams)
+            : ['total' => 0];
+        $dispatchesTotal = (int)($dispatchesCount['total'] ?? 0);
+        $dispatchesPerPage = 30;
+        $dispatchesTotalPages = max(1, (int)ceil($dispatchesTotal / $dispatchesPerPage));
+        $dispatchesPage = min($dispatchesPage, $dispatchesTotalPages);
+        $dispatchesOffset = ($dispatchesPage - 1) * $dispatchesPerPage;
         $dispatches = $canViewReports
             ? $this->rows("SELECT d.*, o.organization_name, r.name AS region_name, p.panel_name
                 FROM sms_bulk_dispatches d
@@ -207,9 +310,11 @@ final class BulkSmsController
                 INNER JOIN user_regions ur ON ur.region_id=d.region_id AND ur.user_id=?
                 LEFT JOIN sms_bulk_organizations o ON o.id=d.organization_id
                 LEFT JOIN sms_panels p ON p.id=d.panel_id
-                ORDER BY d.id DESC LIMIT 100", 'i', [$userId])
+                WHERE 1=1" . $dispatchesWhere . "
+                ORDER BY d.id DESC LIMIT ? OFFSET ?",
+                $dispatchesTypes . 'ii',
+                array_merge($dispatchesParams, [$dispatchesPerPage, $dispatchesOffset]))
             : [];
-
         $panels = $canSendBulkSms
             ? $this->rows("SELECT DISTINCT p.id, p.panel_name, p.class_name, p.max_recipients_per_request
                 FROM sms_panels p
@@ -698,7 +803,36 @@ final class BulkSmsController
         if (!$dispatch) {
             $this->flashAndGo('error', 'عملیات پیدا نشد.');
         }
-        $reports = $this->rows("SELECT * FROM sms_bulk_message_reports WHERE dispatch_id=? ORDER BY id DESC LIMIT 2000", 'i', [$id]);
+        // Recipient reports are no longer capped at the latest 2,000 rows.
+        // Search, count and pagination all run in SQL and only 30 rows are loaded.
+        $reportsSearch = trim((string)($_GET['report_q'] ?? ''));
+        $reportsSearch = mb_substr($reportsSearch, 0, 100, 'UTF-8');
+        $reportsPage = max(1, (int)($_GET['report_page'] ?? 1));
+        $reportsPerPage = 30;
+        $reportsWhere = '';
+        $reportsTypes = 'i';
+        $reportsParams = [$id];
+        if ($reportsSearch !== '') {
+            $reportsWhere = " AND (recipient_fullname LIKE ? OR recipient_number LIKE ?
+                OR status LIKE ? OR provider_status_code LIKE ? OR provider_reference LIKE ?
+                OR provider_bulk_id LIKE ? OR error_message LIKE ?)";
+            $reportsTypes .= 'sssssss';
+            $reportsLike = '%' . $reportsSearch . '%';
+            array_push($reportsParams, $reportsLike, $reportsLike, $reportsLike,
+                $reportsLike, $reportsLike, $reportsLike, $reportsLike);
+        }
+        $reportsCount = $this->one("SELECT COUNT(*) AS total
+            FROM sms_bulk_message_reports WHERE dispatch_id=?" . $reportsWhere,
+            $reportsTypes, $reportsParams);
+        $reportsTotal = (int)($reportsCount['total'] ?? 0);
+        $reportsTotalPages = max(1, (int)ceil($reportsTotal / $reportsPerPage));
+        $reportsPage = min($reportsPage, $reportsTotalPages);
+        $reportsOffset = ($reportsPage - 1) * $reportsPerPage;
+        $reports = $this->rows("SELECT * FROM sms_bulk_message_reports
+            WHERE dispatch_id=?" . $reportsWhere . "
+            ORDER BY id DESC LIMIT ? OFFSET ?",
+            $reportsTypes . 'ii',
+            array_merge($reportsParams, [$reportsPerPage, $reportsOffset]));
         $queueJobs = $this->rows("SELECT id, sequence_no, job_type, recipient_count, status, available_at, started_at, completed_at, attempt_count, last_error FROM sms_bulk_queue WHERE dispatch_id=? ORDER BY sequence_no", 'i', [$id]);
         $pendingQueueCount = (int)($this->one("SELECT COUNT(*) AS total FROM sms_bulk_queue WHERE dispatch_id=? AND status='pending'", 'i', [$id])['total'] ?? 0);
         $retryCounts = $this->one("SELECT
