@@ -28,3 +28,14 @@
 #bulkScheduleFields[hidden] {
     display: none !important;
 }
+
+/* Searchable select UI used by the bulk SMS forms and modals */
+.bulk-sms-page .searchable-select{position:relative;width:100%;min-width:0}
+.bulk-sms-page .searchable-select-input-wrapper{position:relative;width:100%}
+.bulk-sms-page .searchable-select-input{width:100%;min-height:38px;padding-left:34px}
+.bulk-sms-page .searchable-select-clear{position:absolute;left:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#64748b;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+.bulk-sms-page .searchable-select-dropdown{position:absolute;top:calc(100% + 4px);right:0;left:0;z-index:1060;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 8px 22px rgba(15,23,42,.14)}
+.bulk-sms-page .searchable-select-option{padding:9px 12px;font-size:13px;cursor:pointer;line-height:1.6}
+.bulk-sms-page .searchable-select-option:hover,.bulk-sms-page .searchable-select-option.selected{background:#eff6ff;color:#1d4ed8}
+.bulk-sms-page .searchable-select-empty{padding:12px;text-align:center;color:#64748b;font-size:12px}
+.bulk-table-search input[type=search]{flex:1 1 280px;min-width:180px}
