@@ -235,37 +235,72 @@ final class ContactBankController
 
     private function saveContact(): void
     {
-        $numberId=(int)($_POST['number_id'] ?? 0);
-        $branchId=(int)($_POST['branch_id'] ?? 0);
-        $name=trim((string)($_POST['customer_name'] ?? ''));
-        $gender=(string)($_POST['gender'] ?? 'نامشخص');
-        $age=(string)($_POST['age_group'] ?? 'نامشخص');
-        $regionId=(int)($_POST['region_id'] ?? 0);
-        $cityId=(int)($_POST['city_id'] ?? 0);
-        $orgId=(int)($_POST['master_organization_id'] ?? 0);
-        $userId=(int)($_SESSION['user_id'] ?? 0);
-        if($name==='') throw new InvalidArgumentException('نام مخاطب الزامی است.');
-        if(!in_array($gender,['آقا','خانم','نامشخص'],true)) $gender='نامشخص';
-        if(!in_array($age,['جوان','میانسال','کهنسال','نامشخص'],true)) $age='نامشخص';
+        $numberId = (int)($_POST['number_id'] ?? 0);
+        $branchId = (int)($_POST['branch_id'] ?? 0);
+        $name = trim((string)($_POST['customer_name'] ?? ''));
+        $gender = (string)($_POST['gender'] ?? '');
+        $age = (string)($_POST['age_group'] ?? '');
+        $regionId = (int)($_POST['region_id'] ?? 0);
+        $cityId = (int)($_POST['city_id'] ?? 0);
+        $orgId = (int)($_POST['master_organization_id'] ?? 0);
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        $informationSourceId = 8;
 
-        $branch=$this->branchForUser($branchId,$userId);
-        if(!$branch) throw new InvalidArgumentException('شعبه انتخاب‌شده در دسترس شما نیست.');
-        $number=$this->numberForBranch($numberId,$branch,$userId);
-        if(!$number) throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده شعبه شما تعلق ندارد.');
+        if ($name === '') {
+            throw new InvalidArgumentException('نام و نام خانوادگی مخاطب الزامی است.');
+        }
+        if (!in_array($gender, ['آقا', 'خانم'], true)) {
+            throw new InvalidArgumentException('لطفاً جنسیت مخاطب را انتخاب کنید.');
+        }
+        if (!in_array($age, ['جوان', 'میانسال', 'کهنسال'], true)) {
+            throw new InvalidArgumentException('لطفاً رده سنی مخاطب را انتخاب کنید.');
+        }
+        if ($regionId <= 0) {
+            throw new InvalidArgumentException('انتخاب استان الزامی است.');
+        }
+        if ($orgId <= 0) {
+            throw new InvalidArgumentException('انتخاب سازمان الزامی است.');
+        }
 
-        if(!fetch_one("SELECT 1 FROM user_regions WHERE user_id=? AND region_id=? LIMIT 1",[$userId,$regionId]))
+        $branch = $this->branchForUser($branchId, $userId);
+        if (!$branch) {
+            throw new InvalidArgumentException('شعبه انتخاب‌شده در دسترس شما نیست.');
+        }
+        $number = $this->numberForBranch($numberId, $branch, $userId);
+        if (!$number) {
+            throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده شعبه شما تعلق ندارد.');
+        }
+
+        if (!fetch_one("SELECT 1 FROM user_regions WHERE user_id=? AND region_id=? LIMIT 1", [$userId, $regionId])) {
             throw new InvalidArgumentException('به استان انتخاب‌شده دسترسی ندارید.');
-        $cityId=$cityId>0?$cityId:null;
-        if($cityId!==null && !fetch_one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1",[$cityId,$regionId]))
-            throw new InvalidArgumentException('شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
-        $orgId=$orgId>0?$orgId:null;
-        if($orgId!==null && !fetch_one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1",[$orgId]))
-            throw new InvalidArgumentException('سازمان انتخاب‌شده معتبر نیست.');
+        }
 
-        $phone=(string)$number['normalized_phone'];
+        $cityId = $cityId > 0 ? $cityId : null;
+        if ($cityId !== null && !fetch_one(
+            "SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1",
+            [$cityId, $regionId]
+        )) {
+            throw new InvalidArgumentException('شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
+        }
+
+        if (!fetch_one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", [$orgId])) {
+            throw new InvalidArgumentException('سازمان انتخاب‌شده معتبر نیست.');
+        }
+
+        if (!fetch_one(
+            "SELECT id FROM information_sources WHERE id=? AND is_active=1 LIMIT 1",
+            [$informationSourceId]
+        )) {
+            throw new RuntimeException('گزینه «بانک مخاطبین» با شناسه ۸ در جدول نحوه آشنایی پیدا نشد یا غیرفعال است.');
+        }
+
+        $phone = (string)$number['normalized_phone'];
         $customer = null;
         if (!empty($number['customer_id'])) {
-            $linkedCustomer = fetch_one("SELECT * FROM customers_tb WHERE id=? LIMIT 1", [(int)$number['customer_id']]);
+            $linkedCustomer = fetch_one(
+                "SELECT * FROM customers_tb WHERE id=? LIMIT 1",
+                [(int)$number['customer_id']]
+            );
             if ($linkedCustomer) {
                 $linkedPhone = BulkSmsPhoneNormalizer::normalize((string)($linkedCustomer['customer_phone_number'] ?? ''));
                 if (!empty($linkedPhone['valid']) && $linkedPhone['phone'] === $phone) {
@@ -273,40 +308,109 @@ final class ContactBankController
                 }
             }
         }
-        if (!$customer) $customer = $this->findCustomerByPhone($phone);
+        if (!$customer) {
+            $customer = $this->findCustomerByPhone($phone);
+        }
 
         try {
-            if (!$this->db->begin_transaction()) throw new RuntimeException('شروع تراکنش ذخیره مخاطب ناموفق بود.');
-            if($customer){
-                $customerId=(int)$customer['id'];
-                $stmt=$this->db->prepare("UPDATE customers_tb
-                    SET customer_name=?,gender=?,age_group=?,organization_id=?,region_id=?,city_id=?,deleted_at=NULL
-                    WHERE id=?");
-                if(!$stmt) throw new RuntimeException('آماده‌سازی ویرایش مشتری ناموفق بود.');
-                $stmt->bind_param('sssiiii',$name,$gender,$age,$orgId,$regionId,$cityId,$customerId);
-            }else{
-                $stmt=$this->db->prepare("INSERT INTO customers_tb
-                    (customer_name,customer_phone_number,gender,age_group,organization_id,
-                     customer_branch_id,region_id,city_id,created_by,created_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,NOW())");
-                if(!$stmt) throw new RuntimeException('آماده‌سازی ثبت مشتری ناموفق بود.');
-                $stmt->bind_param('ssssiiiii',$name,$phone,$gender,$age,$orgId,$branchId,$regionId,$cityId,$userId);
+            if (!$this->db->begin_transaction()) {
+                throw new RuntimeException('شروع تراکنش ذخیره مخاطب ناموفق بود.');
             }
-            if(!$stmt->execute()){ $err=$stmt->error; $stmt->close(); throw new RuntimeException('ذخیره مشتری انجام نشد: '.$err); }
-            if(!$customer) $customerId=(int)$stmt->insert_id;
+
+            if ($customer) {
+                $customerId = (int)$customer['id'];
+                $stmt = $this->db->prepare(
+                    "UPDATE customers_tb
+                     SET customer_name=?, gender=?, age_group=?, organization_id=?,
+                         information_source_id=?, region_id=?, city_id=?, deleted_at=NULL
+                     WHERE id=?"
+                );
+                if (!$stmt) {
+                    throw new RuntimeException('آماده‌سازی ویرایش مشتری ناموفق بود.');
+                }
+                $stmt->bind_param(
+                    'sssiiiii',
+                    $name,
+                    $gender,
+                    $age,
+                    $orgId,
+                    $informationSourceId,
+                    $regionId,
+                    $cityId,
+                    $customerId
+                );
+            } else {
+                $stmt = $this->db->prepare(
+                    "INSERT INTO customers_tb
+                     (customer_name, customer_phone_number, gender, age_group, organization_id,
+                      information_source_id, customer_branch_id, region_id, city_id, created_by, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                );
+                if (!$stmt) {
+                    throw new RuntimeException('آماده‌سازی ثبت مشتری ناموفق بود.');
+                }
+                $stmt->bind_param(
+                    'ssssiiiiii',
+                    $name,
+                    $phone,
+                    $gender,
+                    $age,
+                    $orgId,
+                    $informationSourceId,
+                    $branchId,
+                    $regionId,
+                    $cityId,
+                    $userId
+                );
+            }
+
+            if (!$stmt->execute()) {
+                $error = $stmt->error;
+                $stmt->close();
+                throw new RuntimeException('ذخیره مشتری انجام نشد: ' . $error);
+            }
+            if (!$customer) {
+                $customerId = (int)$stmt->insert_id;
+            }
             $stmt->close();
 
-            $stmt=$this->db->prepare("UPDATE sms_bulk_numbers
-                SET customer_id=?,fullname=?,gender=?,age_group=?,region_id=?,city_id=?,master_organization_id=?,
-                    contact_status='in_club',contact_checked_at=NOW()
-                WHERE id=?");
-            if(!$stmt) throw new RuntimeException('آماده‌سازی اتصال مخاطب ناموفق بود.');
-            $stmt->bind_param('isssiiii',$customerId,$name,$gender,$age,$regionId,$cityId,$orgId,$numberId);
-            if(!$stmt->execute()){ $err=$stmt->error; $stmt->close(); throw new RuntimeException('اتصال به باشگاه مشتریان انجام نشد: '.$err); }
+            $stmt = $this->db->prepare(
+                "UPDATE sms_bulk_numbers
+                 SET customer_id=?, fullname=?, gender=?, age_group=?, region_id=?, city_id=?,
+                     master_organization_id=?, contact_status='in_club', contact_checked_at=NOW()
+                 WHERE id=?"
+            );
+            if (!$stmt) {
+                throw new RuntimeException('آماده‌سازی اتصال مخاطب ناموفق بود.');
+            }
+            $stmt->bind_param(
+                'isssiiii',
+                $customerId,
+                $name,
+                $gender,
+                $age,
+                $regionId,
+                $cityId,
+                $orgId,
+                $numberId
+            );
+            if (!$stmt->execute()) {
+                $error = $stmt->error;
+                $stmt->close();
+                throw new RuntimeException('اتصال به باشگاه مشتریان انجام نشد: ' . $error);
+            }
             $stmt->close();
-            $this->db->commit();
-            json_response(['success'=>true,'message'=>'اطلاعات مخاطب ذخیره و به باشگاه مشتریان متصل شد.','customer_id'=>$customerId]);
-        }catch(Throwable $e){
+
+            if (!$this->db->commit()) {
+                throw new RuntimeException('ثبت نهایی اطلاعات مخاطب ناموفق بود.');
+            }
+
+            json_response([
+                'success' => true,
+                'message' => 'اطلاعات مخاطب با نحوه آشنایی «بانک مخاطبین» ذخیره و به باشگاه مشتریان متصل شد.',
+                'customer_id' => $customerId
+            ]);
+        } catch (Throwable $e) {
             $this->db->rollback();
             throw $e;
         }
