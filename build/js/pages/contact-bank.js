@@ -6,6 +6,24 @@
     const regionSelect = document.getElementById('contactRegion');
     const citySelect = document.getElementById('contactCity');
     const cityOptions = citySelect ? [...citySelect.options].slice(1) : [];
+    const branchFilter = document.querySelector('.contact-bank-filters select[name="branch_id"]');
+    const groupFilter = document.querySelector('.contact-bank-filters select[name="group_id"]');
+
+    // استفاده از جستجوی یکسان و موجود در پروژه برای سلکتورهای فیلتر
+    if (typeof makeSearchableSelectVer01 === 'function') {
+        if (branchFilter) {
+            makeSearchableSelectVer01(branchFilter, {
+                placeholder: 'انتخاب شعبه',
+                searchPlaceholder: 'جستجوی نام شعبه یا شهر...'
+            });
+        }
+        if (groupFilter && !groupFilter.disabled) {
+            makeSearchableSelectVer01(groupFilter, {
+                placeholder: 'انتخاب گروه مخاطبان',
+                searchPlaceholder: 'جستجوی نام گروه یا استان...'
+            });
+        }
+    }
 
     function filterCities(selectedId = '') {
         if (!regionSelect || !citySelect) return;
@@ -30,10 +48,19 @@
             data.append('number_id', checkButton.dataset.contactCheck);
             data.append('branch_id', detailsForm?.querySelector('input[name="branch_id"]')?.value || new URLSearchParams(location.search).get('branch_id') || '');
             checkButton.disabled = true;
+
             const result = await Ajax.send(endpoint, 'check_number', data);
-            alert(result.message || (result.success ? 'بررسی انجام شد.' : 'بررسی شماره ناموفق بود.'));
-            if (result.success) location.reload();
-            checkButton.disabled = false;
+            if (result.success) {
+                if (result.found) {
+                    await showSuccess(result.message || 'این شماره در باشگاه مشتریان وجود دارد.');
+                } else {
+                    await showInfo(result.message || 'برای این شماره اطلاعاتی در باشگاه مشتریان پیدا نشد.');
+                }
+                location.reload();
+            } else {
+                await showError(result.message || 'بررسی شماره ناموفق بود.');
+                checkButton.disabled = false;
+            }
             return;
         }
 
@@ -44,8 +71,8 @@
         document.getElementById('contactModalPhone').textContent = contact.phone || '';
         document.getElementById('contactCustomerName').value = contact.name || '';
         document.getElementById('contactMasterOrganization').value = contact.master_organization_id || '';
-        document.getElementById('contactGender').value = contact.gender || 'نامشخص';
-        document.getElementById('contactAgeGroup').value = contact.age_group || 'نامشخص';
+        document.getElementById('contactGender').value = ['آقا', 'خانم'].includes(contact.gender) ? contact.gender : '';
+        document.getElementById('contactAgeGroup').value = ['جوان', 'میانسال', 'کهنسال'].includes(contact.age_group) ? contact.age_group : '';
         regionSelect.value = String(contact.region_id || '');
         filterCities(String(contact.city_id || ''));
         modal.show();
@@ -54,13 +81,20 @@
     if (detailsForm) {
         detailsForm.addEventListener('submit', async event => {
             event.preventDefault();
+            if (!detailsForm.reportValidity()) return;
+
             const button = document.getElementById('contactSaveButton');
             button.disabled = true;
             const result = await Ajax.send(endpoint, 'save_contact', new FormData(detailsForm));
-            alert(result.message || (result.success ? 'اطلاعات ذخیره شد.' : 'ذخیره اطلاعات ناموفق بود.'));
-            if (result.success) location.reload();
-            button.disabled = false;
+            if (result.success) {
+                await showSuccess(result.message || 'اطلاعات مخاطب ذخیره شد.');
+                location.reload();
+            } else {
+                await showError(result.message || 'ذخیره اطلاعات ناموفق بود.');
+                button.disabled = false;
+            }
         });
     }
+
     filterCities('');
 })();
