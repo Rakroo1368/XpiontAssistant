@@ -141,6 +141,7 @@
             });
             const selected = groupCityOptions.find(option => option.value === groupCity.value);
             if (selected && selected.dataset.regionId !== regionId) groupCity.value = '';
+            if (groupCity._searchableInstance) groupCity._searchableInstance.setValue(groupCity.value);
         }
         groupRegion.addEventListener('change', filterGroupCities);
         filterGroupCities();
@@ -166,6 +167,7 @@
             option.dataset.regionId === regionId
         );
         groupEditCity.value = selected ? selected.value : '';
+        if (groupEditCity._searchableInstance) groupEditCity._searchableInstance.setValue(groupEditCity.value);
     }
 
     document.addEventListener('click', event => {
@@ -179,6 +181,8 @@
             .find(option => option.value === String(group.region_id));
         document.getElementById('bulkGroupEditRegionName').value = regionOption ? regionOption.textContent.trim() : '';
         document.getElementById('bulkGroupEditMaster').value = group.master_organization_id || '';
+        const editMaster = document.getElementById('bulkGroupEditMaster');
+        if (editMaster._searchableInstance) editMaster._searchableInstance.setValue(editMaster.value);
         document.getElementById('bulkGroupEditDescription').value = group.description || '';
         filterEditedGroupCities(String(group.city_id || ''));
         groupEditModal.show();
