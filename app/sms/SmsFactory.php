@@ -113,7 +113,8 @@ function sendSmsByTemplate(
     int $receiverId,
     int $templateId,
     int $smsAccountId,
-    string $source = 'customers'
+    string $source = 'customers',
+    $branchOverrideId = null
 ) {
     $messageRowId = null;
     $userId = 0;
@@ -122,7 +123,7 @@ function sendSmsByTemplate(
         if ($source === 'orders') {
             $data = buildOrderSmsTemplateVariables($receiverId);
         } else {
-            $data = buildSmsTemplateVariables($receiverId);
+            $data = buildSmsTemplateVariables($receiverId, $source === 'contact-bank' ? (int)$branchOverrideId : null);
         }
 
         if (!$data) {
@@ -139,8 +140,8 @@ function sendSmsByTemplate(
             ];
         }
 
-        $user = current_user();
-        $userId = (int)($user['id'] ?? 0);
+        $user_info = current_user();
+        $userId = (int)($user_info['id'] ?? 0);
 
         $customerId = null;
         $orderId = null;
@@ -434,7 +435,7 @@ function update_sms_message_status(
 /**
  * استخراج اطلاعات مشتری برای قالب پیامک
  */
-function buildSmsTemplateVariables($customerId)
+function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
 {
     $sql = "
         SELECT 
@@ -444,7 +445,7 @@ function buildSmsTemplateVariables($customerId)
             c.gender,
             c.age_group,
             c.organization_id,
-            c.customer_branch_id,
+            COALESCE(NULLIF(?, 0), c.customer_branch_id) AS customer_branch_id,
             c.state_id,
             o.organization_name,
             s.state_name,
@@ -457,12 +458,12 @@ function buildSmsTemplateVariables($customerId)
         FROM customers_tb c
         LEFT JOIN organizations o ON c.organization_id = o.id
         LEFT JOIN states s ON c.state_id = s.id
-        LEFT JOIN branches b ON c.customer_branch_id = b.id
+        LEFT JOIN branches b ON b.id = COALESCE(NULLIF(?, 0), c.customer_branch_id)
         WHERE c.id = ?
         LIMIT 1
     ";
 
-    $customer = fetch_one($sql, [$customerId]);
+    $customer = fetch_one($sql, [$branchOverrideId, $branchOverrideId, $customerId]);
     if (!$customer) return false;
 
     $data = [
