@@ -284,9 +284,23 @@
     if (assignModal && assignForm) {
         const platformSelect = document.getElementById('assignPlatformId');
         const linkSelect = document.getElementById('assignSocialLinkId');
-        const branchSelect = document.getElementById('assignBranchIds');
+        const branchElement = document.getElementById('assignBranchIds');
         const emptyBranchesEl = document.getElementById('assignBranchesEmpty');
         const submitBtn = document.getElementById('assignSubmitBtn');
+        const selectAllBtn = document.getElementById('assignSelectAllBranches');
+        const clearBranchesBtn = document.getElementById('assignClearBranches');
+
+        // Searchable multi-select, consistent with the SMS template branch selector.
+        const branchSelect = typeof TomSelect !== 'undefined'
+            ? new TomSelect(branchElement, {
+                plugins: ['remove_button'],
+                create: false,
+                persist: false,
+                hidePlaceholder: true,
+                closeAfterSelect: false,
+                placeholder: 'جستجو و انتخاب شعب...'
+            })
+            : null;
 
         function resetSelect(select, placeholder) {
             select.innerHTML = '';
@@ -308,11 +322,33 @@
             select.disabled = items.length === 0;
         }
 
+        function updateBranchActions() {
+            const hasBranches = branchSelect
+                ? Object.keys(branchSelect.options).some(value => value !== '')
+                : branchElement.options.length > 0;
+            const selectedCount = branchSelect
+                ? branchSelect.items.length
+                : branchElement.selectedOptions.length;
+
+            submitBtn.disabled = selectedCount === 0;
+            if (selectAllBtn) selectAllBtn.disabled = !hasBranches;
+            if (clearBranchesBtn) clearBranchesBtn.disabled = selectedCount === 0;
+        }
+
         function resetBranches() {
-            branchSelect.innerHTML = '';
-            branchSelect.disabled = true;
+            if (branchSelect) {
+                branchSelect.clear(true);
+                branchSelect.clearOptions();
+                branchSelect.disable();
+            } else {
+                branchElement.innerHTML = '';
+                branchElement.disabled = true;
+            }
+
             emptyBranchesEl.hidden = true;
             submitBtn.disabled = true;
+            if (selectAllBtn) selectAllBtn.disabled = true;
+            if (clearBranchesBtn) clearBranchesBtn.disabled = true;
         }
 
         async function loadLinks(platformId) {
@@ -336,12 +372,8 @@
 
         async function loadEligibleBranches(platformId) {
             resetBranches();
-            const loadingOption = document.createElement('option');
-            loadingOption.textContent = 'در حال بارگذاری شعب واجد شرایط...';
-            loadingOption.disabled = true;
-            branchSelect.appendChild(loadingOption);
-
             const result = await Ajax.send(TARGET, OPERATION.GET_BRANCHES, createFormData({ platform_id: platformId }));
+
             if (!result.success) {
                 resetBranches();
                 showError(result.message || 'خطا در دریافت فهرست شعب');
@@ -349,17 +381,29 @@
             }
 
             const branches = result.data || [];
-            branchSelect.innerHTML = '';
-            branches.forEach(branch => {
-                const option = document.createElement('option');
-                option.value = branch.id;
-                option.textContent = branch.branch_name;
-                branchSelect.appendChild(option);
-            });
+            if (branchSelect) {
+                branchSelect.clear(true);
+                branchSelect.clearOptions();
+                branchSelect.addOptions(branches.map(branch => ({
+                    value: String(branch.id),
+                    text: branch.branch_name
+                })));
+                branchSelect.refreshOptions(false);
+                if (branches.length) branchSelect.enable();
+                else branchSelect.disable();
+            } else {
+                branchElement.innerHTML = '';
+                branches.forEach(branch => {
+                    const option = document.createElement('option');
+                    option.value = branch.id;
+                    option.textContent = branch.branch_name;
+                    branchElement.appendChild(option);
+                });
+                branchElement.disabled = branches.length === 0;
+            }
 
-            branchSelect.disabled = branches.length === 0;
             emptyBranchesEl.hidden = branches.length !== 0;
-            submitBtn.disabled = branches.length === 0;
+            updateBranchActions();
         }
 
         assignModal.addEventListener('show.bs.modal', function () {
@@ -379,15 +423,39 @@
             if (this.value && platformSelect.value) await loadEligibleBranches(platformSelect.value);
         });
 
-        branchSelect.addEventListener('change', function () {
-            submitBtn.disabled = branchSelect.selectedOptions.length === 0;
-        });
+        if (branchSelect) {
+            branchSelect.on('change', updateBranchActions);
+        } else {
+            branchElement.addEventListener('change', updateBranchActions);
+        }
+
+        if (selectAllBtn) {
+            selectAllBtn.addEventListener('click', function () {
+                const values = branchSelect
+                    ? Object.keys(branchSelect.options).filter(value => value !== '')
+                    : Array.from(branchElement.options, option => option.value).filter(Boolean);
+
+                if (branchSelect) branchSelect.setValue(values);
+                else Array.from(branchElement.options).forEach(option => option.selected = true);
+
+                updateBranchActions();
+            });
+        }
+
+        if (clearBranchesBtn) {
+            clearBranchesBtn.addEventListener('click', function () {
+                if (branchSelect) branchSelect.clear();
+                else Array.from(branchElement.options).forEach(option => option.selected = false);
+
+                updateBranchActions();
+            });
+        }
 
         assignForm.addEventListener('submit', async function (e) {
             e.preventDefault();
-            const selectedBranches = Array.from(branchSelect.selectedOptions)
-                .map(option => option.value)
-                .filter(Boolean);
+            const selectedBranches = branchSelect
+                ? branchSelect.getValue()
+                : Array.from(branchElement.selectedOptions).map(option => option.value).filter(Boolean);
 
             if (!platformSelect.value || !linkSelect.value || selectedBranches.length === 0) {
                 showError('پلتفرم، لینک و حداقل یک شعبه را انتخاب کنید.');

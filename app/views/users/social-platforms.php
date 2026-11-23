@@ -364,8 +364,16 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="assignBranchIds">۳. انتخاب شعب (چند انتخابی)</label>
-                        <select class="form-select" id="assignBranchIds" name="branch_ids[]" multiple size="7" required disabled></select>
-                        <div class="form-text">فقط شعبی نمایش داده می‌شوند که هنوز برای این پلتفرم لینکی دریافت نکرده‌اند. برای انتخاب چند شعبه، کلید Ctrl (در ویندوز) یا Command (در مک) را نگه دارید.</div>
+                        <select class="form-select" id="assignBranchIds" name="branch_ids[]" multiple required disabled></select>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <button type="button" class="btn btn-outline-success btn-sm" id="assignSelectAllBranches" disabled>
+                                انتخاب همه شعب
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="assignClearBranches" disabled>
+                                حذف انتخاب‌ها
+                            </button>
+                        </div>
+                        <div class="form-text">برای پیدا کردن شعبه، نام آن را جستجو کنید و یک یا چند مورد را انتخاب کنید.</div>
                         <div id="assignBranchesEmpty" class="small text-muted mt-2" hidden>شعبه واجد شرایطی برای این پلتفرم باقی نمانده است.</div>
                     </div>
                 </div>
