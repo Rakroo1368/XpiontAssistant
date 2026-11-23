@@ -273,7 +273,7 @@
 
 
     /*
-    |--------------------------------------------------------------------------
+    |-------------------------------------------------------------------------- 
     | Assignment Module
     |--------------------------------------------------------------------------
     */
@@ -317,11 +317,7 @@
 
         async function loadLinks(platformId) {
             resetSelect(linkSelect, 'در حال بارگذاری لینک‌ها...');
-            const result = await Ajax.send(
-                TARGET,
-                OPERATION.GET_LINKS,
-                createFormData({ platform_id: platformId })
-            );
+            const result = await Ajax.send(TARGET, OPERATION.GET_LINKS, createFormData({ platform_id: platformId }));
 
             if (!result.success) {
                 resetSelect(linkSelect, 'دریافت لینک‌ها ناموفق بود.');
@@ -345,12 +341,7 @@
             loadingOption.disabled = true;
             branchSelect.appendChild(loadingOption);
 
-            const result = await Ajax.send(
-                TARGET,
-                OPERATION.GET_BRANCHES,
-                createFormData({ platform_id: platformId })
-            );
-
+            const result = await Ajax.send(TARGET, OPERATION.GET_BRANCHES, createFormData({ platform_id: platformId }));
             if (!result.success) {
                 resetBranches();
                 showError(result.message || 'خطا در دریافت فهرست شعب');
@@ -385,9 +376,7 @@
 
         linkSelect.addEventListener('change', async function () {
             resetBranches();
-            if (this.value && platformSelect.value) {
-                await loadEligibleBranches(platformSelect.value);
-            }
+            if (this.value && platformSelect.value) await loadEligibleBranches(platformSelect.value);
         });
 
         branchSelect.addEventListener('change', function () {

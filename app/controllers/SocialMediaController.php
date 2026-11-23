@@ -207,51 +207,35 @@ class SocialMediaController
     private function getLinksByPlatform(): void
     {
         $platformId = $this->postInt('platform_id');
-
         $platform = fetch_one("
-            SELECT id, is_active
-            FROM " . self::PLATFORMS_TABLE . "
-            WHERE id = ?
-            LIMIT 1
+            SELECT id, is_active FROM " . self::PLATFORMS_TABLE . "
+            WHERE id = ? LIMIT 1
         ", [$platformId]);
 
         if (!$platform || (int)$platform['is_active'] !== 1) {
-            json_response([
-                'success' => false,
-                'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.',
-            ], 404);
+            json_response(['success' => false, 'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.'], 404);
         }
 
         $links = fetch_all("
             SELECT sl.id, sl.platform_id, sl.link_value, sl.is_active
             FROM " . self::LINKS_TABLE . " sl
-            WHERE sl.platform_id = ?
-              AND sl.is_active = 1
+            WHERE sl.platform_id = ? AND sl.is_active = 1
             ORDER BY sl.id DESC
         ", [$platformId]);
 
-        json_response([
-            'success' => true,
-            'data' => $links,
-        ]);
+        json_response(['success' => true, 'data' => $links]);
     }
 
     private function getBranchesWithoutPlatformLink(): void
     {
         $platformId = $this->postInt('platform_id');
-
         $platform = fetch_one("
-            SELECT id, is_active
-            FROM " . self::PLATFORMS_TABLE . "
-            WHERE id = ?
-            LIMIT 1
+            SELECT id, is_active FROM " . self::PLATFORMS_TABLE . "
+            WHERE id = ? LIMIT 1
         ", [$platformId]);
 
         if (!$platform || (int)$platform['is_active'] !== 1) {
-            json_response([
-                'success' => false,
-                'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.',
-            ], 404);
+            json_response(['success' => false, 'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.'], 404);
         }
 
         $accessibleBranches = $this->getAccessibleBranches();
@@ -273,8 +257,7 @@ class SocialMediaController
                     SELECT 1
                     FROM " . self::ASSIGNMENTS_TABLE . " bs
                     INNER JOIN " . self::LINKS_TABLE . " sl ON sl.id = bs.social_link_id
-                    WHERE bs.branch_id = b.id
-                      AND sl.platform_id = ?
+                    WHERE bs.branch_id = b.id AND sl.platform_id = ?
               )
             ORDER BY b.branch_name ASC
         ", array_merge($branchIds, [$platformId]));
@@ -954,11 +937,9 @@ class SocialMediaController
         $socialLinkId = $this->postInt('social_link_id');
         $rawBranchIds = $_POST['branch_ids'] ?? [];
 
-        // Backward compatibility with the former single-branch form.
         if ((!is_array($rawBranchIds) || !$rawBranchIds) && isset($_POST['branch_id'])) {
             $rawBranchIds = [$_POST['branch_id']];
         }
-
         if (!is_array($rawBranchIds) || !$rawBranchIds) {
             json_response(['success' => false, 'message' => 'حداقل یک شعبه را انتخاب کنید.'], 422);
         }
@@ -976,8 +957,7 @@ class SocialMediaController
             SELECT sl.id, sl.platform_id, sl.is_active, sp.is_active AS platform_is_active
             FROM " . self::LINKS_TABLE . " sl
             INNER JOIN " . self::PLATFORMS_TABLE . " sp ON sp.id = sl.platform_id
-            WHERE sl.id = ?
-            LIMIT 1
+            WHERE sl.id = ? LIMIT 1
         ", [$socialLinkId]);
 
         if (!$link) {
@@ -1008,10 +988,7 @@ class SocialMediaController
         $this->mysqli->begin_transaction();
         try {
             foreach ($branchIds as $branchId) {
-                fetch_one("
-                    SELECT id FROM " . self::BRANCHES_TABLE . "
-                    WHERE id = ? FOR UPDATE
-                ", [$branchId]);
+                fetch_one("SELECT id FROM " . self::BRANCHES_TABLE . " WHERE id = ? FOR UPDATE", [$branchId]);
 
                 $exists = fetch_one("
                     SELECT bs.social_link_id
