@@ -113,3 +113,79 @@
 #contactDetailsModal .modal-body {
     overflow: visible;
 }
+
+
+/* Contact Bank SMS modal - visually aligned with Customer Club */
+.sms-phone-modal {
+    max-width: 430px;
+}
+.sms-phone-frame {
+    border-radius: 28px;
+    overflow: hidden;
+    border: 8px solid #212529;
+    background: #f8f9fa;
+    min-height: 620px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
+}
+.sms-phone-header {
+    background: linear-gradient(135deg, #0d6efd, #f2543c);
+    color: #fff;
+    padding: 18px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.sms-phone-header small {
+    display: block;
+    font-size: 12px;
+    opacity: .85;
+    margin-top: 4px;
+}
+.sms-phone-body {
+    padding: 16px;
+    max-height: 560px;
+    overflow-y: auto;
+}
+.sms-phone-footer {
+    padding: 14px;
+    background: #fff;
+    border-top: 1px solid #dee2e6;
+}
+.sms-account-item,
+.sms-template-item {
+    display: flex;
+    width: 100%;
+    text-align: right;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    color: inherit;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: .2s ease;
+}
+.sms-account-item.active,
+.sms-template-item.active {
+    border-color: #0d6efd;
+    background: #eaf3ff;
+}
+.sms-template-item {
+    display: block;
+    border-color: #e9ecef;
+    border-radius: 16px;
+    padding: 14px;
+}
+.sms-template-item:hover,
+.sms-account-item:hover {
+    border-color: #0d6efd;
+    box-shadow: 0 6px 18px rgba(13, 110, 253, .12);
+}
+.sms-template-preview {
+    font-size: 13px;
+    color: #6c757d;
+    line-height: 1.8;
+    margin-top: 6px;
+}
