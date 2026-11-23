@@ -202,6 +202,53 @@ $statusLabels = [
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="contactSmsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered sms-phone-modal">
+        <div class="modal-content sms-phone-frame">
+            <div class="sms-phone-header">
+                <div>
+                    <strong>ارسال پیامک</strong>
+                    <small id="contactSmsRecipient">یک مخاطب انتخاب شده</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="sms-phone-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold" for="contactSmsStore">انتخاب فروشگاه</label>
+                    <select class="form-select" id="contactSmsStore" required>
+                        <option value="">انتخاب فروشگاه از استان شعبه شما</option>
+                        <?php foreach ($smsStores as $store): ?>
+                            <option value="<?= (int)$store['id'] ?>" data-city-id="<?= (int)($store['city_id'] ?? 0) ?>">
+                                <?= htmlspecialchars($store['branch_name'] . (!empty($store['city_name']) ? ' (' . $store['city_name'] . ')' : ''), ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted">فروشگاه شهر مخاطب به‌صورت خودکار انتخاب می‌شود؛ در صورت نیاز می‌توانید آن را تغییر دهید.</small>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <label class="form-label fw-bold mb-2">انتخاب پنل ارسال</label>
+                    <div id="contactSmsAccountList" class="sms-account-list"></div>
+                </div>
+                <hr>
+                <div class="sms-search-box mb-3">
+                    <input type="text" class="form-control" id="contactSmsTemplateSearch" placeholder="جستجوی الگو...">
+                </div>
+                <div id="contactSmsTemplateList" class="sms-template-list"></div>
+            </div>
+            <div class="sms-phone-footer">
+                <button type="button" class="btn btn-light w-100 mb-2" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-primary w-100" id="contactSmsSendButton" disabled>ارسال پیامک</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="contactBankSmsOptions"><?= json_encode([
+    'accounts' => $smsAccounts,
+    'templates' => $contactBankTemplates
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?></script>
+
 <script src="<?= BASE_URL ?>build/js/pages/contact-bank.js" defer></script>
 <?php endif; ?>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
