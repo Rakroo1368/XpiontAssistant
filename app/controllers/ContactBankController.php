@@ -329,13 +329,16 @@ final class ContactBankController
         $storeId = (int)($_POST['store_id'] ?? 0);
         $this->validateContactBankStore($storeId);
 
+        $userId = (int)($_SESSION['user_id'] ?? 0);
         $customer = fetch_one(
             "SELECT c.id
              FROM customers_tb c
              INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
+             INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
+             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
              WHERE c.id=? AND c.information_source_id=8
              LIMIT 1",
-            [$customerId]
+            [$userId, $customerId]
         );
         if (!$customer) {
             throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
@@ -363,13 +366,16 @@ final class ContactBankController
 
         $this->validateContactBankStore($storeId);
 
+        $userId = (int)($_SESSION['user_id'] ?? 0);
         $customer = fetch_one(
             "SELECT c.id
              FROM customers_tb c
              INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
+             INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
+             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
              WHERE c.id=? AND c.information_source_id=8 AND c.deleted_at IS NULL
              LIMIT 1",
-            [$customerId]
+            [$userId, $customerId]
         );
         if (!$customer) {
             throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
@@ -380,6 +386,7 @@ final class ContactBankController
              FROM branch_sms_accounts bsa
              INNER JOIN sms_panel_accounts spa ON spa.id=bsa.sms_account_id
              INNER JOIN sms_panels sp ON sp.id=spa.panel_id
+             INNER JOIN sms_numbers sn ON sn.panel_id=sp.id AND sn.is_active=1
              WHERE spa.id=? AND bsa.branch_id=? AND bsa.is_active=1
                AND spa.is_active=1 AND sp.is_active=1
              LIMIT 1",
@@ -412,10 +419,13 @@ final class ContactBankController
             throw new InvalidArgumentException('الگوی پیامک معتبر نیست یا به شعبه شما دسترسی ندارد.');
         }
 
-        execute_query(
+        $storeUpdate = execute_query(
             "UPDATE customers_tb SET customer_branch_id=? WHERE id=?",
             [$storeId, $customerId]
         );
+        if ($storeUpdate === false || (is_array($storeUpdate) && empty($storeUpdate['success']))) {
+            throw new RuntimeException('ذخیره فروشگاه انتخاب‌شده روی پرونده مشتری ناموفق بود.');
+        }
 
         $result = sendSmsByTemplate(
             $customerId,
