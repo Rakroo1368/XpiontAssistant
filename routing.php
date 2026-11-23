@@ -68,6 +68,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->followup();
         break;
+    case 'contracts/purchase-process':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->purchaseProcess();
+        break;
     case 'contracts/comment':
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->comment();
