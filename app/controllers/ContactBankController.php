@@ -1,6 +1,7 @@
 <?php
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsPhoneNormalizer.php';
+require_once BASE_PATH . '/app/sms/SmsFactory.php';
 
 final class ContactBankController
 {
@@ -14,6 +15,55 @@ final class ContactBankController
         abort_if_cannot('view_contact_bank');
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $user_info = current_user();
+        $loggedBranchId = (int)($user_info['user_branch_id'] ?? 0);
+        $loggedBranch = $loggedBranchId > 0
+            ? fetch_one("SELECT id, region_id FROM branches WHERE id=? AND is_active=1 LIMIT 1", [$loggedBranchId])
+            : null;
+
+        $smsStores = [];
+        $smsAccounts = [];
+        $contactBankTemplates = [];
+        if ($loggedBranch) {
+            $smsStores = fetch_all(
+                "SELECT b.id, b.branch_name, b.region_id, b.city_id, c.name AS city_name
+                 FROM branches b
+                 LEFT JOIN cities c ON c.id=b.city_id
+                 WHERE b.is_active=1 AND b.region_id=?
+                 ORDER BY b.branch_name",
+                [(int)$loggedBranch['region_id']]
+            ) ?: [];
+
+            $smsAccounts = fetch_all(
+                "SELECT spa.id, spa.account_name, sp.panel_name
+                 FROM branch_sms_accounts bsa
+                 INNER JOIN sms_panel_accounts spa ON spa.id=bsa.sms_account_id
+                 INNER JOIN sms_panels sp ON sp.id=spa.panel_id
+                 WHERE bsa.branch_id=? AND bsa.is_active=1
+                   AND spa.is_active=1 AND sp.is_active=1
+                 ORDER BY sp.panel_name, spa.account_name",
+                [$loggedBranchId]
+            ) ?: [];
+
+            $contactBankTemplates = fetch_all(
+                "SELECT st.id, st.template_name, st.template_text
+                 FROM sms_templates st
+                 INNER JOIN template_categories tc ON tc.id=st.category_id
+                 WHERE st.is_active=1 AND tc.is_active=1
+                   AND tc.category_key='contact-bank'
+                   AND (
+                       NOT EXISTS (
+                           SELECT 1 FROM template_category_branches tcb
+                           WHERE tcb.category_id=tc.id
+                       )
+                       OR EXISTS (
+                           SELECT 1 FROM template_category_branches tcb
+                           WHERE tcb.category_id=tc.id AND tcb.branch_id=?
+                       )
+                   )
+                 ORDER BY st.id DESC",
+                [$loggedBranchId]
+            ) ?: [];
+        }
 
         $branchesRows = fetch_all(
             "SELECT b.id,b.branch_name,b.region_id,b.city_id,r.name AS region_name,c.name AS city_name
@@ -122,6 +172,8 @@ final class ContactBankController
             $operation = (string)($_POST['operation'] ?? '');
             if ($operation === 'check_number') { $this->checkNumber(); return; }
             if ($operation === 'save_contact') { $this->saveContact(); return; }
+            if ($operation === 'update_customer_store') { $this->updateCustomerStore(); return; }
+            if ($operation === 'send_contact_sms') { $this->sendContactSms(); return; }
             json_response(['success'=>false,'message'=>'عملیات نامعتبر است.'],400);
         } catch (InvalidArgumentException $e) {
             json_response(['success'=>false,'message'=>$e->getMessage()],422);
@@ -233,6 +285,157 @@ final class ContactBankController
         json_response(['success'=>true,'found'=>false,'message'=>'برای این شماره اطلاعاتی در باشگاه مشتریان پیدا نشد.']);
     }
 
+    private function loggedBranchRegionId(): int
+    {
+        $user_info = current_user();
+        $branchId = (int)($user_info['user_branch_id'] ?? 0);
+        if ($branchId <= 0) {
+            throw new InvalidArgumentException('شعبه اصلی کاربر مشخص نیست.');
+        }
+
+        $branch = fetch_one(
+            "SELECT region_id FROM branches WHERE id=? AND is_active=1 LIMIT 1",
+            [$branchId]
+        );
+        if (!$branch || (int)$branch['region_id'] <= 0) {
+            throw new InvalidArgumentException('استان شعبه اصلی کاربر مشخص نیست.');
+        }
+        return (int)$branch['region_id'];
+    }
+
+    private function validateContactBankStore(int $storeId): array
+    {
+        if ($storeId <= 0) {
+            throw new InvalidArgumentException('لطفاً فروشگاه را انتخاب کنید.');
+        }
+
+        $regionId = $this->loggedBranchRegionId();
+        $store = fetch_one(
+            "SELECT id, branch_name, region_id, city_id
+             FROM branches
+             WHERE id=? AND region_id=? AND is_active=1
+             LIMIT 1",
+            [$storeId, $regionId]
+        );
+        if (!$store) {
+            throw new InvalidArgumentException('فروشگاه انتخاب‌شده فعال نیست یا در استان شعبه شما قرار ندارد.');
+        }
+        return $store;
+    }
+
+    private function updateCustomerStore(): void
+    {
+        $customerId = (int)($_POST['customer_id'] ?? 0);
+        $storeId = (int)($_POST['store_id'] ?? 0);
+        $this->validateContactBankStore($storeId);
+
+        $customer = fetch_one(
+            "SELECT c.id
+             FROM customers_tb c
+             INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
+             WHERE c.id=? AND c.information_source_id=8
+             LIMIT 1",
+            [$customerId]
+        );
+        if (!$customer) {
+            throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
+        }
+
+        $result = execute_query(
+            "UPDATE customers_tb SET customer_branch_id=? WHERE id=?",
+            [$storeId, $customerId]
+        );
+        if (!$result) {
+            throw new RuntimeException('ثبت فروشگاه مخاطب ناموفق بود.');
+        }
+
+        json_response(['success' => true, 'message' => 'فروشگاه مخاطب ذخیره شد.']);
+    }
+
+    private function sendContactSms(): void
+    {
+        $customerId = (int)($_POST['customer_id'] ?? 0);
+        $storeId = (int)($_POST['store_id'] ?? 0);
+        $templateId = (int)($_POST['template_id'] ?? 0);
+        $smsAccountId = (int)($_POST['sms_account_id'] ?? 0);
+        $user_info = current_user();
+        $loggedBranchId = (int)($user_info['user_branch_id'] ?? 0);
+
+        $this->validateContactBankStore($storeId);
+
+        $customer = fetch_one(
+            "SELECT c.id
+             FROM customers_tb c
+             INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
+             WHERE c.id=? AND c.information_source_id=8 AND c.deleted_at IS NULL
+             LIMIT 1",
+            [$customerId]
+        );
+        if (!$customer) {
+            throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
+        }
+
+        $account = fetch_one(
+            "SELECT spa.id
+             FROM branch_sms_accounts bsa
+             INNER JOIN sms_panel_accounts spa ON spa.id=bsa.sms_account_id
+             INNER JOIN sms_panels sp ON sp.id=spa.panel_id
+             WHERE spa.id=? AND bsa.branch_id=? AND bsa.is_active=1
+               AND spa.is_active=1 AND sp.is_active=1
+             LIMIT 1",
+            [$smsAccountId, $loggedBranchId]
+        );
+        if (!$account) {
+            throw new InvalidArgumentException('پنل پیامکی انتخاب‌شده برای شعبه شما فعال یا مجاز نیست.');
+        }
+
+        $template = fetch_one(
+            "SELECT st.id
+             FROM sms_templates st
+             INNER JOIN template_categories tc ON tc.id=st.category_id
+             WHERE st.id=? AND st.is_active=1 AND tc.is_active=1
+               AND tc.category_key='contact-bank'
+               AND (
+                   NOT EXISTS (
+                       SELECT 1 FROM template_category_branches tcb
+                       WHERE tcb.category_id=tc.id
+                   )
+                   OR EXISTS (
+                       SELECT 1 FROM template_category_branches tcb
+                       WHERE tcb.category_id=tc.id AND tcb.branch_id=?
+                   )
+               )
+             LIMIT 1",
+            [$templateId, $loggedBranchId]
+        );
+        if (!$template) {
+            throw new InvalidArgumentException('الگوی پیامک معتبر نیست یا به شعبه شما دسترسی ندارد.');
+        }
+
+        execute_query(
+            "UPDATE customers_tb SET customer_branch_id=? WHERE id=?",
+            [$storeId, $customerId]
+        );
+
+        $result = sendSmsByTemplate(
+            $customerId,
+            $templateId,
+            $smsAccountId,
+            'contact-bank',
+            $storeId
+        );
+
+        if (empty($result['status'])) {
+            throw new RuntimeException($result['error'] ?? 'ارسال پیامک ناموفق بود.');
+        }
+
+        json_response([
+            'success' => true,
+            'message' => 'پیامک با موفقیت ارسال شد.',
+            'message_id' => $result['message_id'] ?? null
+        ]);
+    }
+
     private function saveContact(): void
     {
         $numberId = (int)($_POST['number_id'] ?? 0);
@@ -294,6 +497,17 @@ final class ContactBankController
             throw new RuntimeException('گزینه «بانک مخاطبین» با شناسه ۸ در جدول نحوه آشنایی پیدا نشد یا غیرفعال است.');
         }
 
+        $cityStore = null;
+        if ($cityId !== null) {
+            $cityStore = fetch_one(
+                "SELECT id FROM branches
+                 WHERE is_active=1 AND region_id=? AND city_id=?
+                 ORDER BY id ASC LIMIT 1",
+                [$regionId, $cityId]
+            );
+        }
+        $customerBranchId = $cityStore ? (int)$cityStore['id'] : null;
+
         $phone = (string)$number['normalized_phone'];
         $customer = null;
         if (!empty($number['customer_id'])) {
@@ -322,14 +536,14 @@ final class ContactBankController
                 $stmt = $this->db->prepare(
                     "UPDATE customers_tb
                      SET customer_name=?, gender=?, age_group=?, organization_id=?,
-                         information_source_id=?, region_id=?, city_id=?, deleted_at=NULL
+                         information_source_id=?, region_id=?, city_id=?, customer_branch_id=?, deleted_at=NULL
                      WHERE id=?"
                 );
                 if (!$stmt) {
                     throw new RuntimeException('آماده‌سازی ویرایش مشتری ناموفق بود.');
                 }
                 $stmt->bind_param(
-                    'sssiiiii',
+                    'sssiiiiii',
                     $name,
                     $gender,
                     $age,
@@ -337,6 +551,7 @@ final class ContactBankController
                     $informationSourceId,
                     $regionId,
                     $cityId,
+                    $customerBranchId,
                     $customerId
                 );
             } else {
@@ -357,7 +572,7 @@ final class ContactBankController
                     $age,
                     $orgId,
                     $informationSourceId,
-                    $branchId,
+                    $customerBranchId,
                     $regionId,
                     $cityId,
                     $userId
@@ -408,7 +623,8 @@ final class ContactBankController
             json_response([
                 'success' => true,
                 'message' => 'اطلاعات مخاطب با نحوه آشنایی «بانک مخاطبین» ذخیره و به باشگاه مشتریان متصل شد.',
-                'customer_id' => $customerId
+                'customer_id' => $customerId,
+                'sms_store_id' => $customerBranchId
             ]);
         } catch (Throwable $e) {
             $this->db->rollback();
