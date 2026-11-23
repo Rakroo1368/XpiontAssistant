@@ -65,13 +65,13 @@ final class ContractsController
         return (int)$id;
     }
 
-    private function redirect(string $url = '/contracts'): never
+    private function redirect(string $url = '/contracts'): void
     {
         header('Location: ' . $url);
         exit;
     }
 
-    private function flash(string $type, string $message, string $url = '/contracts'): never
+    private function flash(string $type, string $message, string $url = '/contracts'): void
     {
         set_flash($type, $message);
         $this->redirect($url);
@@ -93,10 +93,20 @@ final class ContractsController
             return null;
         }
         $parts = preg_split('~[/-]~', $value);
-        if (count($parts) !== 3 || !checkdate((int)$parts[1], (int)$parts[2], (int)$parts[0])) {
+        if (count($parts) !== 3) {
             throw new InvalidArgumentException('قالب تاریخ شمسی معتبر نیست.');
         }
-        $gregorian = jalali_to_gregorian((int)$parts[0], (int)$parts[1], (int)$parts[2], '-');
+        $jy = (int)$parts[0];
+        $jm = (int)$parts[1];
+        $jd = (int)$parts[2];
+        if ($jy < 1200 || $jy > 1600 || $jm < 1 || $jm > 12 || $jd < 1 || $jd > 31) {
+            throw new InvalidArgumentException('تاریخ شمسی خارج از محدوده معتبر است.');
+        }
+        $gregorian = jalali_to_gregorian($jy, $jm, $jd, '-');
+        $roundTrip = gregorian_to_jalali(...array_map('intval', explode('-', (string)$gregorian)));
+        if ((int)$roundTrip[0] !== $jy || (int)$roundTrip[1] !== $jm || (int)$roundTrip[2] !== $jd) {
+            throw new InvalidArgumentException('روز انتخاب‌شده در این ماه شمسی معتبر نیست.');
+        }
         $date = (string)$gregorian;
         if (!preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $date)) {
             throw new InvalidArgumentException('تبدیل تاریخ شمسی انجام نشد.');
