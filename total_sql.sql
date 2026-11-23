@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-23 09:50:41
+-- Generated: 2026-11-23 19:32:14
 -- No data rows are exported.
 
 
@@ -571,7 +571,7 @@ CREATE TABLE `customers_tb` (
   CONSTRAINT `fk_customer_organization` FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customers_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_customers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=341 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=344 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -687,7 +687,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1182 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1288 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1624,7 +1624,7 @@ CREATE TABLE `sms_messages` (
   CONSTRAINT `fk_sms_order` FOREIGN KEY (`order_id`) REFERENCES `orders_tb` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sms_messages_ibfk_1` FOREIGN KEY (`panel_id`) REFERENCES `sms_panels` (`id`) ON DELETE CASCADE,
   CONSTRAINT `sms_messages_ibfk_2` FOREIGN KEY (`template_id`) REFERENCES `sms_templates` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=143 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=145 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1829,7 +1829,7 @@ CREATE TABLE `sms_templates` (
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `fk_sms_templates_category` (`category_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
