@@ -12,8 +12,8 @@
         LINK_UPDATE: 'update_link',
         LINK_DELETE: 'delete_link',
 
-        GET_PLATFORMS: 'get_platforms_for_branch',
         GET_LINKS: 'get_links_by_platform',
+        GET_BRANCHES: 'get_branches_without_platform_link',
 
         ASSIGN_CREATE: 'assign_link_to_branch',
         ASSIGN_DELETE: 'delete_assign'
@@ -282,210 +282,139 @@
     const assignForm = document.getElementById('assignForm');
 
     if (assignModal && assignForm) {
-
-        const branchSelect = document.getElementById('assignBranchId');
         const platformSelect = document.getElementById('assignPlatformId');
         const linkSelect = document.getElementById('assignSocialLinkId');
+        const branchSelect = document.getElementById('assignBranchIds');
+        const emptyBranchesEl = document.getElementById('assignBranchesEmpty');
         const submitBtn = document.getElementById('assignSubmitBtn');
 
         function resetSelect(select, placeholder) {
-
-            select.innerHTML = `<option value="">${placeholder}</option>`;
+            select.innerHTML = '';
+            const option = document.createElement('option');
+            option.value = '';
+            option.textContent = placeholder;
+            select.appendChild(option);
             select.disabled = true;
-
         }
 
         function fillSelect(select, items, placeholder, valueKey, textBuilder) {
-
-            select.innerHTML = `<option value="">${placeholder}</option>`;
-
+            resetSelect(select, placeholder);
             items.forEach(item => {
-
                 const option = document.createElement('option');
-
                 option.value = item[valueKey];
                 option.textContent = textBuilder(item);
-
                 select.appendChild(option);
+            });
+            select.disabled = items.length === 0;
+        }
 
+        function resetBranches() {
+            branchSelect.innerHTML = '';
+            branchSelect.disabled = true;
+            emptyBranchesEl.hidden = true;
+            submitBtn.disabled = true;
+        }
+
+        async function loadLinks(platformId) {
+            resetSelect(linkSelect, 'در حال بارگذاری لینک‌ها...');
+            const result = await Ajax.send(
+                TARGET,
+                OPERATION.GET_LINKS,
+                createFormData({ platform_id: platformId })
+            );
+
+            if (!result.success) {
+                resetSelect(linkSelect, 'دریافت لینک‌ها ناموفق بود.');
+                showError(result.message || 'خطا در دریافت لینک‌ها');
+                return;
+            }
+
+            fillSelect(
+                linkSelect,
+                result.data || [],
+                result.data && result.data.length ? 'لینک موردنظر را انتخاب کنید...' : 'برای این پلتفرم لینک فعالی ثبت نشده است.',
+                'id',
+                item => item.link_value
+            );
+        }
+
+        async function loadEligibleBranches(platformId) {
+            resetBranches();
+            const loadingOption = document.createElement('option');
+            loadingOption.textContent = 'در حال بارگذاری شعب واجد شرایط...';
+            loadingOption.disabled = true;
+            branchSelect.appendChild(loadingOption);
+
+            const result = await Ajax.send(
+                TARGET,
+                OPERATION.GET_BRANCHES,
+                createFormData({ platform_id: platformId })
+            );
+
+            if (!result.success) {
+                resetBranches();
+                showError(result.message || 'خطا در دریافت فهرست شعب');
+                return;
+            }
+
+            const branches = result.data || [];
+            branchSelect.innerHTML = '';
+            branches.forEach(branch => {
+                const option = document.createElement('option');
+                option.value = branch.id;
+                option.textContent = branch.branch_name;
+                branchSelect.appendChild(option);
             });
 
-            select.disabled = items.length === 0;
-
-        }
-
-        async function loadPlatforms(branchId) {
-
-            resetSelect(
-                platformSelect,
-                'در حال بارگذاری پلتفرم‌ها...'
-            );
-
-            resetSelect(
-                linkSelect,
-                'ابتدا پلتفرم را انتخاب کنید...'
-            );
-
-            const result = await Ajax.send(
-
-                TARGET,
-
-                OPERATION.GET_PLATFORMS,
-
-                createFormData({
-                    branch_id: branchId
-                })
-
-            );
-
-            if (!result.success) {
-
-                showError(result.message || 'خطا در دریافت پلتفرم‌ها');
-
-                return;
-
-            }
-
-            fillSelect(
-
-                platformSelect,
-
-                result.data || [],
-
-                'انتخاب کنید...',
-
-                'id',
-
-                item => item.name_fa || item.name_en
-
-            );
-
-        }
-
-        async function loadLinks(platformId, branchId) {
-
-            resetSelect(
-                linkSelect,
-                'در حال بارگذاری لینک‌ها...'
-            );
-
-            const result = await Ajax.send(
-
-                TARGET,
-
-                OPERATION.GET_LINKS,
-
-                createFormData({
-                    platform_id: platformId,
-                    branch_id: branchId
-                })
-
-            );
-
-            if (!result.success) {
-
-                showError(result.message || 'خطا در دریافت لینک‌ها');
-
-                return;
-
-            }
-
-            fillSelect(
-
-                linkSelect,
-
-                result.data || [],
-
-                'انتخاب کنید...',
-
-                'id',
-
-                item => item.link_value
-
-            );
-
+            branchSelect.disabled = branches.length === 0;
+            emptyBranchesEl.hidden = branches.length !== 0;
+            submitBtn.disabled = branches.length === 0;
         }
 
         assignModal.addEventListener('show.bs.modal', function () {
-
             assignForm.reset();
-
-            resetSelect(
-                platformSelect,
-                'ابتدا شعبه را انتخاب کنید...'
-            );
-
-            resetSelect(
-                linkSelect,
-                'ابتدا پلتفرم را انتخاب کنید...'
-            );
-
-        });
-
-        branchSelect.addEventListener('change', async function () {
-
-            if (!this.value) {
-
-                resetSelect(
-                    platformSelect,
-                    'ابتدا شعبه را انتخاب کنید...'
-                );
-
-                resetSelect(
-                    linkSelect,
-                    'ابتدا پلتفرم را انتخاب کنید...'
-                );
-
-                return;
-
-            }
-
-            await loadPlatforms(this.value);
-
+            resetSelect(linkSelect, 'ابتدا پلتفرم را انتخاب کنید...');
+            resetBranches();
         });
 
         platformSelect.addEventListener('change', async function () {
+            resetSelect(linkSelect, 'ابتدا پلتفرم را انتخاب کنید...');
+            resetBranches();
+            if (this.value) await loadLinks(this.value);
+        });
 
-            if (!this.value) {
-
-                resetSelect(
-                    linkSelect,
-                    'ابتدا پلتفرم را انتخاب کنید...'
-                );
-
-                return;
-
+        linkSelect.addEventListener('change', async function () {
+            resetBranches();
+            if (this.value && platformSelect.value) {
+                await loadEligibleBranches(platformSelect.value);
             }
+        });
 
-            await loadLinks(
-                this.value,
-                branchSelect.value
-            );
-
+        branchSelect.addEventListener('change', function () {
+            submitBtn.disabled = branchSelect.selectedOptions.length === 0;
         });
 
         assignForm.addEventListener('submit', async function (e) {
-
             e.preventDefault();
+            const selectedBranches = Array.from(branchSelect.selectedOptions)
+                .map(option => option.value)
+                .filter(Boolean);
+
+            if (!platformSelect.value || !linkSelect.value || selectedBranches.length === 0) {
+                showError('پلتفرم، لینک و حداقل یک شعبه را انتخاب کنید.');
+                return;
+            }
 
             submitBtn.disabled = true;
+            const formData = new FormData();
+            formData.append('_csrf_token', assignForm.querySelector('[name="_csrf_token"]').value);
+            formData.append('social_link_id', linkSelect.value);
+            selectedBranches.forEach(branchId => formData.append('branch_ids[]', branchId));
 
-            const result = await Ajax.send(
-
-                TARGET,
-
-                OPERATION.ASSIGN_CREATE,
-
-                createFormData(this)
-
-            );
-
+            const result = await Ajax.send(TARGET, OPERATION.ASSIGN_CREATE, formData);
             submitBtn.disabled = false;
-
             handleAjaxResult(result, assignModal);
-
         });
-
     }
 
     /*

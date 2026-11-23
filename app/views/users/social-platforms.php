@@ -334,57 +334,49 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 </div>
 
 
-<!-- مودال تخصیص لینک به شعبه -->
+<!-- مودال تخصیص یک لینک به چند شعبه -->
 <div class="modal fade" id="assignModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 id="assignModalTitle" class="modal-title">
-                    تخصیص لینک به شعبه
-                </h5> <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 id="assignModalTitle" class="modal-title">تخصیص لینک به چند شعبه</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
             </div>
-            <!-- اکشن فرم را خالی می‌گذاریم چون با جاوااسکریپت و Ajax کار می‌کنیم -->
             <form id="assignForm" method="post">
                 <div class="modal-body">
                     <input type="hidden" name="_csrf_token" value="<?= csrf_token() ?>">
-
-                    <!-- سلکتور ۱: انتخاب شعبه -->
                     <div class="mb-3">
-                        <label class="form-label">انتخاب شعبه</label>
-                        <select class="form-select" id="assignBranchId" name="branch_id" required>
-                            <option value="">انتخاب کنید...</option>
-                            <?php foreach ($branches as $branch): ?>
-                            <option value="<?= $branch['id'] ?>"><?= htmlspecialchars($branch['branch_name']) ?>
-                            </option>
+                        <label class="form-label" for="assignPlatformId">۱. انتخاب پلتفرم</label>
+                        <select class="form-select" id="assignPlatformId" name="platform_id" required>
+                            <option value="">ابتدا پلتفرم را انتخاب کنید...</option>
+                            <?php foreach ($platformsRows as $platform): ?>
+                                <?php if ((int)$platform['is_active'] === 1): ?>
+                                    <option value="<?= (int)$platform['id'] ?>"><?= htmlspecialchars($platform['name_fa']) ?></option>
+                                <?php endif; ?>
                             <?php endforeach; ?>
                         </select>
                     </div>
-
-                    <!-- سلکتور ۲: انتخاب پلتفرم -->
                     <div class="mb-3">
-                        <label class="form-label">انتخاب پلتفرم</label>
-                        <select class="form-select" id="assignPlatformId" name="platform_id" required disabled>
-                            <option value="">ابتدا شعبه را انتخاب کنید...</option>
-                        </select>
-                    </div>
-
-                    <!-- سلکتور ۳: انتخاب لینک مربوط به پلتفرم -->
-                    <div class="mb-3">
-                        <label class="form-label">انتخاب لینک</label>
+                        <label class="form-label" for="assignSocialLinkId">۲. انتخاب لینک</label>
                         <select class="form-select" id="assignSocialLinkId" name="social_link_id" required disabled>
                             <option value="">ابتدا پلتفرم را انتخاب کنید...</option>
                         </select>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="assignBranchIds">۳. انتخاب شعب (چند انتخابی)</label>
+                        <select class="form-select" id="assignBranchIds" name="branch_ids[]" multiple size="7" required disabled></select>
+                        <div class="form-text">فقط شعبی نمایش داده می‌شوند که هنوز برای این پلتفرم لینکی دریافت نکرده‌اند. برای انتخاب چند شعبه، کلید Ctrl (در ویندوز) یا Command (در مک) را نگه دارید.</div>
+                        <div id="assignBranchesEmpty" class="small text-muted mt-2" hidden>شعبه واجد شرایطی برای این پلتفرم باقی نمانده است.</div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button>
-                    <button type="submit" class="btn btn-primary" id="assignSubmitBtn">تخصیص لینک</button>
+                    <button type="submit" class="btn btn-primary" id="assignSubmitBtn" disabled>تخصیص لینک به شعب انتخاب‌شده</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
 
 <?php
 require_once BASE_PATH . '/app/views/includes/footer.php';

@@ -87,6 +87,11 @@ class SocialMediaController
             'permission' => self::PERMISSION, //'social.link.view',
         ],
 
+        'get_branches_without_platform_link' => [
+            'method'     => 'getBranchesWithoutPlatformLink',
+            'permission' => self::PERMISSION,
+        ],
+
         'create_link' => [
             'method'     => 'createLink',
             'permission' => self::PERMISSION, //'social.link.create',
@@ -202,18 +207,6 @@ class SocialMediaController
     private function getLinksByPlatform(): void
     {
         $platformId = $this->postInt('platform_id');
-        $branchId = $this->postInt('branch_id', false);
-
-        if ($platformId <= 0) {
-            json_response([
-                'success' => false,
-                'message' => 'پلتفرم انتخاب شده نامعتبر است.',
-            ], 422);
-        }
-
-        if ($branchId > 0) {
-            $this->assertAccessibleBranch($branchId);
-        }
 
         $platform = fetch_one("
             SELECT id, is_active
@@ -222,46 +215,71 @@ class SocialMediaController
             LIMIT 1
         ", [$platformId]);
 
-        if (!$platform) {
+        if (!$platform || (int)$platform['is_active'] !== 1) {
             json_response([
                 'success' => false,
-                'message' => 'پلتفرم مورد نظر یافت نشد.',
+                'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.',
             ], 404);
         }
 
-        $params = [$platformId];
-
-        $sql = "
-            SELECT 
-                sl.id,
-                sl.platform_id,
-                sl.link_value,
-                sl.is_active
+        $links = fetch_all("
+            SELECT sl.id, sl.platform_id, sl.link_value, sl.is_active
             FROM " . self::LINKS_TABLE . " sl
             WHERE sl.platform_id = ?
               AND sl.is_active = 1
-        ";
-
-        if ($branchId > 0) {
-            $sql .= "
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM " . self::ASSIGNMENTS_TABLE . " bs
-                    WHERE bs.branch_id = ?
-                      AND bs.social_link_id = sl.id
-                )
-            ";
-            $params[] = $branchId;
-        }
-
-        $sql .= " ORDER BY sl.id DESC";
-
-        $links = fetch_all($sql, $params);
+            ORDER BY sl.id DESC
+        ", [$platformId]);
 
         json_response([
             'success' => true,
             'data' => $links,
         ]);
+    }
+
+    private function getBranchesWithoutPlatformLink(): void
+    {
+        $platformId = $this->postInt('platform_id');
+
+        $platform = fetch_one("
+            SELECT id, is_active
+            FROM " . self::PLATFORMS_TABLE . "
+            WHERE id = ?
+            LIMIT 1
+        ", [$platformId]);
+
+        if (!$platform || (int)$platform['is_active'] !== 1) {
+            json_response([
+                'success' => false,
+                'message' => 'پلتفرم انتخاب شده نامعتبر یا غیرفعال است.',
+            ], 404);
+        }
+
+        $accessibleBranches = $this->getAccessibleBranches();
+        if (!$accessibleBranches) {
+            json_response(['success' => true, 'data' => []]);
+        }
+
+        $branchIds = array_values(array_unique(array_map(
+            static fn($branch) => (int)$branch['id'],
+            $accessibleBranches
+        )));
+        $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
+
+        $branches = fetch_all("
+            SELECT b.id, b.branch_name
+            FROM " . self::BRANCHES_TABLE . " b
+            WHERE b.id IN ($placeholders)
+              AND NOT EXISTS (
+                    SELECT 1
+                    FROM " . self::ASSIGNMENTS_TABLE . " bs
+                    INNER JOIN " . self::LINKS_TABLE . " sl ON sl.id = bs.social_link_id
+                    WHERE bs.branch_id = b.id
+                      AND sl.platform_id = ?
+              )
+            ORDER BY b.branch_name ASC
+        ", array_merge($branchIds, [$platformId]));
+
+        json_response(['success' => true, 'data' => $branches]);
     }
 
     private function createPlatform(): void
@@ -933,16 +951,29 @@ class SocialMediaController
 
     private function assignLinkToBranch(): void
     {
-        $branchId = $this->postInt('branch_id');
         $socialLinkId = $this->postInt('social_link_id');
+        $rawBranchIds = $_POST['branch_ids'] ?? [];
 
-        $this->assertAccessibleBranch($branchId);
+        // Backward compatibility with the former single-branch form.
+        if ((!is_array($rawBranchIds) || !$rawBranchIds) && isset($_POST['branch_id'])) {
+            $rawBranchIds = [$_POST['branch_id']];
+        }
+
+        if (!is_array($rawBranchIds) || !$rawBranchIds) {
+            json_response(['success' => false, 'message' => 'حداقل یک شعبه را انتخاب کنید.'], 422);
+        }
+
+        $branchIds = [];
+        foreach ($rawBranchIds as $rawBranchId) {
+            if (!is_scalar($rawBranchId) || !preg_match('/^\d+$/', (string)$rawBranchId) || (int)$rawBranchId <= 0) {
+                json_response(['success' => false, 'message' => 'فهرست شعب انتخاب‌شده نامعتبر است.'], 422);
+            }
+            $branchIds[] = (int)$rawBranchId;
+        }
+        $branchIds = array_values(array_unique($branchIds));
 
         $link = fetch_one("
-            SELECT 
-                sl.id,
-                sl.is_active,
-                sp.is_active AS platform_is_active
+            SELECT sl.id, sl.platform_id, sl.is_active, sp.is_active AS platform_is_active
             FROM " . self::LINKS_TABLE . " sl
             INNER JOIN " . self::PLATFORMS_TABLE . " sp ON sp.id = sl.platform_id
             WHERE sl.id = ?
@@ -950,56 +981,79 @@ class SocialMediaController
         ", [$socialLinkId]);
 
         if (!$link) {
-            json_response([
-                'success' => false,
-                'message' => 'لینک انتخاب شده یافت نشد.',
-            ], 404);
+            json_response(['success' => false, 'message' => 'لینک انتخاب شده یافت نشد.'], 404);
         }
-
         if ((int)$link['is_active'] !== 1 || (int)$link['platform_is_active'] !== 1) {
-            json_response([
-                'success' => false,
-                'message' => 'فقط لینک‌ها و پلتفرم‌های فعال قابل تخصیص هستند.',
-            ], 409);
+            json_response(['success' => false, 'message' => 'فقط لینک‌ها و پلتفرم‌های فعال قابل تخصیص هستند.'], 409);
         }
 
-        $exists = fetch_one("
-            SELECT 1
-            FROM " . self::ASSIGNMENTS_TABLE . "
-            WHERE branch_id = ? AND social_link_id = ?
-            LIMIT 1
-        ", [$branchId, $socialLinkId]);
+        foreach ($branchIds as $branchId) {
+            $this->assertAccessibleBranch($branchId);
+            $exists = fetch_one("
+                SELECT bs.social_link_id
+                FROM " . self::ASSIGNMENTS_TABLE . " bs
+                INNER JOIN " . self::LINKS_TABLE . " sl ON sl.id = bs.social_link_id
+                WHERE bs.branch_id = ? AND sl.platform_id = ?
+                LIMIT 1
+            ", [$branchId, (int)$link['platform_id']]);
 
-        if ($exists) {
-            json_response([
-                'success' => false,
-                'message' => 'این تخصیص قبلاً ثبت شده است.',
-            ], 409);
+            if ($exists) {
+                json_response([
+                    'success' => false,
+                    'message' => 'حداقل یکی از شعب انتخاب‌شده قبلاً برای این پلتفرم لینک دارد. فهرست شعب را به‌روزرسانی و دوباره تلاش کنید.',
+                ], 409);
+            }
         }
 
-        $result = execute_query("
-            INSERT INTO " . self::ASSIGNMENTS_TABLE . "
-                (branch_id, social_link_id)
-            VALUES (?, ?)
-        ", [$branchId, $socialLinkId]);
+        $this->mysqli->begin_transaction();
+        try {
+            foreach ($branchIds as $branchId) {
+                fetch_one("
+                    SELECT id FROM " . self::BRANCHES_TABLE . "
+                    WHERE id = ? FOR UPDATE
+                ", [$branchId]);
 
-        if (empty($result['success'])) {
-            throw new RuntimeException('تخصیص لینک به شعبه انجام نشد.');
+                $exists = fetch_one("
+                    SELECT bs.social_link_id
+                    FROM " . self::ASSIGNMENTS_TABLE . " bs
+                    INNER JOIN " . self::LINKS_TABLE . " sl ON sl.id = bs.social_link_id
+                    WHERE bs.branch_id = ? AND sl.platform_id = ?
+                    LIMIT 1
+                ", [$branchId, (int)$link['platform_id']]);
+
+                if ($exists) {
+                    throw new DomainException('یکی از شعب در همین فاصله برای این پلتفرم لینک دریافت کرده است. فهرست را به‌روزرسانی کنید.');
+                }
+
+                $result = execute_query("
+                    INSERT INTO " . self::ASSIGNMENTS_TABLE . " (branch_id, social_link_id)
+                    VALUES (?, ?)
+                ", [$branchId, $socialLinkId]);
+
+                if (empty($result['success'])) {
+                    throw new RuntimeException('ثبت تخصیص برای یکی از شعب انجام نشد.');
+                }
+            }
+            $this->mysqli->commit();
+        } catch (Throwable $e) {
+            $this->mysqli->rollback();
+            if ($e instanceof DomainException) {
+                json_response(['success' => false, 'message' => $e->getMessage()], 409);
+            }
+            throw $e;
         }
 
-        LogService::create(
-            'branch_social_links',
-            $branchId,
-            'تخصیص لینک به شعبه',
-            [
-                'branch_id'      => $branchId,
-                'social_link_id' => $socialLinkId
-            ]
-        );
+        foreach ($branchIds as $branchId) {
+            LogService::create('branch_social_links', $branchId, 'تخصیص لینک به شعبه', [
+                'branch_id' => $branchId,
+                'social_link_id' => $socialLinkId,
+            ]);
+        }
 
         json_response([
             'success' => true,
-            'message' => 'لینک با موفقیت به شعبه تخصیص داده شد.',
+            'message' => 'لینک با موفقیت به ' . count($branchIds) . ' شعبه تخصیص داده شد.',
+            'data' => ['assigned_count' => count($branchIds)],
         ], 201);
     }
 
