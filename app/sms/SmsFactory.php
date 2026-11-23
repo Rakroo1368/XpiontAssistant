@@ -446,9 +446,9 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
             c.age_group,
             c.organization_id,
             COALESCE(NULLIF(?, 0), c.customer_branch_id) AS customer_branch_id,
-            c.state_id,
+            c.region_id,
             o.organization_name,
-            s.state_name,
+            r.name AS region_name,
             b.id AS branch_id,
             branch_number,
             b.branch_name,
@@ -457,7 +457,7 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
             b.Full_Name
         FROM customers_tb c
         LEFT JOIN organizations o ON c.organization_id = o.id
-        LEFT JOIN states s ON c.state_id = s.id
+        LEFT JOIN regions r ON c.region_id = r.id
         LEFT JOIN branches b ON b.id = COALESCE(NULLIF(?, 0), c.customer_branch_id)
         WHERE c.id = ?
         LIMIT 1
@@ -479,8 +479,11 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
         'BranchName'         => $customer['branch_name'] ?? '',
         'Address'            => $customer['address'] ?? '',
         'BranchFullName'     => $customer['Full_Name'] ?? '',
-        'state_id'           => $customer['state_id'] ?? '',
-        'StateName'          => $customer['state_name'] ?? '',
+        'region_id'          => $customer['region_id'] ?? '',
+        'RegionName'         => $customer['region_name'] ?? '',
+        // نام‌های قدیمی برای سازگاری با قالب‌های موجود
+        'state_id'           => $customer['region_id'] ?? '',
+        'StateName'          => $customer['region_name'] ?? '',
     ];
     /*
 |--------------------------------------------------------------------------
