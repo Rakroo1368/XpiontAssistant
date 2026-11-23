@@ -9,7 +9,8 @@
         table.dataset.tableToolsReady = "1";
         const tbody = table.tBodies[0];
         let page = 1, pageSize = DEFAULT_PAGE_SIZE, query = "";
-        const host = table.closest(".table-responsive") || table.parentElement;
+        const responsive = table.closest(".table-responsive");
+        const host = responsive ? responsive.parentElement : table.parentElement;
 
         const controls = document.createElement("div");
         controls.className = "d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 border-bottom";
@@ -47,9 +48,9 @@
         const pageLabel = document.createElement("small"); pageLabel.className = "text-muted";
         const next = document.createElement("button"); next.type = "button"; next.className = "btn btn-outline-secondary btn-sm"; next.textContent = "بعدی";
         pager.append(prev, pageLabel, next); footer.append(info, pager);
-        host.insertBefore(controls, table);
-        if (table.parentElement === host) host.appendChild(footer);
-        else table.parentElement.insertBefore(footer, table.nextSibling);
+        const tableContainer = responsive || table;
+        host.insertBefore(controls, tableContainer);
+        host.insertBefore(footer, tableContainer.nextSibling);
 
         function render() {
             const rows = Array.from(tbody.rows).filter(row => !row.hasAttribute("data-table-empty-state"));
