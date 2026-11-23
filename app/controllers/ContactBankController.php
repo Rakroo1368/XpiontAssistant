@@ -34,7 +34,7 @@ final class ContactBankController
             ) ?: [];
 
             $smsAccounts = fetch_all(
-                "SELECT spa.id, spa.account_name, sp.panel_name
+                "SELECT spa.id, spa.account_name, spa.balance, sp.panel_name
                  FROM branch_sms_accounts bsa
                  INNER JOIN sms_panel_accounts spa ON spa.id=bsa.sms_account_id
                  INNER JOIN sms_panels sp ON sp.id=spa.panel_id
