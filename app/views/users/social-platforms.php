@@ -18,7 +18,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="socialPlatformsTable" data-table-tools class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>#</th>
@@ -94,7 +94,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="socialLinksTable" data-table-tools class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>#</th>
@@ -188,7 +188,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="socialAssignmentsTable" data-table-tools class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th>#</th>
@@ -394,6 +394,7 @@ require_once BASE_PATH . '/app/views/includes/footer.php';
 
 <script src="<?= BASE_URL ?>build/js/tom-select.complete.min.js"></script>
 
+<script src="<?= BASE_URL ?>build/js/components/table-tools.js"></script>
 <script src="<?= BASE_URL ?>build/js/pages/social-platforms.js"></script>
 
 
@@ -410,25 +411,13 @@ const filterPlatform = createSearchSelect(
 
 
 filterPlatform.on('change', value => {
-
-    document.querySelectorAll('tr[data-platform]').forEach(row => {
-
-        row.style.display = !value || row.dataset.platform === value ?
-            '' :
-            'none';
-
-    });
-
+    window.TableTools?.setFilter('#socialLinksTable', row =>
+        !value || row.dataset.platform === value
+    );
 });
 filterBranch.on('change', value => {
-
-    document.querySelectorAll('tr[data-branch]').forEach(row => {
-
-        row.style.display = !value || row.dataset.branch === value ?
-            '' :
-            'none';
-
-    });
-
+    window.TableTools?.setFilter('#socialAssignmentsTable', row =>
+        !value || row.dataset.branch === value
+    );
 });
 </script>

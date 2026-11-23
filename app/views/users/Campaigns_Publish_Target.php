@@ -27,7 +27,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                 <div class="table-responsive">
 
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="campaignsTable" data-table-tools class="table table-hover align-middle mb-0">
 
                         <thead class="table-light">
 
@@ -186,7 +186,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                 <div class="table-responsive">
 
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="publishTargetsTable" data-table-tools class="table table-hover align-middle mb-0">
 
                         <thead class="table-light">
 
@@ -575,4 +575,5 @@ require_once BASE_PATH . '/app/views/includes/footer.php';
 
 <script src="<?= BASE_URL ?>build/js/tom-select.complete.min.js"></script>
 
+<script src="<?= BASE_URL ?>build/js/components/table-tools.js"></script>
 <script src="<?= BASE_URL ?>build/js/pages/Campaigns_Publish_Target.js"></script>

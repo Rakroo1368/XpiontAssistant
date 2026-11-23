@@ -154,7 +154,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             <h5 class="card-title h6 fw-bold">آخرین کلیک‌های ثبت‌شده</h5>
         </div>
         <div class="table-responsive">
-            <table class="table align-middle mb-0 table-hover">
+            <table id="recentClicksTable" data-table-tools class="table align-middle mb-0 table-hover">
                 <thead class="table-light">
                     <tr>
                         <th>#</th>
@@ -185,7 +185,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">هیچ کلیکی برای این موجودیت ثبت نشده است.
+                            <td colspan="9" class="text-center py-4 text-muted" data-table-empty-state>هیچ کلیکی برای این موجودیت ثبت نشده است.
                             </td>
                         </tr>
                     <?php endif; ?>
@@ -196,6 +196,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
 </div>
 <!-- اسکریپت Chart.js ابتدا لود شود -->
+<script src="<?= BASE_URL ?>build/js/components/table-tools.js"></script>
 <script src="<?= BASE_URL ?>build/js/chart.js"></script>
 
 <!-- سپس داده‌ها در آبجکت ویندوز قرار گیرند -->
