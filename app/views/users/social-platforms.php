@@ -336,7 +336,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
 <!-- مودال تخصیص یک لینک به چند شعبه -->
 <div class="modal fade" id="assignModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 id="assignModalTitle" class="modal-title">تخصیص لینک به چند شعبه</h5>
