@@ -189,3 +189,144 @@
     line-height: 1.8;
     margin-top: 6px;
 }
+
+
+/* Contact SMS modal searchable store selector */
+#contactSmsModal .sms-phone-body {
+    overflow: visible;
+    max-height: none;
+}
+
+#contactSmsModal .searchable-select {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    z-index: 2;
+}
+
+#contactSmsModal .searchable-select-input-wrapper {
+    position: relative;
+    display: block;
+    width: 100%;
+}
+
+#contactSmsModal .searchable-select-input {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px 8px 40px;
+    text-align: right;
+    direction: rtl;
+    box-sizing: border-box;
+}
+
+#contactSmsModal .searchable-select-clear {
+    position: absolute;
+    left: 8px;
+    right: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 3;
+}
+
+#contactSmsModal .searchable-select-clear:hover {
+    color: #dc3545;
+    background: #fff1f2;
+}
+
+#contactSmsModal .searchable-select-dropdown {
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    left: 0;
+    z-index: 1090;
+    display: none;
+    width: 100%;
+    max-height: 250px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .2);
+    direction: rtl;
+    text-align: right;
+}
+
+#contactSmsModal .searchable-select-option {
+    display: block;
+    width: 100%;
+    padding: 10px 13px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.7;
+    text-align: right;
+    white-space: normal;
+    cursor: pointer;
+}
+
+#contactSmsModal .searchable-select-option:last-child {
+    border-bottom: 0;
+}
+
+#contactSmsModal .searchable-select-option:hover,
+#contactSmsModal .searchable-select-option.selected,
+#contactSmsModal .searchable-select-option.active {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+#contactSmsModal .searchable-select-empty {
+    padding: 12px;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+#contactSmsModal .sms-account-item {
+    gap: 12px;
+}
+
+#contactSmsModal .sms-account-details {
+    min-width: 0;
+    flex: 1;
+}
+
+#contactSmsModal .sms-account-balance {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity .2s ease;
+}
+
+#contactSmsModal .sms-account-balance.loading {
+    opacity: .55;
+    pointer-events: none;
+}
+
+#contactSmsModal .sms-account-list {
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+#contactSmsModal .sms-template-list {
+    max-height: 230px;
+    overflow-y: auto;
+}
