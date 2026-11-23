@@ -40,6 +40,7 @@ final class ContactBankController
                  INNER JOIN sms_panels sp ON sp.id=spa.panel_id
                  WHERE bsa.branch_id=? AND bsa.is_active=1
                    AND spa.is_active=1 AND sp.is_active=1
+                   AND EXISTS (SELECT 1 FROM sms_numbers sn WHERE sn.panel_id=sp.id AND sn.is_active=1)
                  ORDER BY sp.panel_name, spa.account_name",
                 [$loggedBranchId]
             ) ?: [];
@@ -386,9 +387,9 @@ final class ContactBankController
              FROM branch_sms_accounts bsa
              INNER JOIN sms_panel_accounts spa ON spa.id=bsa.sms_account_id
              INNER JOIN sms_panels sp ON sp.id=spa.panel_id
-             INNER JOIN sms_numbers sn ON sn.panel_id=sp.id AND sn.is_active=1
              WHERE spa.id=? AND bsa.branch_id=? AND bsa.is_active=1
                AND spa.is_active=1 AND sp.is_active=1
+               AND EXISTS (SELECT 1 FROM sms_numbers sn WHERE sn.panel_id=sp.id AND sn.is_active=1)
              LIMIT 1",
             [$smsAccountId, $loggedBranchId]
         );
@@ -509,11 +510,12 @@ final class ContactBankController
 
         $cityStore = null;
         if ($cityId !== null) {
+            $storeRegionId = $this->loggedBranchRegionId();
             $cityStore = fetch_one(
                 "SELECT id FROM branches
                  WHERE is_active=1 AND region_id=? AND city_id=?
                  ORDER BY id ASC LIMIT 1",
-                [$regionId, $cityId]
+                [$storeRegionId, $cityId]
             );
         }
         $customerBranchId = $cityStore ? (int)$cityStore['id'] : null;
