@@ -44,6 +44,34 @@ $parts = array_values(
 
 // if (str_starts_with($uri, '')) {
 switch ($uri) {
+    case 'contracts':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->index();
+        break;
+    case 'contracts/store':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->store();
+        break;
+    case 'contracts/update':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->update();
+        break;
+    case 'contracts/renew':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->renew();
+        break;
+    case 'contracts/status':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->status();
+        break;
+    case 'contracts/followup':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->followup();
+        break;
+    case 'contracts/comment':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->comment();
+        break;
     case 'contact-bank':
         require_once BASE_PATH . '/app/controllers/ContactBankController.php';
         (new ContactBankController($mysqli))->index();

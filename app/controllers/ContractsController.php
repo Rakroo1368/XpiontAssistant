@@ -1,0 +1,346 @@
+<?php
+declare(strict_types=1);
+
+require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
+
+final class ContractsController
+{
+    private mysqli $db;
+
+    private const STATUSES = [
+        'no_action' => 'بدون اقدام',
+        'initial_negotiations' => 'مذاکرات اولیه',
+        'contract_draft' => 'پیش‌نویس قرارداد',
+        'awaiting_management_approval' => 'در انتظار تایید مدیران',
+        'awaiting_organization_signature' => 'در انتظار امضای سازمان',
+        'awaiting_company_signature' => 'در انتظار امضای شرکت',
+        'active' => 'قرارداد فعال',
+        'renewing' => 'درحال تمدید',
+    ];
+
+    public function __construct(mysqli $mysqli) { $this->db = $mysqli; }
+
+    private function guard(string|array $permissions): void
+    {
+        require_login();
+        abort_if_cannot($permissions);
+    }
+
+    private function csrf(): void { verify_csrf(); }
+    private function userId(): int { return (int)($_SESSION['user_id'] ?? 0); }
+
+    private function rows(string $sql, string $types = '', array $params = []): array
+    {
+        if ($types === '') return fetch_all($sql);
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException($this->db->error);
+        $bind = [$types];
+        foreach ($params as $i => &$value) $bind[] = &$value;
+        call_user_func_array([$stmt, 'bind_param'], $bind);
+        unset($value);
+        if (!$stmt->execute()) throw new RuntimeException($stmt->error);
+        $result = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $result;
+    }
+
+    private function one(string $sql, string $types = '', array $params = []): ?array
+    {
+        return $this->rows($sql, $types, $params)[0] ?? null;
+    }
+
+    private function execute(string $sql, string $types = '', array $params = []): int
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException($this->db->error);
+        if ($types !== '') {
+            $bind = [$types];
+            foreach ($params as $i => &$value) $bind[] = &$value;
+            call_user_func_array([$stmt, 'bind_param'], $bind);
+            unset($value);
+        }
+        if (!$stmt->execute()) throw new RuntimeException($stmt->error);
+        $id = $stmt->insert_id;
+        $stmt->close();
+        return (int)$id;
+    }
+
+    private function redirect(string $url = '/contracts'): never
+    {
+        header('Location: ' . $url);
+        exit;
+    }
+
+    private function flash(string $type, string $message, string $url = '/contracts'): never
+    {
+        set_flash($type, $message);
+        $this->redirect($url);
+    }
+
+    private function normalizeDigits(string $value): string
+    {
+        return strtr(trim($value), [
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9'
+        ]);
+    }
+
+    private function jalaliToSqlDate(?string $value, bool $required = false): ?string
+    {
+        $value = $this->normalizeDigits((string)$value);
+        if ($value === '') {
+            if ($required) throw new InvalidArgumentException('تاریخ شروع و پایان قرارداد را انتخاب کنید.');
+            return null;
+        }
+        $parts = preg_split('~[/-]~', $value);
+        if (count($parts) !== 3 || !checkdate((int)$parts[1], (int)$parts[2], (int)$parts[0])) {
+            throw new InvalidArgumentException('قالب تاریخ شمسی معتبر نیست.');
+        }
+        $gregorian = jalali_to_gregorian((int)$parts[0], (int)$parts[1], (int)$parts[2], '-');
+        $date = (string)$gregorian;
+        if (!preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $date)) {
+            throw new InvalidArgumentException('تبدیل تاریخ شمسی انجام نشد.');
+        }
+        return sprintf('%04d-%02d-%02d', ...array_map('intval', explode('-', $date)));
+    }
+
+    private function sqlDateToJalali(?string $value): string
+    {
+        if (!$value) return '';
+        $parts = explode('-', substr($value, 0, 10));
+        if (count($parts) !== 3) return '';
+        return gregorian_to_jalali((int)$parts[0], (int)$parts[1], (int)$parts[2], '/');
+    }
+
+    private function readForm(): array
+    {
+        $name = trim((string)($_POST['organization_name'] ?? ''));
+        if ($name === '') throw new InvalidArgumentException('نام سازمان را وارد کنید.');
+        $status = (string)($_POST['status'] ?? 'no_action');
+        if (!isset(self::STATUSES[$status])) throw new InvalidArgumentException('وضعیت قرارداد معتبر نیست.');
+        $start = $this->jalaliToSqlDate($_POST['start_date'] ?? '', false);
+        $end = $this->jalaliToSqlDate($_POST['end_date'] ?? '', false);
+        if ($start && $end && $end < $start) throw new InvalidArgumentException('تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.');
+        $staff = trim((string)($_POST['staff_count'] ?? ''));
+        if ($staff !== '' && (!ctype_digit($staff) || (int)$staff < 0)) throw new InvalidArgumentException('تعداد پرسنل باید عدد معتبر باشد.');
+        return [
+            'organization_name' => $name,
+            'visit_address' => trim((string)($_POST['visit_address'] ?? '')),
+            'staff_count' => $staff === '' ? null : (int)$staff,
+            'has_showroom' => isset($_POST['has_showroom']) ? 1 : 0,
+            'status' => $status,
+            'contract_terms' => trim((string)($_POST['contract_terms'] ?? '')),
+            'purchase_process' => (string)($_POST['purchase_process'] ?? ''),
+            'start_date' => $start,
+            'end_date' => $end,
+        ];
+    }
+
+    private function contactsFromPost(): array
+    {
+        $roles = $_POST['contact_role'] ?? [];
+        $names = $_POST['contact_name'] ?? [];
+        $phones = $_POST['contact_phone'] ?? [];
+        if (!is_array($roles) || !is_array($names) || !is_array($phones)) return [];
+        $contacts = [];
+        foreach ($roles as $i => $role) {
+            $role = trim((string)$role);
+            $name = trim((string)($names[$i] ?? ''));
+            $phone = trim((string)($phones[$i] ?? ''));
+            if ($role === '' && $name === '' && $phone === '') continue;
+            if ($role === '') throw new InvalidArgumentException('عنوان سمت هر فرد مرتبط را وارد کنید.');
+            $contacts[] = ['contact_role'=>$role, 'full_name'=>$name, 'phone'=>$phone, 'sort_order'=>count($contacts)];
+        }
+        return $contacts;
+    }
+
+    private function saveContacts(int $contractId, array $contacts): void
+    {
+        $this->execute('DELETE FROM contract_contacts WHERE contract_id=?', 'i', [$contractId]);
+        foreach ($contacts as $contact) {
+            $this->execute(
+                'INSERT INTO contract_contacts (contract_id, contact_role, full_name, phone, sort_order) VALUES (?, ?, ?, ?, ?)',
+                'isssi',
+                [$contractId, $contact['contact_role'], $contact['full_name'], $contact['phone'], $contact['sort_order']]
+            );
+        }
+    }
+
+    private function uploadPhotos(int $contractId): void
+    {
+        if (empty($_FILES['contract_photos']) || !is_array($_FILES['contract_photos']['name'] ?? null)) return;
+        $baseDir = BASE_PATH . '/storage/uploads/contracts/' . $contractId;
+        if (!is_dir($baseDir) && !mkdir($baseDir, 0750, true) && !is_dir($baseDir)) {
+            throw new RuntimeException('ساخت پوشه تصاویر قرارداد ناموفق بود.');
+        }
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $allowed = ['image/jpeg'=>'jpg', 'image/png'=>'png', 'image/webp'=>'webp'];
+        foreach ($_FILES['contract_photos']['name'] as $i => $original) {
+            $error = (int)($_FILES['contract_photos']['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($error === UPLOAD_ERR_NO_FILE) continue;
+            if ($error !== UPLOAD_ERR_OK) throw new RuntimeException('بارگذاری یکی از تصاویر با خطا مواجه شد.');
+            $tmp = (string)($_FILES['contract_photos']['tmp_name'][$i] ?? '');
+            $size = (int)($_FILES['contract_photos']['size'][$i] ?? 0);
+            if ($size < 1 || $size > 8 * 1024 * 1024) throw new InvalidArgumentException('حجم هر تصویر باید حداکثر ۸ مگابایت باشد.');
+            $mime = $finfo->file($tmp);
+            if (!isset($allowed[$mime])) throw new InvalidArgumentException('فقط تصاویر JPG، PNG و WEBP قابل بارگذاری هستند.');
+            $filename = bin2hex(random_bytes(18)) . '.' . $allowed[$mime];
+            if (!move_uploaded_file($tmp, $baseDir . '/' . $filename)) throw new RuntimeException('ذخیره یکی از تصاویر ناموفق بود.');
+            $relative = '/storage/uploads/contracts/' . $contractId . '/' . $filename;
+            $this->execute(
+                'INSERT INTO contract_photos (contract_id, file_path, original_name, mime_type, file_size, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)',
+                'isssii',
+                [$contractId, $relative, basename((string)$original), $mime, $size, $this->userId()]
+            );
+        }
+    }
+
+    private function loadContract(int $id): ?array
+    {
+        $contract = $this->one('SELECT c.*, u.full_name AS creator_name FROM contracts c LEFT JOIN users u ON u.id=c.created_by WHERE c.id=? LIMIT 1', 'i', [$id]);
+        if (!$contract) return null;
+        $contract['contacts'] = $this->rows('SELECT * FROM contract_contacts WHERE contract_id=? ORDER BY sort_order, id', 'i', [$id]);
+        $contract['photos'] = $this->rows('SELECT * FROM contract_photos WHERE contract_id=? ORDER BY id DESC', 'i', [$id]);
+        $contract['followups'] = $this->rows('SELECT f.*, u.full_name, r.role_name, r.role_slug FROM contract_followups f LEFT JOIN users u ON u.id=f.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE f.contract_id=? ORDER BY f.id DESC', 'i', [$id]);
+        $contract['comments'] = $this->rows('SELECT c.*, u.full_name, r.role_name, r.role_slug FROM contract_comments c LEFT JOIN users u ON u.id=c.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE c.contract_id=? ORDER BY c.id DESC', 'i', [$id]);
+        $contract['renewals'] = $this->rows('SELECT cr.*, u.full_name FROM contract_renewals cr LEFT JOIN users u ON u.id=cr.renewed_by WHERE cr.contract_id=? ORDER BY cr.renewal_no DESC', 'i', [$id]);
+        return $contract;
+    }
+
+    public function index(): void
+    {
+        $this->guard(['view_contracts', 'manage_contracts']);
+        $user_info = current_user();
+        $canManage = can('manage_contracts');
+        $contracts = $this->rows(
+            'SELECT c.id, c.organization_name, c.status, c.staff_count, c.has_showroom, c.start_date, c.end_date, c.updated_at FROM contracts c ORDER BY c.updated_at DESC, c.id DESC'
+        );
+        $contract = null;
+        $id = (int)($_GET['id'] ?? 0);
+        if ($id > 0) $contract = $this->loadContract($id);
+        $isCreate = isset($_GET['new']) && $canManage;
+        $flash = get_flash();
+        $NAV = 'مدیریت قراردادها';
+        include BASE_PATH . '/app/views/contracts/index.php';
+    }
+
+    public function store(): void
+    {
+        $this->guard('manage_contracts'); $this->csrf();
+        try {
+            $data = $this->readForm();
+            $contacts = $this->contactsFromPost();
+            $this->db->begin_transaction();
+            $id = $this->execute(
+                'INSERT INTO contracts (organization_name, visit_address, staff_count, has_showroom, status, contract_terms, purchase_process, start_date, end_date, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'ssiisssssii',
+                [$data['organization_name'], $data['visit_address'], $data['staff_count'], $data['has_showroom'], $data['status'], $data['contract_terms'], $data['purchase_process'], $data['start_date'], $data['end_date'], $this->userId(), $this->userId()]
+            );
+            $this->saveContacts($id, $contacts);
+            $this->uploadPhotos($id);
+            $this->db->commit();
+            $this->flash('success', 'پرونده قرارداد سازمان ثبت شد.', '/contracts?id=' . $id);
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            error_log('[ContractsController::store] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'ثبت قرارداد انجام نشد. نام سازمان ممکن است قبلاً ثبت شده باشد.';
+            $this->flash('error', $message, '/contracts?new=1');
+        }
+    }
+
+    public function update(): void
+    {
+        $this->guard('manage_contracts'); $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        try {
+            if ($id < 1 || !$this->loadContract($id)) throw new InvalidArgumentException('پرونده قرارداد پیدا نشد.');
+            $data = $this->readForm();
+            $contacts = $this->contactsFromPost();
+            $this->db->begin_transaction();
+            $this->execute(
+                'UPDATE contracts SET organization_name=?, visit_address=?, staff_count=?, has_showroom=?, status=?, contract_terms=?, purchase_process=?, start_date=?, end_date=?, updated_by=? WHERE id=?',
+                'ssiisssssii',
+                [$data['organization_name'], $data['visit_address'], $data['staff_count'], $data['has_showroom'], $data['status'], $data['contract_terms'], $data['purchase_process'], $data['start_date'], $data['end_date'], $this->userId(), $id]
+            );
+            $this->saveContacts($id, $contacts);
+            $this->uploadPhotos($id);
+            $this->db->commit();
+            $this->flash('success', 'اطلاعات قرارداد به‌روزرسانی شد.', '/contracts?id=' . $id);
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            error_log('[ContractsController::update] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'ویرایش قرارداد انجام نشد؛ ممکن است نام سازمان تکراری باشد.';
+            $this->flash('error', $message, '/contracts?id=' . $id);
+        }
+    }
+
+    public function renew(): void
+    {
+        $this->guard('manage_contracts'); $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        try {
+            $old = $this->loadContract($id);
+            if (!$old) throw new InvalidArgumentException('پرونده قرارداد پیدا نشد.');
+            $data = $this->readForm();
+            $contacts = $this->contactsFromPost();
+            if (!$data['start_date'] || !$data['end_date']) throw new InvalidArgumentException('برای دوره تمدید، تاریخ شروع و پایان الزامی است.');
+            $snapshot = [
+                'contract' => array_intersect_key($old, array_flip(['organization_name','visit_address','staff_count','has_showroom','status','contract_terms','purchase_process','start_date','end_date'])),
+                'contacts' => $old['contacts'],
+                'photos' => $old['photos'],
+            ];
+            $next = (int)($this->one('SELECT COALESCE(MAX(renewal_no),0)+1 AS next_no FROM contract_renewals WHERE contract_id=?', 'i', [$id])['next_no'] ?? 1);
+            $this->db->begin_transaction();
+            $this->execute(
+                'INSERT INTO contract_renewals (contract_id, renewal_no, snapshot_json, old_start_date, old_end_date, new_start_date, new_end_date, change_summary, renewed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'iissssssi',
+                [$id, $next, json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $old['start_date'], $old['end_date'], $data['start_date'], $data['end_date'], trim((string)($_POST['change_summary'] ?? '')), $this->userId()]
+            );
+            $this->execute(
+                'UPDATE contracts SET organization_name=?, visit_address=?, staff_count=?, has_showroom=?, status=?, contract_terms=?, purchase_process=?, start_date=?, end_date=?, updated_by=? WHERE id=?',
+                'ssiisssssii',
+                [$data['organization_name'], $data['visit_address'], $data['staff_count'], $data['has_showroom'], $data['status'], $data['contract_terms'], $data['purchase_process'], $data['start_date'], $data['end_date'], $this->userId(), $id]
+            );
+            $this->saveContacts($id, $contacts);
+            $this->uploadPhotos($id);
+            $this->db->commit();
+            $this->flash('success', 'تمدید ثبت شد و نسخه کامل قرارداد قبلی در تاریخچه نگهداری شد.', '/contracts?id=' . $id);
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            error_log('[ContractsController::renew] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'ثبت تمدید انجام نشد.';
+            $this->flash('error', $message, '/contracts?id=' . $id);
+        }
+    }
+
+    public function status(): void
+    {
+        $this->guard('manage_contracts'); $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        $status = (string)($_POST['status'] ?? '');
+        if (!isset(self::STATUSES[$status])) $this->flash('error', 'وضعیت انتخاب‌شده معتبر نیست.', '/contracts?id=' . $id);
+        $this->execute('UPDATE contracts SET status=?, updated_by=? WHERE id=?', 'sii', [$status, $this->userId(), $id]);
+        $this->flash('success', 'وضعیت قرارداد تغییر کرد.', '/contracts?id=' . $id);
+    }
+
+    public function followup(): void
+    {
+        $this->guard(['view_contracts', 'manage_contracts']); $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        $report = trim((string)($_POST['report'] ?? ''));
+        if ($report === '') $this->flash('error', 'متن گزارش پیگیری را وارد کنید.', '/contracts?id=' . $id);
+        $date = $this->jalaliToSqlDate($_POST['visit_date'] ?? '', false);
+        $this->execute('INSERT INTO contract_followups (contract_id, user_id, visit_date, report) VALUES (?, ?, ?, ?)', 'iiss', [$id, $this->userId(), $date, $report]);
+        $this->flash('success', 'گزارش پیگیری ثبت شد.', '/contracts?id=' . $id);
+    }
+
+    public function comment(): void
+    {
+        $this->guard(['view_contracts', 'manage_contracts']); $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        $comment = trim((string)($_POST['comment_text'] ?? ''));
+        if ($comment === '') $this->flash('error', 'متن نظر را وارد کنید.', '/contracts?id=' . $id);
+        $this->execute('INSERT INTO contract_comments (contract_id, user_id, comment_text) VALUES (?, ?, ?)', 'iis', [$id, $this->userId(), $comment]);
+        $this->flash('success', 'نظر ثبت شد.', '/contracts?id=' . $id);
+    }
+}

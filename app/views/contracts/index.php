@@ -1,0 +1,155 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+function contract_h($value): string { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+$contractStatuses = [
+    'no_action'=>'بدون اقدام',
+    'initial_negotiations'=>'مذاکرات اولیه',
+    'contract_draft'=>'پیش‌نویس قرارداد',
+    'awaiting_management_approval'=>'در انتظار تایید مدیران',
+    'awaiting_organization_signature'=>'در انتظار امضای سازمان',
+    'awaiting_company_signature'=>'در انتظار امضای شرکت',
+    'active'=>'قرارداد فعال',
+    'renewing'=>'درحال تمدید'
+];
+$mode = (string)($_GET['mode'] ?? '');
+$isForm = $isCreate || in_array($mode, ['edit','renew'], true);
+$editing = $mode === 'edit' && $contract;
+$renewing = $mode === 'renew' && $contract;
+$formData = $contract ?: [
+    'organization_name'=>'','visit_address'=>'','staff_count'=>'','has_showroom'=>0,
+    'status'=>'no_action','contract_terms'=>'','purchase_process'=>'','start_date'=>null,'end_date'=>null,
+    'contacts'=>[],'photos'=>[]
+];
+$contractId = (int)($contract['id'] ?? 0);
+$csrf = $_SESSION['_csrf_token'] ?? '';
+?>
+<style>
+.contract-page{direction:rtl}.contract-hero{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px;margin-bottom:18px}.contract-hero h2{margin:0 0 6px}.contract-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:16px}.contract-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.contract-page label{display:block;font-weight:600;margin-bottom:6px}.contract-page input,.contract-page select,.contract-page textarea{width:100%;border:1px solid #ced4da;border-radius:7px;padding:9px;background:#fff}.contract-page textarea{min-height:100px}.contract-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.contract-btn{display:inline-block;padding:8px 14px;border-radius:7px;border:0;text-decoration:none;cursor:pointer;background:#1769aa;color:#fff}.contract-btn.secondary{background:#667085}.contract-btn.success{background:#198754}.contract-btn.warning{background:#b7791f}.contract-table{width:100%;border-collapse:collapse}.contract-table th,.contract-table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:middle}.contract-status{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef2ff;color:#3445a3;font-size:12px}.contract-contact-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin:8px 0}.contract-photos{display:flex;gap:10px;flex-wrap:wrap}.contract-photos img{width:150px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #ddd}.contract-entry{border:1px solid #e5e7eb;border-radius:9px;padding:12px;margin:10px 0}.contract-meta{color:#667085;font-size:12px}.contract-comment{border-right:3px solid #98a2b3;padding:8px 12px;margin:10px 0;background:#f8fafc;border-radius:6px}.contract-page .ck-editor{width:100%}@media(max-width:700px){.contract-contact-row{grid-template-columns:1fr}.contract-hero{align-items:flex-start;gap:10px;flex-direction:column}}
+</style>
+<div class="contract-page">
+    <div class="contract-hero">
+        <div><h2>مدیریت قراردادها</h2><div class="contract-meta">ثبت سازمان‌ها، پیگیری مذاکرات، قراردادهای جاری و تاریخچه تمدید</div></div>
+        <?php if ($canManage): ?><a class="contract-btn" href="/contracts?new=1"><i class="fa fa-plus"></i> ثبت سازمان جدید</a><?php endif; ?>
+    </div>
+
+    <?php if (!empty($flash)): ?>
+        <div class="alert alert-<?= contract_h($flash['type']==='success'?'success':($flash['type']==='warning'?'warning':'danger')) ?>"><?= contract_h($flash['message']) ?></div>
+    <?php endif; ?>
+
+    <?php if ($isForm): ?>
+        <?php if (!$canManage): ?><div class="alert alert-danger">شما مجوز مدیریت قراردادها را ندارید.</div>
+        <?php else: ?>
+        <div class="contract-card">
+            <h3><?= $renewing ? 'ثبت تمدید و ایجاد نسخه جدید' : ($editing ? 'ویرایش اطلاعات قرارداد' : 'ثبت سازمان و قرارداد') ?></h3>
+            <?php
+                $formAction = $renewing ? '/contracts/renew' : ($editing ? '/contracts/update' : '/contracts/store');
+                $startValue = $renewing ? '' : $this->sqlDateToJalali($formData['start_date'] ?? null);
+                $endValue = $renewing ? '' : $this->sqlDateToJalali($formData['end_date'] ?? null);
+            ?>
+            <form method="post" action="<?= $formAction ?>" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                <?php if ($contractId): ?><input type="hidden" name="contract_id" value="<?= $contractId ?>"><?php endif; ?>
+                <div class="contract-grid">
+                    <div><label>نام سازمان</label><input name="organization_name" required maxlength="190" value="<?= contract_h($formData['organization_name']) ?>"></div>
+                    <div><label>تعداد پرسنل / اعضا</label><input type="number" min="0" name="staff_count" value="<?= contract_h($formData['staff_count']) ?>"></div>
+                    <div><label>وضعیت قرارداد</label><select name="status"><?php foreach($contractStatuses as $key=>$label): ?><option value="<?= $key ?>" <?= ($formData['status']??'no_action')===$key?'selected':'' ?>><?= $label ?></option><?php endforeach; ?></select></div>
+                    <div><label>تاریخ شروع قرارداد (شمسی)</label><input name="start_date" data-jdp autocomplete="off" placeholder="۱۴۰۵/۰۹/۰۱" value="<?= contract_h($startValue) ?>" <?= $renewing?'required':'' ?>></div>
+                    <div><label>تاریخ پایان قرارداد (شمسی)</label><input name="end_date" data-jdp autocomplete="off" placeholder="۱۴۰۶/۰۸/۳۰" value="<?= contract_h($endValue) ?>" <?= $renewing?'required':'' ?>></div>
+                    <div style="display:flex;align-items:end"><label><input type="checkbox" name="has_showroom" value="1" style="width:auto" <?= !empty($formData['has_showroom'])?'checked':'' ?>> سازمان فضای نمایشگاه دارد</label></div>
+                </div>
+                <div style="margin-top:12px"><label>آدرس محل مراجعه</label><textarea name="visit_address" rows="2"><?= contract_h($formData['visit_address']) ?></textarea></div>
+                <hr><h4>افراد مرتبط در سازمان</h4>
+                <div id="contractContacts">
+                    <?php foreach(($formData['contacts']??[]) as $contact): ?>
+                    <div class="contract-contact-row">
+                        <input name="contact_role[]" placeholder="سمت (مسئول رفاهی، مالی، مدیرعامل...)" value="<?= contract_h($contact['contact_role']) ?>">
+                        <input name="contact_name[]" placeholder="نام و نام خانوادگی" value="<?= contract_h($contact['full_name']) ?>">
+                        <input name="contact_phone[]" placeholder="شماره تماس" value="<?= contract_h($contact['phone']) ?>">
+                        <button type="button" class="btn btn-outline-danger remove-contact">حذف</button>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="addContractContact"><i class="fa fa-plus"></i> افزودن فرد مرتبط</button>
+                <hr>
+                <div><label>شرایط قرارداد</label><textarea name="contract_terms" rows="5" placeholder="مثلاً فروش اقساطی ۲۴ ماهه، درصد سود، پیش‌پرداخت و سایر شرایط..."><?= contract_h($formData['contract_terms']) ?></textarea></div>
+                <div style="margin-top:14px"><label>مراحل خرید (با امکان قالب‌بندی)</label><textarea id="contractPurchaseProcess" name="purchase_process"><?= contract_h($formData['purchase_process']) ?></textarea></div>
+                <div style="margin-top:14px"><label>تصاویر فضای سازمان (امکان انتخاب چند تصویر، JPG/PNG/WEBP، حداکثر ۸ مگابایت برای هر تصویر)</label><input type="file" name="contract_photos[]" accept="image/jpeg,image/png,image/webp" multiple></div>
+                <?php if (!empty($formData['photos'])): ?><div class="contract-photos" style="margin-top:12px"><?php foreach($formData['photos'] as $photo): ?><img src="<?= contract_h($photo['file_path']) ?>" alt="تصویر فضای سازمان"><?php endforeach; ?></div><?php endif; ?>
+                <?php if ($renewing): ?><div style="margin-top:14px"><label>شرح تغییرات این تمدید</label><textarea name="change_summary" rows="3" placeholder="تغییر شرایط مالی، افراد، تعداد پرسنل و..."></textarea></div><div class="alert alert-info">با ثبت تمدید، تصویر کامل قرارداد و اطلاعات فعلی آن در تاریخچه ذخیره و اطلاعات فرم به‌عنوان نسخه جاری جایگزین می‌شود.</div><?php endif; ?>
+                <div class="contract-actions">
+                    <button class="contract-btn success" type="submit"><?= $renewing?'ثبت تمدید':($editing?'ذخیره تغییرات':'ثبت قرارداد') ?></button>
+                    <a class="contract-btn secondary" href="<?= $contractId?'/contracts?id='.$contractId:'/contracts' ?>">انصراف</a>
+                </div>
+            </form>
+        </div>
+        <?php endif; ?>
+    <?php elseif ($contract): ?>
+        <div class="contract-card">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <div><h3><?= contract_h($contract['organization_name']) ?></h3><span class="contract-status"><?= contract_h($contractStatuses[$contract['status']]??$contract['status']) ?></span></div>
+                <?php if($canManage): ?><div class="contract-actions"><a class="contract-btn secondary" href="/contracts?id=<?= $contractId ?>&mode=edit">ویرایش</a><a class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید قرارداد</a></div><?php endif; ?>
+            </div>
+            <div class="contract-grid" style="margin-top:14px">
+                <div><b>تعداد پرسنل:</b> <?= contract_h($contract['staff_count']??'ثبت نشده') ?></div>
+                <div><b>فضای نمایشگاه:</b> <?= !empty($contract['has_showroom'])?'دارد':'ندارد' ?></div>
+                <div><b>شروع:</b> <?= $contract['start_date']?contract_h(jdate('Y/m/d',strtotime($contract['start_date']))):'ثبت نشده' ?></div>
+                <div><b>پایان:</b> <?= $contract['end_date']?contract_h(jdate('Y/m/d',strtotime($contract['end_date']))):'ثبت نشده' ?></div>
+            </div>
+            <p><b>آدرس محل مراجعه:</b><br><?= nl2br(contract_h($contract['visit_address']??'')) ?></p>
+            <h4>افراد مرتبط</h4>
+            <?php if($contract['contacts']): ?><div class="table-responsive"><table class="contract-table"><thead><tr><th>سمت</th><th>نام</th><th>شماره تماس</th></tr></thead><tbody><?php foreach($contract['contacts'] as $person): ?><tr><td><?= contract_h($person['contact_role']) ?></td><td><?= contract_h($person['full_name']) ?></td><td dir="ltr"><?= contract_h($person['phone']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><p>فرد مرتبطی ثبت نشده است.</p><?php endif; ?>
+            <h4>شرایط قرارداد</h4><div><?= nl2br(contract_h($contract['contract_terms']??'')) ?></div>
+            <h4 style="margin-top:16px">مراحل خرید</h4><div class="contract-entry"><?= $contract['purchase_process'] ?: 'مراحل خرید ثبت نشده است.' ?></div>
+            <h4>تصاویر فضای سازمان</h4><div class="contract-photos"><?php foreach($contract['photos'] as $photo): ?><a href="<?= contract_h($photo['file_path']) ?>" target="_blank" rel="noopener"><img src="<?= contract_h($photo['file_path']) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
+            <?php if($canManage): ?><form method="post" action="/contracts/status" class="contract-actions"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>"><select name="status" style="max-width:280px"><?php foreach($contractStatuses as $key=>$label): ?><option value="<?= $key ?>" <?= $contract['status']===$key?'selected':'' ?>><?= $label ?></option><?php endforeach; ?></select><button class="contract-btn" type="submit">ثبت تغییر وضعیت</button></form><?php endif; ?>
+        </div>
+
+        <div class="contract-card"><h4>گزارش پیگیری و مراجعات</h4>
+            <form method="post" action="/contracts/followup"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>"><div class="contract-grid"><div><label>تاریخ مراجعه (شمسی)</label><input name="visit_date" data-jdp autocomplete="off" placeholder="۱۴۰۵/۰۹/۰۱"></div><div><label>گزارش مراجعه و اقدامات</label><textarea name="report" required rows="2"></textarea></div></div><button class="contract-btn" type="submit">ثبت گزارش پیگیری</button></form>
+            <?php foreach($contract['followups'] as $item): ?><div class="contract-entry"><div class="contract-meta"><?= contract_h($item['full_name']??'کاربر حذف‌شده') ?> · <?= $item['visit_date']?contract_h(jdate('Y/m/d',strtotime($item['visit_date']))):contract_h(jdate('Y/m/d H:i',strtotime($item['created_at']))) ?></div><?= nl2br(contract_h($item['report'])) ?></div><?php endforeach; ?>
+        </div>
+
+        <div class="contract-card"><h4>نظرات و گفتگو</h4>
+            <form method="post" action="/contracts/comment"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>"><textarea name="comment_text" rows="3" required placeholder="نظر یا توضیح خود را بنویسید..."></textarea><button class="contract-btn" type="submit">ثبت نظر</button></form>
+            <?php foreach($contract['comments'] as $item): $isManager = in_array(($item['role_slug']??''), ['super-admin','admin','manager'], true); ?><div class="contract-comment"><div class="contract-meta"><b><?= contract_h($item['full_name']??'کاربر حذف‌شده') ?></b> · <?= $isManager?'مدیر':'کاربر' ?> · <?= contract_h(jdate('Y/m/d H:i',strtotime($item['created_at']))) ?></div><?= nl2br(contract_h($item['comment_text'])) ?></div><?php endforeach; ?>
+        </div>
+
+        <div class="contract-card"><h4>تاریخچه تمدیدها</h4>
+            <?php if(!$contract['renewals']): ?><p>هنوز تمدیدی ثبت نشده است.</p><?php else: foreach($contract['renewals'] as $renewal): $snapshot=json_decode($renewal['snapshot_json'],true)?:[]; $old=$snapshot['contract']??[]; ?>
+            <details class="contract-entry"><summary>تمدید شماره <?= (int)$renewal['renewal_no'] ?> · <?= contract_h(jdate('Y/m/d',strtotime($renewal['renewed_at']))) ?> · دوره قبلی <?= $renewal['old_start_date']?contract_h(jdate('Y/m/d',strtotime($renewal['old_start_date']))):'—' ?> تا <?= $renewal['old_end_date']?contract_h(jdate('Y/m/d',strtotime($renewal['old_end_date']))):'—' ?></summary>
+                <p><b>سازمان:</b> <?= contract_h($old['organization_name']??'') ?></p><p><b>شرایط قبلی:</b><br><?= nl2br(contract_h($old['contract_terms']??'')) ?></p><p><b>تعداد پرسنل قبلی:</b> <?= contract_h($old['staff_count']??'') ?> · <b>نمایشگاه:</b> <?= !empty($old['has_showroom'])?'دارد':'ندارد' ?></p>
+                <p><b>شرح تغییرات ثبت‌شده:</b><br><?= nl2br(contract_h($renewal['change_summary']??'')) ?></p>
+                <p><b>دوره جدید:</b> <?= contract_h(jdate('Y/m/d',strtotime($renewal['new_start_date']))) ?> تا <?= contract_h(jdate('Y/m/d',strtotime($renewal['new_end_date']))) ?></p>
+                <?php if(!empty($snapshot['contacts'])): ?><b>افراد مرتبط در نسخه قبلی:</b><ul><?php foreach($snapshot['contacts'] as $p): ?><li><?= contract_h($p['contact_role']) ?>: <?= contract_h($p['full_name']) ?> (<?= contract_h($p['phone']) ?>)</li><?php endforeach; ?></ul><?php endif; ?>
+                <?php if(!empty($snapshot['photos'])): ?><div class="contract-photos"><?php foreach($snapshot['photos'] as $p): ?><a href="<?= contract_h($p['file_path']) ?>" target="_blank" rel="noopener"><img src="<?= contract_h($p['file_path']) ?>" alt="تصویر نسخه قبلی"></a><?php endforeach; ?></div><?php endif; ?>
+            </details>
+            <?php endforeach; endif; ?>
+        </div>
+    <?php else: ?>
+        <div class="contract-card">
+            <h3>فهرست سازمان‌ها و قراردادها</h3>
+            <?php if(!$contracts): ?><p>هنوز سازمانی ثبت نشده است.</p><?php else: ?>
+            <div class="table-responsive"><table class="contract-table"><thead><tr><th>سازمان</th><th>وضعیت</th><th>تعداد پرسنل</th><th>شروع</th><th>پایان</th><th>جزئیات</th></tr></thead><tbody>
+            <?php foreach($contracts as $row): ?><tr><td><?= contract_h($row['organization_name']) ?></td><td><span class="contract-status"><?= contract_h($contractStatuses[$row['status']]??$row['status']) ?></span></td><td><?= contract_h($row['staff_count']??'—') ?></td><td><?= $row['start_date']?contract_h(jdate('Y/m/d',strtotime($row['start_date']))):'—' ?></td><td><?= $row['end_date']?contract_h(jdate('Y/m/d',strtotime($row['end_date']))):'—' ?></td><td><a class="contract-btn" href="/contracts?id=<?= (int)$row['id'] ?>">مشاهده پرونده</a></td></tr><?php endforeach; ?>
+            </tbody></table></div><?php endif; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php if($isForm && $canManage): ?>
+<script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
+<?php endif; ?>
+<link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
+<script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
+<script>
+jalaliDatepicker.startWatch({minDate:"attr",maxDate:"attr"});
+(function(){
+ const list=document.getElementById('contractContacts');
+ const add=document.getElementById('addContractContact');
+ function row(){return '<div class="contract-contact-row"><input name="contact_role[]" placeholder="سمت (مسئول رفاهی، مالی، مدیرعامل...)"><input name="contact_name[]" placeholder="نام و نام خانوادگی"><input name="contact_phone[]" placeholder="شماره تماس"><button type="button" class="btn btn-outline-danger remove-contact">حذف</button></div>';}
+ if(add&&list){add.addEventListener('click',()=>list.insertAdjacentHTML('beforeend',row()));list.addEventListener('click',e=>{if(e.target.closest('.remove-contact'))e.target.closest('.contract-contact-row').remove();});if(!list.children.length)list.insertAdjacentHTML('beforeend',row());}
+ const editor=document.getElementById('contractPurchaseProcess');
+ if(editor&&window.ClassicEditor){ClassicEditor.create(editor,{toolbar:['heading','bold','italic','bulletedList','numberedList','link','blockQuote','undo','redo']}).catch(err=>console.error(err));}
+})();
+</script>
+<?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
