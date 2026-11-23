@@ -112,12 +112,42 @@
 
         accountList.innerHTML = accounts.map(account => `
             <button type="button" class="sms-account-item ${Number(account.id) === selectedAccountId ? 'active' : ''}" data-id="${Number(account.id)}">
-                <div>
+                <div class="sms-account-details">
                     <strong>${escapeHtml(account.account_name)}</strong>
                     <div class="small text-muted">${escapeHtml(account.panel_name)}</div>
                 </div>
+                <span
+                    class="badge bg-success sms-account-balance"
+                    data-id="${Number(account.id)}"
+                    title="برای به‌روزرسانی اعتبار کلیک کنید">
+                    <i class="fa fa-wallet me-1"></i>
+                    <span class="sms-account-balance-value">${Number(account.balance || 0).toLocaleString('fa-IR')}</span>
+                    ریال
+                    <i class="fa fa-sync-alt ms-1"></i>
+                </span>
             </button>
         `).join('');
+
+        accountList.querySelectorAll('.sms-account-balance').forEach(item => {
+            item.addEventListener('click', async event => {
+                event.stopPropagation();
+                const accountId = Number(item.dataset.id);
+                item.classList.add('loading');
+
+                const response = await fetchCreditFromPanel(accountId);
+
+                item.classList.remove('loading');
+                if (!response.success) {
+                    await showError(response.message || 'به‌روزرسانی اعتبار اکانت ناموفق بود.');
+                    return;
+                }
+
+                const balanceValue = item.querySelector('.sms-account-balance-value');
+                if (balanceValue) {
+                    balanceValue.textContent = Math.round(Number(response.credit || 0)).toLocaleString('fa-IR');
+                }
+            });
+        });
 
         accountList.querySelectorAll('.sms-account-item').forEach(item => {
             item.addEventListener('click', () => {
