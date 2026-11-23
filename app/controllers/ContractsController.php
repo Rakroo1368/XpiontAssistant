@@ -344,6 +344,19 @@ final class ContractsController
         $this->flash('success', 'گزارش پیگیری ثبت شد.', '/contracts?id=' . $id);
     }
 
+    public function purchaseProcess(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+        $id = (int)($_POST['contract_id'] ?? 0);
+        if ($id < 1 || !$this->one('SELECT id FROM contracts WHERE id=? LIMIT 1', 'i', [$id])) {
+            $this->flash('error', 'پرونده قرارداد پیدا نشد.');
+        }
+        $html = (string)($_POST['purchase_process'] ?? '');
+        $this->execute('UPDATE contracts SET purchase_process=?, updated_by=? WHERE id=?', 'sii', [$html, $this->userId(), $id]);
+        $this->flash('success', 'مراحل خرید ثبت شد.', '/contracts?id=' . $id);
+    }
+
     public function comment(): void
     {
         $this->guard(['view_contracts', 'manage_contracts']); $this->csrf();
