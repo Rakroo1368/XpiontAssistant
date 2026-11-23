@@ -934,6 +934,8 @@ class SocialMediaController
 
     private function assignLinkToBranch(): void
     {
+        global $mysqli;
+
         $socialLinkId = $this->postInt('social_link_id');
         $rawBranchIds = $_POST['branch_ids'] ?? [];
 
@@ -985,7 +987,7 @@ class SocialMediaController
             }
         }
 
-        $this->mysqli->begin_transaction();
+        $mysqli->begin_transaction();
         try {
             foreach ($branchIds as $branchId) {
                 fetch_one("SELECT id FROM " . self::BRANCHES_TABLE . " WHERE id = ? FOR UPDATE", [$branchId]);
@@ -1011,9 +1013,9 @@ class SocialMediaController
                     throw new RuntimeException('ثبت تخصیص برای یکی از شعب انجام نشد.');
                 }
             }
-            $this->mysqli->commit();
+            $mysqli->commit();
         } catch (Throwable $e) {
-            $this->mysqli->rollback();
+            $mysqli->rollback();
             if ($e instanceof DomainException) {
                 json_response(['success' => false, 'message' => $e->getMessage()], 409);
             }
@@ -1036,6 +1038,8 @@ class SocialMediaController
 
     private function updateBranchAssignment(): void
     {
+        global $mysqli;
+
         $oldBranchId = $this->postInt('old_branch_id');
         $oldSocialLinkId = $this->postInt('old_social_link_id');
         $newBranchId = $this->postInt('id');
@@ -1097,7 +1101,7 @@ class SocialMediaController
             ], 409);
         }
 
-        $this->mysqli->begin_transaction();
+        $mysqli->begin_transaction();
 
         try {
             $deleteResult = execute_query("
@@ -1119,7 +1123,7 @@ class SocialMediaController
                 throw new RuntimeException('ثبت رکورد جدید تخصیص انجام نشد.');
             }
 
-            $this->mysqli->commit();
+            $mysqli->commit();
 
             LogService::update(
                 'branch_social_links',
@@ -1135,7 +1139,7 @@ class SocialMediaController
                 ]
             );
         } catch (Throwable $e) {
-            $this->mysqli->rollback();
+            $mysqli->rollback();
             throw $e;
         }
 
