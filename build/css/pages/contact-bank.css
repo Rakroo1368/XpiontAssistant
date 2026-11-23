@@ -330,3 +330,32 @@
     max-height: 230px;
     overflow-y: auto;
 }
+
+/* Contact SMS modal responsive layout: keep actions visible and scroll only the body */
+#contactSmsModal .modal-dialog {
+    width: 100%;
+    max-height: calc(100vh - 1rem);
+    margin: .5rem auto;
+}
+
+#contactSmsModal .sms-phone-frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: min(720px, calc(100vh - 2rem));
+    max-height: calc(100vh - 2rem);
+}
+
+#contactSmsModal .sms-phone-header,
+#contactSmsModal .sms-phone-footer {
+    flex: 0 0 auto;
+}
+
+#contactSmsModal .sms-phone-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
