@@ -99,7 +99,28 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <h4>افراد مرتبط</h4>
             <?php if($contract['contacts']): ?><div class="table-responsive"><table class="contract-table"><thead><tr><th>سمت</th><th>نام</th><th>شماره تماس</th></tr></thead><tbody><?php foreach($contract['contacts'] as $person): ?><tr><td><?= contract_h($person['contact_role']) ?></td><td><?= contract_h($person['full_name']) ?></td><td dir="ltr"><?= contract_h($person['phone']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><p>فرد مرتبطی ثبت نشده است.</p><?php endif; ?>
             <h4>شرایط قرارداد</h4><div><?= nl2br(contract_h($contract['contract_terms']??'')) ?></div>
-            <h4 style="margin-top:16px">مراحل خرید</h4><div class="contract-entry"><?= $contract['purchase_process'] ?: 'مراحل خرید ثبت نشده است.' ?></div>
+            <div class="contract-entry" style="margin-top:16px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                    <h4 style="margin:0">مراحل خرید</h4>
+                    <?php if($canManage): ?><button type="button" class="contract-btn" data-bs-toggle="modal" data-bs-target="#purchaseProcessModal"><i class="fa fa-list-ol"></i> مراحل خرید</button><?php endif; ?>
+                </div>
+                <div style="margin-top:12px"><?= $contract['purchase_process'] ?: 'مراحل خرید ثبت نشده است.' ?></div>
+            </div>
+            <?php if($canManage): ?>
+            <div class="modal fade" id="purchaseProcessModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <form method="post" action="/contracts/purchase-process">
+                            <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                            <input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                            <div class="modal-header"><h5 class="modal-title">ویرایش مراحل خرید</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div>
+                            <div class="modal-body"><textarea id="contractPurchaseProcessModal" name="purchase_process"><?= contract_h($contract['purchase_process']??'') ?></textarea></div>
+                            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button><button type="submit" class="contract-btn success">ثبت مراحل خرید</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
             <h4>تصاویر فضای سازمان</h4><div class="contract-photos"><?php foreach($contract['photos'] as $photo): ?><a href="<?= contract_h($photo['file_path']) ?>" target="_blank" rel="noopener"><img src="<?= contract_h($photo['file_path']) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
             <?php if($canManage): ?><form method="post" action="/contracts/status" class="contract-actions"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>"><select name="status" style="max-width:280px"><?php foreach($contractStatuses as $key=>$label): ?><option value="<?= $key ?>" <?= $contract['status']===$key?'selected':'' ?>><?= $label ?></option><?php endforeach; ?></select><button class="contract-btn" type="submit">ثبت تغییر وضعیت</button></form><?php endif; ?>
         </div>
@@ -136,7 +157,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
     <?php endif; ?>
 </div>
 
-<?php if($isForm && $canManage): ?>
+<?php if(($isForm && $canManage) || ($contract && $canManage)): ?>
 <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
 <?php endif; ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
@@ -148,8 +169,11 @@ jalaliDatepicker.startWatch({minDate:"attr",maxDate:"attr"});
  const add=document.getElementById('addContractContact');
  function row(){return '<div class="contract-contact-row"><input name="contact_role[]" placeholder="سمت (مسئول رفاهی، مالی، مدیرعامل...)"><input name="contact_name[]" placeholder="نام و نام خانوادگی"><input name="contact_phone[]" placeholder="شماره تماس"><button type="button" class="btn btn-outline-danger remove-contact">حذف</button></div>';}
  if(add&&list){add.addEventListener('click',()=>list.insertAdjacentHTML('beforeend',row()));list.addEventListener('click',e=>{if(e.target.closest('.remove-contact'))e.target.closest('.contract-contact-row').remove();});if(!list.children.length)list.insertAdjacentHTML('beforeend',row());}
+ const editorOptions={toolbar:['heading','bold','italic','bulletedList','numberedList','link','blockQuote','undo','redo']};
  const editor=document.getElementById('contractPurchaseProcess');
- if(editor&&window.ClassicEditor){ClassicEditor.create(editor,{toolbar:['heading','bold','italic','bulletedList','numberedList','link','blockQuote','undo','redo']}).catch(err=>console.error(err));}
+ if(editor&&window.ClassicEditor){ClassicEditor.create(editor,editorOptions).catch(err=>console.error(err));}
+ const modalEditor=document.getElementById('contractPurchaseProcessModal');
+ if(modalEditor&&window.ClassicEditor){ClassicEditor.create(modalEditor,editorOptions).catch(err=>console.error(err));}
 })();
 </script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
