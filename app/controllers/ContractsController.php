@@ -65,6 +65,66 @@ final class ContractsController
         return (int)$id;
     }
 
+    private function sanitizePurchaseProcess(string $html): string
+    {
+        if (trim($html) === '') return '';
+
+        $previous = libxml_use_internal_errors(true);
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $source = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><div id="purchase-root">' . $html . '</div></body></html>';
+        $dom->loadHTML('<?xml encoding="UTF-8">' . $source, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $dom->getElementById('purchase-root');
+        if (!$root) return '';
+
+        $allowedTags = ['div','p','br','h2','h3','h4','h5','strong','b','em','i','u','ul','ol','li','blockquote','a'];
+        $removeTags = ['script','style','iframe','object','embed','svg','math','form','input','button','textarea','video','audio'];
+
+        $clean = function (DOMNode $node) use (&$clean, $allowedTags, $removeTags): void {
+            for ($child = $node->firstChild; $child !== null;) {
+                $next = $child->nextSibling;
+                if ($child instanceof DOMElement) {
+                    $tag = strtolower($child->tagName);
+                    if (in_array($tag, $removeTags, true)) {
+                        $node->removeChild($child);
+                        $child = $next;
+                        continue;
+                    }
+                    $clean($child);
+                    if (!in_array($tag, $allowedTags, true)) {
+                        while ($child->firstChild) $node->insertBefore($child->firstChild, $child);
+                        $node->removeChild($child);
+                    } else {
+                        $allowedAttributes = $tag === 'a' ? ['href','title'] : [];
+                        for ($i = $child->attributes->length - 1; $i >= 0; $i--) {
+                            $attribute = $child->attributes->item($i);
+                            if (!$attribute || !in_array(strtolower($attribute->name), $allowedAttributes, true)) {
+                                $child->removeAttributeNode($attribute);
+                            }
+                        }
+                        if ($tag === 'a' && $child->hasAttribute('href')) {
+                            $href = trim($child->getAttribute('href'));
+                            $scheme = strtolower((string) parse_url($href, PHP_URL_SCHEME));
+                            if ($scheme !== '' && !in_array($scheme, ['http','https','mailto'], true)) {
+                                $child->removeAttribute('href');
+                            }
+                        }
+                    }
+                } elseif ($child->nodeType !== XML_TEXT_NODE) {
+                    $node->removeChild($child);
+                }
+                $child = $next;
+            }
+        };
+        $clean($root);
+
+        $result = '';
+        foreach ($root->childNodes as $child) $result .= $dom->saveHTML($child);
+        return $result;
+    }
+
     private function canRenewContract(array $contract): bool
     {
         return ($contract['status'] ?? '') === 'active'
@@ -147,7 +207,7 @@ final class ContractsController
             'has_showroom' => isset($_POST['has_showroom']) ? 1 : 0,
             'status' => $status,
             'contract_terms' => trim((string)($_POST['contract_terms'] ?? '')),
-            'purchase_process' => (string)($_POST['purchase_process'] ?? ''),
+            'purchase_process' => $this->sanitizePurchaseProcess((string)($_POST['purchase_process'] ?? '')),
             'start_date' => $start,
             'end_date' => $end,
         ];
@@ -216,6 +276,7 @@ final class ContractsController
     {
         $contract = $this->one('SELECT c.*, u.full_name AS creator_name FROM contracts c LEFT JOIN users u ON u.id=c.created_by WHERE c.id=? LIMIT 1', 'i', [$id]);
         if (!$contract) return null;
+        $contract['purchase_process'] = $this->sanitizePurchaseProcess((string)($contract['purchase_process'] ?? ''));
         $contract['contacts'] = $this->rows('SELECT * FROM contract_contacts WHERE contract_id=? ORDER BY sort_order, id', 'i', [$id]);
         $contract['photos'] = $this->rows('SELECT * FROM contract_photos WHERE contract_id=? ORDER BY id DESC', 'i', [$id]);
         $contract['followups'] = $this->rows('SELECT f.*, u.full_name, r.role_name, r.role_slug FROM contract_followups f LEFT JOIN users u ON u.id=f.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE f.contract_id=? ORDER BY f.id DESC', 'i', [$id]);
@@ -368,7 +429,7 @@ final class ContractsController
         if ($id < 1 || !$this->one('SELECT id FROM contracts WHERE id=? LIMIT 1', 'i', [$id])) {
             $this->flash('error', 'پرونده قرارداد پیدا نشد.');
         }
-        $html = (string)($_POST['purchase_process'] ?? '');
+        $html = $this->sanitizePurchaseProcess((string)($_POST['purchase_process'] ?? ''));
         $this->execute('UPDATE contracts SET purchase_process=?, updated_by=? WHERE id=?', 'sii', [$html, $this->userId(), $id]);
         $this->flash('success', 'مراحل خرید ثبت شد.', '/contracts?id=' . $id);
     }
