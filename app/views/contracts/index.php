@@ -115,15 +115,24 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                 <div style="margin-top:12px"><?= $contract['purchase_process'] ?: 'مراحل خرید ثبت نشده است.' ?></div>
             </div>
             <?php if($canManage): ?>
-            <div class="modal fade" id="purchaseProcessModal" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal fade" id="purchaseProcessModal" tabindex="-1" aria-labelledby="purchaseProcessModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
                     <div class="modal-content">
-                        <form method="post" action="/contracts/purchase-process">
+                        <form id="purchaseProcessModalForm" method="post" action="/contracts/purchase-process">
                             <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
                             <input type="hidden" name="contract_id" value="<?= $contractId ?>">
-                            <div class="modal-header"><h5 class="modal-title">ویرایش مراحل خرید</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button></div>
-                            <div class="modal-body"><textarea id="contractPurchaseProcessModal" name="purchase_process"><?= contract_h($contract['purchase_process']??'') ?></textarea></div>
-                            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button><button type="submit" class="contract-btn success">ثبت مراحل خرید</button></div>
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="purchaseProcessModalTitle">ویرایش مراحل خرید سازمان</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="بستن"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p class="contract-meta">مراحل خرید را با تیتر، فهرست شماره‌دار، بولت و لینک تنظیم کنید.</p>
+                                <textarea id="contractPurchaseProcessModal" name="purchase_process"><?= contract_h($contract['purchase_process']??'') ?></textarea>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                                <button type="submit" class="contract-btn success"><i class="fa fa-save"></i> ذخیره مراحل خرید</button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -180,8 +189,32 @@ jalaliDatepicker.startWatch({minDate:"attr",maxDate:"attr"});
  const editorOptions={toolbar:['heading','bold','italic','bulletedList','numberedList','link','blockQuote','undo','redo']};
  const editor=document.getElementById('contractPurchaseProcess');
  if(editor&&window.ClassicEditor){ClassicEditor.create(editor,editorOptions).catch(err=>console.error(err));}
- const modalEditor=document.getElementById('contractPurchaseProcessModal');
- if(modalEditor&&window.ClassicEditor){ClassicEditor.create(modalEditor,editorOptions).catch(err=>console.error(err));}
+ const modalElement=document.getElementById('purchaseProcessModal');
+ const modalTextarea=document.getElementById('contractPurchaseProcessModal');
+ const modalForm=document.getElementById('purchaseProcessModalForm');
+ let modalEditorInstance=null;
+ if(modalElement&&modalTextarea&&window.ClassicEditor){
+   modalElement.addEventListener('shown.bs.modal',function(){
+     if(modalEditorInstance){
+       modalEditorInstance.editing.view.focus();
+       return;
+     }
+     ClassicEditor.create(modalTextarea,editorOptions).then(function(editor){
+       modalEditorInstance=editor;
+       editor.editing.view.focus();
+     }).catch(function(error){console.error('CKEditor purchase process:',error);});
+   });
+   if(modalForm){
+     modalForm.addEventListener('submit',function(event){
+       if(!modalEditorInstance){
+         event.preventDefault();
+         alert('ویرایشگر مراحل خرید هنوز آماده نشده است. چند لحظه دیگر دوباره تلاش کنید.');
+         return;
+       }
+       modalTextarea.value=modalEditorInstance.getData();
+     });
+   }
+ }
 })();
 </script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
