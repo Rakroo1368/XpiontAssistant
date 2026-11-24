@@ -65,6 +65,13 @@ final class ContractsController
         return (int)$id;
     }
 
+    private function canRenewContract(array $contract): bool
+    {
+        return ($contract['status'] ?? '') === 'active'
+            && !empty($contract['end_date'])
+            && (string)$contract['end_date'] <= date('Y-m-d');
+    }
+
     private function redirect(string $url = '/contracts'): void
     {
         header('Location: ' . $url);
@@ -228,6 +235,12 @@ final class ContractsController
         $contract = null;
         $id = (int)($_GET['id'] ?? 0);
         if ($id > 0) $contract = $this->loadContract($id);
+        $requestedMode = (string)($_GET['mode'] ?? '');
+        if ($requestedMode === 'renew') {
+            if (!$contract || !$this->canRenewContract($contract)) {
+                $this->flash('warning', 'تمدید فقط برای قرارداد فعال و پس از رسیدن تاریخ پایان آن امکان‌پذیر است.', $contract ? '/contracts?id=' . $id : '/contracts');
+            }
+        }
         $isCreate = isset($_GET['new']) && $canManage;
         $flash = get_flash();
         $NAV = 'مدیریت قراردادها';
@@ -291,6 +304,9 @@ final class ContractsController
         try {
             $old = $this->loadContract($id);
             if (!$old) throw new InvalidArgumentException('پرونده قرارداد پیدا نشد.');
+            if (!$this->canRenewContract($old)) {
+                throw new InvalidArgumentException('تمدید فقط برای قرارداد فعال و پس از رسیدن تاریخ پایان آن امکان‌پذیر است.');
+            }
             $data = $this->readForm();
             $contacts = $this->contactsFromPost();
             if (!$data['start_date'] || !$data['end_date']) throw new InvalidArgumentException('برای دوره تمدید، تاریخ شروع و پایان الزامی است.');
