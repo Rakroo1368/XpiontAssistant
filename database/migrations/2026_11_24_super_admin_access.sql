@@ -1,12 +1,12 @@
 -- XPoint Assistant: مجوز مستقل ایجاد مدیر سیستم
 -- این migration ساختار جداول را تغییر نمی‌دهد؛ فقط مجوز ویژه را ثبت و نقش ریشه را تثبیت می‌کند.
--- نقش ریشه باید با slug دقیق super-admi شناسایی شود، نه با شناسه عددی ثابت.
+-- نقش ریشه باید با slug دقیق super-admin شناسایی شود، نه با شناسه عددی ثابت.
 
 UPDATE roles
 SET role_name = 'مدیر سیستم',
     unit_id = NULL,
     parent_role_id = NULL
-WHERE role_slug = 'super-admi';
+WHERE role_slug = 'super-admin';
 
 INSERT INTO permissions (
     permissions_name,

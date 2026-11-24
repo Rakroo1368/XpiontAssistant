@@ -307,7 +307,7 @@ function renderUsers(users) {
 
             roleSlug.value =
                 role.role_slug ?? '';
-            const isRootRole = role.role_slug === 'super-admi';
+            const isRootRole = role.role_slug === 'super-admin';
             roleSlug.readOnly = isRootRole;
             roleName.readOnly = isRootRole;
             unitId.disabled = isRootRole;
@@ -347,7 +347,7 @@ function renderUsers(users) {
 
             allRoles
                 .filter(role => {
-                    const isRoot = role.role_slug === 'super-admi';
+                    const isRoot = role.role_slug === 'super-admin';
                     const sameUnit = role.unit_id !== null && String(role.unit_id) === String(unitId);
                     return (isRoot || sameUnit) &&
                         Number(role.id) !== Number(currentRoleId) &&
@@ -889,7 +889,7 @@ function renderUsers(users) {
             treeRoleSlug.value =
                 role.role_slug ?? '';
 
-            const isRootRole = role.role_slug === 'super-admi';
+            const isRootRole = role.role_slug === 'super-admin';
             treeRoleName.readOnly = isRootRole;
             treeRoleSlug.readOnly = isRootRole;
             treeUnitId.disabled = isRootRole;

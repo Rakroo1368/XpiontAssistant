@@ -69,17 +69,68 @@ function current_user($refresh = false)
 }
 
 
+/**
+ * مجوز دسترسی کامل فقط از انتساب مستقیم در user_permissions خوانده می‌شود.
+ * شناسه کاربر ۱ تنها حساب مجاز است؛ نقش super-admin هیچ امتیاز ضمنی ندارد.
+ */
+function has_full_system_access(): bool
+{
+    static $checkedUserId = null;
+    static $cachedResult = false;
+
+    $userId = (int)($_SESSION['user_id'] ?? 0);
+    if ($userId <= 0 || $userId !== 1) {
+        return false;
+    }
+
+    if ($checkedUserId === $userId) {
+        return $cachedResult;
+    }
+
+    $checkedUserId = $userId;
+    $cachedResult = (bool)fetch_one(
+        "SELECT 1 AS allowed
+         FROM user_permissions up
+         INNER JOIN permissions p ON p.id = up.permission_id
+         WHERE up.user_id = ?
+           AND p.permissions_slug = 'full_system_access'
+         LIMIT 1",
+        [$userId]
+    );
+
+    return $cachedResult;
+}
+
+/** مجوزهای ویژه فقط از جدول user_permissions خوانده می‌شوند. */
+function has_direct_user_permission(string $permissionSlug, ?int $userId = null): bool
+{
+    $userId = $userId ?? (int)($_SESSION['user_id'] ?? 0);
+    if ($userId <= 0) {
+        return false;
+    }
+
+    return (bool)fetch_one(
+        "SELECT 1 AS allowed
+         FROM user_permissions up
+         INNER JOIN permissions p ON p.id = up.permission_id
+         WHERE up.user_id = ? AND p.permissions_slug = ?
+         LIMIT 1",
+        [$userId, $permissionSlug]
+    );
+}
+
 function can_access_branch($branch_id)
 {
-    if (($_SESSION['role_slug'] ?? '') === 'super-admi') {
+    if (has_full_system_access()) {
         return true;
     }
 
-    if (($_SESSION['branches'] ?? null) === 'all') {
-        return true;
+    $allowedBranches = $_SESSION['branches'] ?? [];
+    if (!is_array($allowedBranches)) {
+        return false;
     }
 
-    return in_array($branch_id, $_SESSION['branches'] ?? [], true);
+    return in_array((int)$branch_id, array_map('intval', $allowedBranches), true);
 }
 
 function refresh_permissions_if_needed()
@@ -112,7 +163,7 @@ function refresh_permissions_if_needed()
         FROM role_permissions rp
         INNER JOIN permissions p ON p.id = rp.permission_id
         WHERE rp.role_id = ?
-          AND p.permissions_slug <> 'create_super_admin'
+          AND p.permissions_slug NOT IN ('create_super_admin', 'full_system_access')
 
         UNION
 
@@ -120,6 +171,7 @@ function refresh_permissions_if_needed()
         FROM user_permissions up
         INNER JOIN permissions p ON p.id = up.permission_id
         WHERE up.user_id = ?
+          AND p.permissions_slug NOT IN ('create_super_admin', 'full_system_access')
     ", [$roleId, $userId]);
 
     $_SESSION['permissions'] = array_values(array_unique(array_column($permissions, 'permissions_slug')));
@@ -138,24 +190,33 @@ function can($permission_slugs): bool
         $permission_slugs = [$permission_slugs];
     }
 
-    // مجوز ایجاد مدیر سیستم هرگز از نقش (حتی نقش ریشه) ارث‌بری نمی‌شود.
+    $permission_slugs = array_values(array_unique(array_filter(
+        $permission_slugs,
+        static fn($slug): bool => is_string($slug) && $slug !== ''
+    )));
+    if (!$permission_slugs) {
+        return false;
+    }
+
+    // full_system_access فقط یک مجوز مستقیم و غیرقابل‌اعطا از رابط کاربری است.
+    if (in_array('full_system_access', $permission_slugs, true)) {
+        return has_full_system_access();
+    }
+
+    // این مجوز هرگز از نقش یا full_system_access ارث‌بری نمی‌شود.
     $requestsSpecialPermission = in_array('create_super_admin', $permission_slugs, true);
     $otherPermissions = array_values(array_diff($permission_slugs, ['create_super_admin']));
 
-    if (($_SESSION['role_slug'] ?? '') === 'super-admi' && $otherPermissions) {
+    if ($otherPermissions && has_full_system_access()) {
         return true;
     }
 
-    if (($_SESSION['role_slug'] ?? '') === 'super-admi' && !$otherPermissions && $requestsSpecialPermission) {
-        $direct = fetch_one(
-            "SELECT 1 AS allowed
-             FROM user_permissions up
-             INNER JOIN permissions p ON p.id = up.permission_id
-             WHERE up.user_id = ? AND p.permissions_slug = 'create_super_admin'
-             LIMIT 1",
-            [(int)($_SESSION['user_id'] ?? 0)]
-        );
-        return (bool)$direct;
+    if ($requestsSpecialPermission && has_direct_user_permission('create_super_admin')) {
+        return true;
+    }
+
+    if (!$otherPermissions) {
+        return false;
     }
 
     refresh_permissions_if_needed();
@@ -164,7 +225,7 @@ function can($permission_slugs): bool
         return false;
     }
 
-    foreach ($permission_slugs as $permission) {
+    foreach ($otherPermissions as $permission) {
         if (in_array($permission, $_SESSION['permissions'], true)) {
             return true;
         }
@@ -172,6 +233,7 @@ function can($permission_slugs): bool
 
     return false;
 }
+
 
 
 /**

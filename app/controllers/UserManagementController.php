@@ -3,10 +3,10 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
 class UserManagementController
 {
-    private function isSuperAdmin(?array $user = null): bool
+    private function hasFullSystemAccess(?array $user = null): bool
     {
         $user = $user ?? current_user();
-        return ($user['role_slug'] ?? '') === 'super-admi';
+        return (int)($user['id'] ?? 0) === 1 && has_full_system_access();
     }
 
     private function hasDirectPermission(string $slug, ?int $userId = null): bool
@@ -53,8 +53,12 @@ class UserManagementController
 
     private function getAllowedRoleIds(array $actor, array $roles): array
     {
-        if ($this->isSuperAdmin($actor)) {
+        if ($this->hasFullSystemAccess($actor)) {
             return array_values(array_map(static fn($r) => (int)$r['id'], $roles));
+        }
+        // super-admin فقط ریشه ساختار است و بدون full_system_access scope سراسری ندارد.
+        if (($actor['role_slug'] ?? '') === 'super-admin') {
+            return [];
         }
         return $this->getDescendantRoleIds($roles, (int)$actor['role_id']);
     }
@@ -75,7 +79,7 @@ class UserManagementController
             $this->denyJson('کاربر موردنظر یافت نشد.', 404);
         }
 
-        if ($this->isSuperAdmin($actor) || ($allowSelf && $userId === (int)$actor['id'])) {
+        if ($this->hasFullSystemAccess($actor) || ($allowSelf && $userId === (int)$actor['id'])) {
             return $target;
         }
 
@@ -99,14 +103,30 @@ class UserManagementController
 
 
         $user_info = current_user();
-        $canManageUnits = $this->isSuperAdmin($user_info);
+        $canManageUnits = $this->hasFullSystemAccess($user_info);
 
         $currentUser = $user_info;
         $allRoleRows = fetch_all("SELECT id, role_name, role_slug, unit_id, parent_role_id FROM roles ORDER BY role_name");
         $allowedRoleIds = $this->getAllowedRoleIds($currentUser, $allRoleRows);
-        $allowedRoles = array_values(array_filter($allRoleRows, static fn($role) => in_array((int)$role['id'], $allowedRoleIds, true)));
+        $canCreateSuperAdmin = $this->hasDirectPermission('create_super_admin');
+        $canKeepOrAssignRootRole = $this->hasFullSystemAccess($currentUser) || $canCreateSuperAdmin;
+        $allowedRoles = array_values(array_filter(
+            $allRoleRows,
+            static fn($role) => in_array((int)$role['id'], $allowedRoleIds, true)
+                && (($role['role_slug'] ?? '') !== 'super-admin' || $canKeepOrAssignRootRole)
+        ));
+        if ($canKeepOrAssignRootRole) {
+            foreach ($allRoleRows as $roleRow) {
+                if (($roleRow['role_slug'] ?? '') === 'super-admin'
+                    && !in_array((int)$roleRow['id'], array_map(static fn($r) => (int)$r['id'], $allowedRoles), true)
+                ) {
+                    $allowedRoles[] = $roleRow;
+                    break;
+                }
+            }
+        }
 
-        if ($this->isSuperAdmin($currentUser)) {
+        if ($this->hasFullSystemAccess($currentUser)) {
             $usersRows = fetch_all("
                 SELECT u.id, u.full_name, u.username, u.status,
                        r.role_name, r.id AS role_id, r.role_slug,
@@ -143,7 +163,7 @@ class UserManagementController
 
 
 
-        $unitsRows = $this->isSuperAdmin($currentUser)
+        $unitsRows = $this->hasFullSystemAccess($currentUser)
             ? fetch_all("SELECT * FROM units ORDER BY name")
             : ($currentUser['unit_id']
                 ? fetch_all("SELECT * FROM units WHERE id = ? ORDER BY name", [(int)$currentUser['unit_id']])
@@ -273,7 +293,7 @@ class UserManagementController
         $method = $action['method'];
         $permission = $action['permission'];
 
-        if (str_starts_with($operation, 'unit_') && !$this->isSuperAdmin(current_user())) {
+        if (str_starts_with($operation, 'unit_') && !$this->hasFullSystemAccess(current_user())) {
             $this->denyJson('مدیریت واحدها فقط در اختیار مدیر سیستم است.');
         }
 
@@ -318,13 +338,13 @@ class UserManagementController
         $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
         $targetRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [$roleId]);
-        $isSuperAdminTarget = ($targetRole['role_slug'] ?? '') === 'super-admi';
-        $hasSuperAdminGrant = $isSuperAdminTarget && $this->hasDirectPermission('create_super_admin');
+        $isRootRoleTarget = ($targetRole['role_slug'] ?? '') === 'super-admin';
+        $hasSuperAdminGrant = $isRootRoleTarget && $this->hasDirectPermission('create_super_admin');
 
         if (!in_array($roleId, $allowedRoleIds, true) && !$hasSuperAdminGrant) {
             $this->denyJson('شما اجازه انتخاب این نقش را ندارید.');
         }
-        if ($isSuperAdminTarget && !$hasSuperAdminGrant) {
+        if ($isRootRoleTarget && !$hasSuperAdminGrant) {
             $this->denyJson('برای ایجاد مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.');
         }
 
@@ -396,206 +416,208 @@ class UserManagementController
             'message' => 'کاربر جدید با موفقیت ایجاد شد.'
         ]);
     }
-private function user_update(): void
-{
-    $actor = current_user();
-    $currentRoleId = (int)$actor['role_id'];
+    private function user_update(): void
+    {
+        $actor = current_user();
+        $currentRoleId = (int)$actor['role_id'];
 
-    $id           = $this->postInt('id');
-    $fullName     = $this->postString('full_name', true);
-    $username     = $this->postString('username', true);
-    $password     = $this->postString('password');
-    $roleId       = $this->postInt('role_id');
-    $userBranchId = $this->postInt('user_branch_id');
-    $status       = $this->postStatus('status');
+        $id           = $this->postInt('id');
+        $fullName     = $this->postString('full_name', true);
+        $username     = $this->postString('username', true);
+        $password     = $this->postString('password');
+        $roleId       = $this->postInt('role_id');
+        $userBranchId = $this->postInt('user_branch_id');
+        $status       = $this->postStatus('status');
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | اطلاعات فعلی کاربر
     |--------------------------------------------------------------------------
     */
 
-    $oldData = fetch_one(
-        "SELECT * FROM users WHERE id = ? AND deleted_at IS NULL",
-        [$id]
-    );
+        $oldData = fetch_one(
+            "SELECT * FROM users WHERE id = ? AND deleted_at IS NULL",
+            [$id]
+        );
 
-    if (!$oldData) {
-        json_response([
-            'success' => false,
-            'message' => 'کاربر یافت نشد.'
-        ], 404);
-    }
+        if (!$oldData) {
+            json_response([
+                'success' => false,
+                'message' => 'کاربر یافت نشد.'
+            ], 404);
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | بررسی تکراری بودن نام کاربری
     |--------------------------------------------------------------------------
     */
 
-    $duplicate = fetch_one(
-        "SELECT id
+        $duplicate = fetch_one(
+            "SELECT id
          FROM users
          WHERE username = ?
            AND id <> ?
            AND deleted_at IS NULL",
-        [$username, $id]
-    );
+            [$username, $id]
+        );
 
-    if ($duplicate) {
-        json_response([
-            'success' => false,
-            'message' => 'این نام کاربری قبلاً ثبت شده است.'
-        ], 409);
-    }
+        if ($duplicate) {
+            json_response([
+                'success' => false,
+                'message' => 'این نام کاربری قبلاً ثبت شده است.'
+            ], 409);
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | نقش‌های مجاز
     |--------------------------------------------------------------------------
     */
 
-    $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
-    $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
+        $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
+        $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
-    if (!$this->isSuperAdmin($actor) && !in_array((int)$oldData['role_id'], $allowedRoleIds, true)) {
-        $this->denyJson('شما اجازه ویرایش این کاربر را ندارید.');
-    }
-    $targetRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [$roleId]);
-    $oldRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [(int)$oldData['role_id']]);
-    $isSuperAdminTarget = ($targetRole['role_slug'] ?? '') === 'super-admi';
-    $hasSuperAdminGrant = $isSuperAdminTarget && $this->hasDirectPermission('create_super_admin');
+        if (!$this->hasFullSystemAccess($actor) && !in_array((int)$oldData['role_id'], $allowedRoleIds, true)) {
+            $this->denyJson('شما اجازه ویرایش این کاربر را ندارید.');
+        }
+        $targetRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [$roleId]);
+        $oldRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [(int)$oldData['role_id']]);
+        $isRootRoleTarget = ($targetRole['role_slug'] ?? '') === 'super-admin';
+        $hasSuperAdminGrant = $isRootRoleTarget && $this->hasDirectPermission('create_super_admin');
 
-    if (!in_array($roleId, $allowedRoleIds, true) && !$hasSuperAdminGrant) {
-        $this->denyJson('شما اجازه انتخاب این نقش را ندارید.');
-    }
-    if ($isSuperAdminTarget
-        && ($oldRole['role_slug'] ?? '') !== 'super-admi'
-        && !$hasSuperAdminGrant) {
-        $this->denyJson('برای ارتقای کاربر به مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.');
-    }
+        if (!in_array($roleId, $allowedRoleIds, true) && !$hasSuperAdminGrant) {
+            $this->denyJson('شما اجازه انتخاب این نقش را ندارید.');
+        }
+        if (
+            $isRootRoleTarget
+            && ($oldRole['role_slug'] ?? '') !== 'super-admin'
+            && !$hasSuperAdminGrant
+        ) {
+            $this->denyJson('برای ارتقای کاربر به مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.');
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | ساخت UPDATE به صورت پویا
     |--------------------------------------------------------------------------
     */
 
-    $fields = [
-        'full_name = ?',
-        'username = ?',
-        'role_id = ?',
-        'user_branch_id = ?',
-        'status = ?'
-    ];
+        $fields = [
+            'full_name = ?',
+            'username = ?',
+            'role_id = ?',
+            'user_branch_id = ?',
+            'status = ?'
+        ];
 
-    $params = [
-        $fullName,
-        $username,
-        $roleId,
-        $userBranchId,
-        $status
-    ];
+        $params = [
+            $fullName,
+            $username,
+            $roleId,
+            $userBranchId,
+            $status
+        ];
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | فقط اگر پسورد ارسال شده باشد تغییر کند
     |--------------------------------------------------------------------------
     */
 
-    $passwordHash = null;
+        $passwordHash = null;
 
-    if ($password !== '') {
+        if ($password !== '') {
 
-        $passwordHash = password_hash(
-            $password,
-            PASSWORD_DEFAULT
-        );
+            $passwordHash = password_hash(
+                $password,
+                PASSWORD_DEFAULT
+            );
 
-        $fields[] = 'password_hash = ?';
-        $params[] = $passwordHash;
-    }
+            $fields[] = 'password_hash = ?';
+            $params[] = $passwordHash;
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | شناسه کاربر
     |--------------------------------------------------------------------------
     */
 
-    $params[] = $id;
+        $params[] = $id;
 
-    $sql = "
+        $sql = "
         UPDATE users
         SET " . implode(', ', $fields) . "
         WHERE id = ?
     ";
 
-    $result = execute_query(
-        $sql,
-        $params
-    );
+        $result = execute_query(
+            $sql,
+            $params
+        );
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | اطلاعات جدید برای Log
     |--------------------------------------------------------------------------
     */
 
-    $newData = [
-        'full_name'      => $fullName,
-        'username'       => $username,
-        'role_id'        => $roleId,
-        'user_branch_id' => $userBranchId,
-        'status'         => $status,
-    ];
+        $newData = [
+            'full_name'      => $fullName,
+            'username'       => $username,
+            'role_id'        => $roleId,
+            'user_branch_id' => $userBranchId,
+            'status'         => $status,
+        ];
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | اگر پسورد تغییر کرده، در Log هم ثبت شود
     |--------------------------------------------------------------------------
     */
 
-    if ($passwordHash !== null) {
-        $newData['password_hash'] = $passwordHash;
-    }
+        if ($passwordHash !== null) {
+            $newData['password_hash'] = $passwordHash;
+        }
 
-    /*
+        /*
     |--------------------------------------------------------------------------
     | نتیجه
     |--------------------------------------------------------------------------
     */
 
-    if ($result) {
+        if ($result) {
+
+            LogService::update(
+                'users',
+                $id,
+                'ویرایش اطلاعات کاربر',
+                $oldData,
+                $newData,
+                'success'
+            );
+
+            json_response([
+                'success' => true,
+                'message' => 'اطلاعات کاربر با موفقیت بروزرسانی شد.'
+            ]);
+        }
 
         LogService::update(
             'users',
             $id,
-            'ویرایش اطلاعات کاربر',
+            'خطا در ویرایش اطلاعات کاربر',
             $oldData,
             $newData,
-            'success'
+            'fail'
         );
 
         json_response([
-            'success' => true,
-            'message' => 'اطلاعات کاربر با موفقیت بروزرسانی شد.'
-        ]);
+            'success' => false,
+            'message' => 'تغییری اعمال نشد یا خطایی رخ داد.'
+        ], 500);
     }
-
-    LogService::update(
-        'users',
-        $id,
-        'خطا در ویرایش اطلاعات کاربر',
-        $oldData,
-        $newData,
-        'fail'
-    );
-
-    json_response([
-        'success' => false,
-        'message' => 'تغییری اعمال نشد یا خطایی رخ داد.'
-    ], 500);
-}
     private function user_delete(): void
     {
         $actor = current_user();
@@ -631,7 +653,7 @@ private function user_update(): void
         $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
         $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
-        if (!$this->isSuperAdmin($actor) && !in_array((int)$user['role_id'], $allowedRoleIds, true)) {
+        if (!$this->hasFullSystemAccess($actor) && !in_array((int)$user['role_id'], $allowedRoleIds, true)) {
             json_response([
                 'success' => false,
                 'message' => 'شما اجازه حذف این کاربر را ندارید.'

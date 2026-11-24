@@ -3,13 +3,14 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
 class RolesManagementController
 {
-    private const ROOT_ROLE_SLUG = 'super-admi';
+    private const ROOT_ROLE_SLUG = 'super-admin';
     private const SUPER_ADMIN_PERMISSION = 'create_super_admin';
+    private const FULL_SYSTEM_PERMISSION = 'full_system_access';
 
-    private function isSuperAdmin(?array $actor = null): bool
+    private function hasFullSystemAccess(?array $actor = null): bool
     {
         $actor = $actor ?? current_user();
-        return ($actor['role_slug'] ?? '') === self::ROOT_ROLE_SLUG;
+        return (int)($actor['id'] ?? 0) === 1 && has_full_system_access();
     }
 
     private function hasDirectPermission(string $slug, ?int $userId = null): bool
@@ -61,8 +62,12 @@ class RolesManagementController
     {
         $actor = $actor ?? current_user();
         $roles = $this->getRoleRows();
-        if ($this->isSuperAdmin($actor)) {
+        if ($this->hasFullSystemAccess($actor)) {
             return array_values(array_map(static fn($r) => (int)$r['id'], $roles));
+        }
+        // نقش ریشه فقط والد ساختاری است؛ بدون مجوز مستقیم، scope سراسری نمی‌دهد.
+        if (($actor['role_slug'] ?? '') === self::ROOT_ROLE_SLUG) {
+            return [];
         }
         return $this->getDescendantRoleIds($roles, (int)($actor['role_id'] ?? 0));
     }
@@ -70,7 +75,7 @@ class RolesManagementController
     private function assertRoleInScope(int $roleId, string $message = 'به این نقش دسترسی ندارید.'): void
     {
         $actor = current_user();
-        if ($this->isSuperAdmin($actor)) {
+        if ($this->hasFullSystemAccess($actor)) {
             return;
         }
         if (!in_array($roleId, $this->getManagedRoleIds($actor), true)) {
@@ -109,7 +114,7 @@ class RolesManagementController
         }
 
         $actor = current_user();
-        if (!$this->isSuperAdmin($actor)) {
+        if (!$this->hasFullSystemAccess($actor)) {
             $allowedParents = array_merge([(int)$actor['role_id']], $this->getManagedRoleIds($actor));
             if (!in_array($parentRoleId, $allowedParents, true)) {
                 json_response(['success' => false, 'message' => 'انتخاب این نقش به‌عنوان والد خارج از محدوده مدیریتی شماست.'], 403);
@@ -142,12 +147,12 @@ class RolesManagementController
 
         $user_id = (int)$_SESSION['user_id'];
         $user_info = current_user();
-        $isRootAdmin = $this->isSuperAdmin($user_info);
-        $canManagePermissionCatalog = $isRootAdmin;
+        $hasFullSystemAccess = $this->hasFullSystemAccess($user_info);
+        $canManagePermissionCatalog = $hasFullSystemAccess;
         $managedRoleIds = $this->getManagedRoleIds($user_info);
         $unit_id = $user_info['unit_id'] ?? null;
         $rootRoleForView = $this->getRootRole();
-        $defaultParentRoleId = $isRootAdmin
+        $defaultParentRoleId = $hasFullSystemAccess
             ? (int)($rootRoleForView['id'] ?? 0)
             : (int)($user_info['role_id'] ?? 0);
         $defaultParentRole = $defaultParentRoleId > 0
@@ -161,8 +166,8 @@ class RolesManagementController
         $units = [];
 
 
-        $permissions = fetch_all("SELECT * FROM permissions");
-        $units = $isRootAdmin
+        $permissions = fetch_all("SELECT * FROM permissions WHERE permissions_slug NOT IN ('create_super_admin', 'full_system_access')");
+        $units = $hasFullSystemAccess
             ? fetch_all("SELECT * FROM units ORDER BY name")
             : ($unit_id ? fetch_all("SELECT * FROM units WHERE id = ? ORDER BY name", [(int)$unit_id]) : []);
         $roles = fetch_all("SELECT * FROM roles");
@@ -201,12 +206,12 @@ class RolesManagementController
     ORDER BY r.id ASC
 ");
 
-        if (!$isRootAdmin) {
+        if (!$hasFullSystemAccess) {
             $rolesRows = array_values(array_filter($rolesRows, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
         }
 
         $parentRolesRows = fetch_all("SELECT id, role_name, role_slug, unit_id, parent_role_id FROM roles ORDER BY id ASC");
-        if (!$isRootAdmin) {
+        if (!$hasFullSystemAccess) {
             $parentScopeIds = array_merge([(int)$user_info['role_id']], $managedRoleIds);
             $parentRolesRows = array_values(array_filter($parentRolesRows, static fn($r) => in_array((int)$r['id'], $parentScopeIds, true)));
         }
@@ -238,7 +243,7 @@ class RolesManagementController
                 set_flash('error', 'نقش موردنظر یافت نشد.');
                 redirect('/roles-management');
             }
-            if (!$isRootAdmin && !in_array((int)$editrole['id'], $managedRoleIds, true)) {
+            if (!$hasFullSystemAccess && !in_array((int)$editrole['id'], $managedRoleIds, true)) {
                 http_response_code(403);
                 exit('شما به این نقش دسترسی ندارید.');
             }
@@ -251,12 +256,15 @@ class RolesManagementController
         ====================== */
         // همه نقش‌ها
         $roles = fetch_all("SELECT * FROM roles ORDER BY role_name");
-        if (!$isRootAdmin) {
+        if (!$hasFullSystemAccess) {
             $roles = array_values(array_filter($roles, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
         }
 
-        // همه دسترسی‌ها
-        $permissions = fetch_all("SELECT * FROM permissions ORDER BY permissions_module, permissions_name");
+        // دسترسی‌های قابل تخصیص به نقش؛ مجوزهای ویژه به نقش ارث داده نمی‌شوند.
+        $permissions = fetch_all("SELECT * FROM permissions WHERE permissions_slug NOT IN ('create_super_admin', 'full_system_access') ORDER BY permissions_module, permissions_name");
+
+        // دسترسی‌های قابل تخصیص مستقیم به کاربر؛ create_super_admin فقط در این فهرست مجاز است.
+        $directPermissions = fetch_all("SELECT * FROM permissions WHERE permissions_slug <> 'full_system_access' ORDER BY permissions_module, permissions_name");
 
         // رابطه نقش-دسترسی فعلی
         $rolePermissions = fetch_all("SELECT role_id, permission_id FROM role_permissions");
@@ -276,11 +284,11 @@ class RolesManagementController
             GROUP BY r.id
             ORDER BY r.id
         ");
-        if (!$isRootAdmin) {
+        if (!$hasFullSystemAccess) {
             $roles = array_values(array_filter($roles, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
         }
 
-        if ($isRootAdmin) {
+        if ($hasFullSystemAccess) {
             $users = fetch_all("
                 SELECT id, full_name, role_id
                 FROM users
@@ -416,7 +424,7 @@ class RolesManagementController
         ویرایش
       </button>';
 
-                if (($node['role_slug'] ?? '') !== 'super-admi') {
+                if (($node['role_slug'] ?? '') !== 'super-admin') {
                     echo '<button
             class="btn btn-outline-danger btn-role-delete"
             data-role-id="' . $node['id'] . '"
@@ -541,7 +549,7 @@ class RolesManagementController
         $method = $action['method'];
         $permission = $action['permission'];
 
-        if (str_starts_with($operation, 'permissions_') && !$this->isSuperAdmin(current_user())) {
+        if (str_starts_with($operation, 'permissions_') && !$this->hasFullSystemAccess(current_user())) {
             json_response(['success' => false, 'message' => 'مدیریت فهرست سراسری دسترسی‌ها فقط در اختیار مدیر سیستم است.'], 403);
         }
 
@@ -561,7 +569,6 @@ class RolesManagementController
         $roleSlug = $this->postString('role_slug', true);
 
         if ($roleSlug === self::ROOT_ROLE_SLUG) {
-            $this->assertCanCreateSuperAdmin();
             json_response(['success' => false, 'message' => 'نقش ریشه مدیر سیستم از قبل باید به‌صورت یکتا وجود داشته باشد؛ نقش ریشه دوم ایجاد نمی‌شود.'], 409);
         }
 
@@ -572,12 +579,12 @@ class RolesManagementController
 
         $root = $this->getRootRole();
         if (!$root) {
-            json_response(['success' => false, 'message' => 'نقش ریشه با اسلاگ super-admi در دیتابیس پیدا نشد. ابتدا ساختار نقش ریشه را اصلاح کنید.'], 409);
+            json_response(['success' => false, 'message' => 'نقش ریشه با اسلاگ super-admin در دیتابیس پیدا نشد. ابتدا ساختار نقش ریشه را اصلاح کنید.'], 409);
         }
 
         $unitId = (isset($_POST['unit_id']) && $_POST['unit_id'] !== '') ? $this->postInt('unit_id') : null;
         $actor = current_user();
-        $defaultParentId = $this->isSuperAdmin($actor) ? (int)$root['id'] : (int)$actor['role_id'];
+        $defaultParentId = $this->hasFullSystemAccess($actor) ? (int)$root['id'] : (int)$actor['role_id'];
         $parentRoleId = (isset($_POST['parent_role_id']) && $_POST['parent_role_id'] !== '')
             ? $this->postInt('parent_role_id')
             : $defaultParentId;
@@ -643,7 +650,7 @@ class RolesManagementController
                 json_response(['success' => false, 'message' => 'نقش ریشه مدیر سیستم پیدا نشد.'], 409);
             }
             $actor = current_user();
-            $defaultParentId = $this->isSuperAdmin($actor) ? (int)$root['id'] : (int)$actor['role_id'];
+            $defaultParentId = $this->hasFullSystemAccess($actor) ? (int)$root['id'] : (int)$actor['role_id'];
             $parentRoleId = (isset($_POST['parent_role_id']) && $_POST['parent_role_id'] !== '')
                 ? $this->postInt('parent_role_id')
                 : $defaultParentId;
@@ -814,6 +821,10 @@ class RolesManagementController
         $permissionSlug = $this->postString('permissions_slug', true);
         $permissionModule = $this->postString('permissions_module');
 
+        if (in_array($permissionSlug, [self::SUPER_ADMIN_PERMISSION, self::FULL_SYSTEM_PERMISSION], true)) {
+            json_response(['success' => false, 'message' => 'شناسه این مجوز سیستمی رزرو شده و از این بخش قابل ایجاد نیست.'], 403);
+        }
+
         $duplicate = fetch_one(
             "
         SELECT id
@@ -913,8 +924,11 @@ class RolesManagementController
             ], 404);
         }
 
-        if (($oldData['permissions_slug'] ?? '') === self::SUPER_ADMIN_PERMISSION) {
-            json_response(['success' => false, 'message' => 'شناسه مجوز ایجاد مدیر سیستم قابل تغییر نیست.'], 403);
+        if (
+            in_array(($oldData['permissions_slug'] ?? ''), [self::SUPER_ADMIN_PERMISSION, self::FULL_SYSTEM_PERMISSION], true)
+            || in_array($permissionSlug, [self::SUPER_ADMIN_PERMISSION, self::FULL_SYSTEM_PERMISSION], true)
+        ) {
+            json_response(['success' => false, 'message' => 'شناسه مجوزهای سیستمی قابل تغییر یا جایگزینی نیست.'], 403);
         }
 
         $duplicate = fetch_one(
@@ -1043,8 +1057,8 @@ class RolesManagementController
             ], 404);
         }
 
-        if (($oldData['permissions_slug'] ?? '') === self::SUPER_ADMIN_PERMISSION) {
-            json_response(['success' => false, 'message' => 'مجوز ایجاد مدیر سیستم قابل حذف نیست.'], 403);
+        if (in_array(($oldData['permissions_slug'] ?? ''), [self::SUPER_ADMIN_PERMISSION, self::FULL_SYSTEM_PERMISSION], true)) {
+            json_response(['success' => false, 'message' => 'مجوزهای سیستمی قابل حذف نیستند.'], 403);
         }
 
         $used = fetch_one(
@@ -1146,12 +1160,12 @@ class RolesManagementController
 
         if ($permissions) {
             $marks = implode(',', array_fill(0, count($permissions), '?'));
-            $containsSuperAdminPermission = fetch_one(
-                "SELECT id FROM permissions WHERE permissions_slug = ? AND id IN ({$marks}) LIMIT 1",
-                array_merge([self::SUPER_ADMIN_PERMISSION], $permissions)
+            $containsSpecialPermission = fetch_one(
+                "SELECT id FROM permissions WHERE permissions_slug IN (?, ?) AND id IN ({$marks}) LIMIT 1",
+                array_merge([self::SUPER_ADMIN_PERMISSION, self::FULL_SYSTEM_PERMISSION], $permissions)
             );
-            if ($containsSuperAdminPermission) {
-                json_response(['success' => false, 'message' => 'مجوز ایجاد مدیر سیستم فقط به‌صورت مستقیم برای کاربر قابل اعطا است و نباید به نقش اختصاص داده شود.'], 403);
+            if ($containsSpecialPermission) {
+                json_response(['success' => false, 'message' => 'مجوزهای ایجاد مدیر سیستم و دسترسی کامل فقط در سطح مستقیم کاربر مدیریت می‌شوند و به نقش اختصاص داده نمی‌شوند.'], 403);
             }
         }
 
@@ -1227,7 +1241,7 @@ class RolesManagementController
         if (!$user) {
             json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
         }
-        if (!$this->isSuperAdmin(current_user())) {
+        if (!$this->hasFullSystemAccess(current_user())) {
             if (empty($user['role_id'])) {
                 json_response(['success' => false, 'message' => 'به اطلاعات دسترسی این کاربر دسترسی ندارید.'], 403);
             }
@@ -1241,6 +1255,7 @@ class RolesManagementController
                  FROM role_permissions rp
                  INNER JOIN permissions p ON p.id = rp.permission_id
                  WHERE rp.role_id = ?
+                   AND p.permissions_slug NOT IN ('create_super_admin', 'full_system_access')
                  ORDER BY p.permissions_module, p.permissions_name",
                 [(int)$user['role_id']]
             );
@@ -1250,6 +1265,7 @@ class RolesManagementController
              FROM user_permissions up
              INNER JOIN permissions p ON p.id = up.permission_id
              WHERE up.user_id = ?
+               AND p.permissions_slug <> 'full_system_access'
              ORDER BY p.permissions_module, p.permissions_name",
             [$userId]
         );
@@ -1269,7 +1285,7 @@ class RolesManagementController
         if (!$user) {
             json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
         }
-        if (!$this->isSuperAdmin(current_user())) {
+        if (!$this->hasFullSystemAccess(current_user())) {
             if (empty($user['role_id'])) {
                 json_response(['success' => false, 'message' => 'اجازه تغییر دسترسی این کاربر را ندارید.'], 403);
             }
@@ -1296,6 +1312,14 @@ class RolesManagementController
 
         if ($permissions) {
             $marks = implode(',', array_fill(0, count($permissions), '?'));
+            $requestedFullAccess = fetch_one(
+                "SELECT id FROM permissions WHERE permissions_slug = ? AND id IN ({$marks}) LIMIT 1",
+                array_merge([self::FULL_SYSTEM_PERMISSION], $permissions)
+            );
+            if ($requestedFullAccess) {
+                json_response(['success' => false, 'message' => 'مجوز دسترسی کامل فقط از طریق migration اختصاصی قابل اعطا است و از این بخش قابل ثبت یا انتقال نیست.'], 403);
+            }
+
             $special = fetch_one(
                 "SELECT id FROM permissions WHERE permissions_slug = ? AND id IN ({$marks}) LIMIT 1",
                 array_merge([self::SUPER_ADMIN_PERMISSION], $permissions)
@@ -1305,14 +1329,23 @@ class RolesManagementController
             }
         }
 
+        // این انتساب هرگز از رابط کاربری حذف یا جایگزین نمی‌شود؛ فقط migration اختصاصی مجاز است.
+        $fullAccessRow = fetch_one("SELECT id FROM permissions WHERE permissions_slug = ? LIMIT 1", [self::FULL_SYSTEM_PERMISSION]);
+        $protectedFullAccessId = ($userId === 1 && $fullAccessRow) ? (int)$fullAccessRow['id'] : null;
+
         global $mysqli;
         try {
             $mysqli->begin_transaction();
-            $deleted = execute_query("DELETE FROM user_permissions WHERE user_id = ?", [$userId]);
+            $deleted = $protectedFullAccessId
+                ? execute_query("DELETE FROM user_permissions WHERE user_id = ? AND permission_id <> ?", [$userId, $protectedFullAccessId])
+                : execute_query("DELETE FROM user_permissions WHERE user_id = ?", [$userId]);
             if (empty($deleted['success'])) {
                 throw new RuntimeException('Could not clear direct user permissions.');
             }
             foreach ($permissions as $permissionId) {
+                if ($protectedFullAccessId !== null && (int)$permissionId === $protectedFullAccessId) {
+                    continue;
+                }
                 $inserted = execute_query(
                     "INSERT INTO user_permissions (user_id, permission_id) VALUES (?, ?)",
                     [$userId, $permissionId]

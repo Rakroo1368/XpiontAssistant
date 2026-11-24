@@ -17,7 +17,7 @@ class RegionsBranchesManagementController
         $user_id = $_SESSION['user_id'];
         $unit_id = $_SESSION['unit_id'];
         // print_r($_SESSION['role_slug']);
-        $isOwner = ($_SESSION['role_slug'] === 'super-admin');
+        $isOwner = has_full_system_access();
         $user_info = current_user();
 
         $sourceServersRows = fetch_all("

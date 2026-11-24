@@ -1,0 +1,21 @@
+اصلاح تکمیلی فایل build/js/pages/roles-management.js
+
+در Direct User Permissions، برای پنهان‌کردن مجوز غیرقابل‌اعطای full_system_access از رابط کاربری:
+
+1) در renderPermissions، خط:
+const permissions = window.AppData.permissions || [];
+
+با این جایگزین شود:
+const permissions = (window.AppData.permissions || []).filter(
+    permission => permission.slug !== 'full_system_access'
+);
+
+2) در loadUser، خط:
+directPermissionIds = result.direct_permissions.map(item => Number(item.id));
+
+با این جایگزین شود:
+directPermissionIds = result.direct_permissions
+    .filter(item => item.permissions_slug !== 'full_system_access')
+    .map(item => Number(item.id));
+
+محافظت اصلی در Backend انجام شده و این دو تغییر صرفاً برای جلوگیری از نمایش گزینه غیرقابل‌اعطا در UI هستند.
