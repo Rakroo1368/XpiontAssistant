@@ -21,15 +21,23 @@ $formData = $contract ?: [
     'contacts'=>[],'photos'=>[]
 ];
 $contractId = (int)($contract['id'] ?? 0);
+$canRenew = $canManage && $contract
+    && ($contract['status'] ?? '') === 'active'
+    && !empty($contract['end_date'])
+    && (string)$contract['end_date'] <= date('Y-m-d');
 $csrf = $_SESSION['_csrf_token'] ?? '';
 ?>
 <style>
-.contract-page{direction:rtl}.contract-hero{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px;margin-bottom:18px}.contract-hero h2{margin:0 0 6px}.contract-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:16px}.contract-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.contract-page label{display:block;font-weight:600;margin-bottom:6px}.contract-page input,.contract-page select,.contract-page textarea{width:100%;border:1px solid #ced4da;border-radius:7px;padding:9px;background:#fff}.contract-page textarea{min-height:100px}.contract-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.contract-btn{display:inline-block;padding:8px 14px;border-radius:7px;border:0;text-decoration:none;cursor:pointer;background:#1769aa;color:#fff}.contract-btn.secondary{background:#667085}.contract-btn.success{background:#198754}.contract-btn.warning{background:#b7791f}.contract-table{width:100%;border-collapse:collapse}.contract-table th,.contract-table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:middle}.contract-status{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef2ff;color:#3445a3;font-size:12px}.contract-contact-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin:8px 0}.contract-photos{display:flex;gap:10px;flex-wrap:wrap}.contract-photos img{width:150px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #ddd}.contract-entry{border:1px solid #e5e7eb;border-radius:9px;padding:12px;margin:10px 0}.contract-meta{color:#667085;font-size:12px}.contract-comment{border-right:3px solid #98a2b3;padding:8px 12px;margin:10px 0;background:#f8fafc;border-radius:6px}.contract-page .ck-editor{width:100%}@media(max-width:700px){.contract-contact-row{grid-template-columns:1fr}.contract-hero{align-items:flex-start;gap:10px;flex-direction:column}}
+.contract-page{direction:rtl}.contract-hero{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px;margin-bottom:18px}.contract-hero h2{margin:0 0 6px}.contract-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:16px}.contract-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.contract-page label{display:block;font-weight:600;margin-bottom:6px}.contract-page input,.contract-page select,.contract-page textarea{width:100%;border:1px solid #ced4da;border-radius:7px;padding:9px;background:#fff}.contract-page select{height:44px;min-height:44px;padding:8px 12px;line-height:1.5;box-sizing:border-box;vertical-align:middle}.contract-page textarea{min-height:100px}.contract-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.contract-btn{display:inline-block;padding:8px 14px;border-radius:7px;border:0;text-decoration:none;cursor:pointer;background:#1769aa;color:#fff}.contract-btn.secondary{background:#667085}.contract-btn.success{background:#198754}.contract-btn.warning{background:#b7791f}.contract-table{width:100%;border-collapse:collapse}.contract-table th,.contract-table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:right;vertical-align:middle}.contract-status{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef2ff;color:#3445a3;font-size:12px}.contract-contact-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin:8px 0}.contract-photos{display:flex;gap:10px;flex-wrap:wrap}.contract-photos img{width:150px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #ddd}.contract-entry{border:1px solid #e5e7eb;border-radius:9px;padding:12px;margin:10px 0}.contract-meta{color:#667085;font-size:12px}.contract-comment{border-right:3px solid #98a2b3;padding:8px 12px;margin:10px 0;background:#f8fafc;border-radius:6px}.contract-page .ck-editor{width:100%}@media(max-width:700px){.contract-contact-row{grid-template-columns:1fr}.contract-hero{align-items:flex-start;gap:10px;flex-direction:column}}
 </style>
 <div class="contract-page">
     <div class="contract-hero">
         <div><h2>مدیریت قراردادها</h2><div class="contract-meta">ثبت سازمان‌ها، پیگیری مذاکرات، قراردادهای جاری و تاریخچه تمدید</div></div>
-        <?php if ($canManage): ?><a class="contract-btn" href="/contracts?new=1"><i class="fa fa-plus"></i> ثبت سازمان جدید</a><?php endif; ?>
+        <?php if ($isForm || $contract): ?>
+            <a class="contract-btn secondary" href="/contracts"><i class="fa fa-arrow-right"></i> بازگشت به صفحه اصلی</a>
+        <?php elseif ($canManage): ?>
+            <a class="contract-btn" href="/contracts?new=1"><i class="fa fa-plus"></i> ثبت سازمان جدید</a>
+        <?php endif; ?>
     </div>
 
     <?php if (!empty($flash)): ?>
@@ -87,7 +95,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         <div class="contract-card">
             <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
                 <div><h3><?= contract_h($contract['organization_name']) ?></h3><span class="contract-status"><?= contract_h($contractStatuses[$contract['status']]??$contract['status']) ?></span></div>
-                <?php if($canManage): ?><div class="contract-actions"><a class="contract-btn secondary" href="/contracts?id=<?= $contractId ?>&mode=edit">ویرایش</a><a class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید قرارداد</a></div><?php endif; ?>
+                <?php if($canManage): ?><div class="contract-actions"><a class="contract-btn secondary" href="/contracts?id=<?= $contractId ?>&mode=edit">ویرایش</a><?php if($canRenew): ?><a class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید قرارداد</a><?php endif; ?></div><?php endif; ?>
             </div>
             <div class="contract-grid" style="margin-top:14px">
                 <div><b>تعداد پرسنل:</b> <?= contract_h($contract['staff_count']??'ثبت نشده') ?></div>
