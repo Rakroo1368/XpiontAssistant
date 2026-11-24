@@ -20,6 +20,9 @@ $editing = $mode === 'edit' && $contract;
 $renewing = $mode === 'renew' && $contract;
 $formData = $contract ?: [
     'organization_name' => '',
+    'contract_type' => 'national',
+    'region_id' => null,
+    'region_name' => '',
     'visit_address' => '',
     'staff_count' => '',
     'has_showroom' => 0,
@@ -32,7 +35,15 @@ $formData = $contract ?: [
     'photos' => []
 ];
 $contractId = (int)($contract['id'] ?? 0);
-$canRenew = $canManage && $contract
+$canManageCurrent = $contract
+    ? !empty($canManageThisContract)
+    : !empty($canManage);
+
+$contractTypes = [
+    'national' => 'سراسری',
+    'provincial' => 'استانی'
+];
+$canRenew = $canManageCurrent && $contract
     && ($contract['status'] ?? '') === 'active'
     && !empty($contract['end_date'])
     && (string)$contract['end_date'] <= date('Y-m-d');
@@ -220,6 +231,26 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             flex-direction: column
         }
     }
+
+    .contract-filter-form {
+        display: grid;
+        grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr) auto;
+        gap: 12px;
+        align-items: end;
+        margin: 16px 0 20px;
+    }
+
+    .contract-filter-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    @media(max-width:700px) {
+        .contract-filter-form {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
 <div class="contract-page">
     <div class="contract-hero">
@@ -229,7 +260,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         </div>
         <?php if ($isForm || $contract): ?>
             <a class="contract-btn secondary" href="/contracts"><i class="fa fa-arrow-right"></i> بازگشت به صفحه اصلی</a>
-        <?php elseif ($canManage): ?>
+        <?php elseif ($canManageCurrent): ?>
             <a class="contract-btn" href="/contracts?new=1"><i class="fa fa-plus"></i> ثبت سازمان جدید</a>
         <?php endif; ?>
     </div>
@@ -241,7 +272,8 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
     <?php endif; ?>
 
     <?php if ($isForm): ?>
-        <?php if (!$canManage): ?><div class="alert alert-danger">شما مجوز مدیریت قراردادها را ندارید.</div>
+        <?php if (!$canManageCurrent): ?>
+            <div class="alert alert-danger">شما مجوز مدیریت قراردادها را ندارید.</div>
         <?php else: ?>
             <div class="contract-card">
                 <h3><?= $renewing ? 'ثبت تمدید و ایجاد نسخه جدید' : ($editing ? 'ویرایش اطلاعات قرارداد' : 'ثبت سازمان و قرارداد') ?>
@@ -257,6 +289,44 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     <div class="contract-grid">
                         <div><label>نام سازمان</label><input name="organization_name" required maxlength="190"
                                 value="<?= contract_h($formData['organization_name']) ?>"></div>
+                        <div>
+                            <label>نوع قرارداد</label>
+                            <?php if ($renewing): ?>
+                                <input type="hidden" name="contract_type"
+                                    value="<?= contract_h($formData['contract_type'] ?? 'national') ?>">
+                                <input type="hidden" name="region_id" value="<?= (int)($formData['region_id'] ?? 0) ?>">
+                                <input
+                                    value="<?= contract_h($contractTypes[$formData['contract_type'] ?? 'national'] ?? 'سراسری') ?>"
+                                    disabled>
+                            <?php else: ?>
+                                <select name="contract_type" id="contractType" required>
+                                    <?php foreach ($contractTypes as $key => $label): ?>
+                                        <option value="<?= contract_h($key) ?>"
+                                            <?= ($formData['contract_type'] ?? 'national') === $key ? 'selected' : '' ?>>
+                                            <?= contract_h($label) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            <?php endif; ?>
+                        </div>
+
+                        <div id="contractRegionWrapper"
+                            style="<?= ($formData['contract_type'] ?? 'national') === 'provincial' ? '' : 'display:none' ?>">
+                            <label>استان</label>
+                            <?php if ($renewing): ?>
+                                <input value="<?= contract_h($formData['region_name'] ?? 'استان ثبت‌شده') ?>" disabled>
+                            <?php else: ?>
+                                <select name="region_id" id="contractRegion">
+                                    <option value="">انتخاب استان</option>
+                                    <?php foreach (($regions ?? []) as $region): ?>
+                                        <option value="<?= (int)$region['id'] ?>"
+                                            <?= (int)($formData['region_id'] ?? 0) === (int)$region['id'] ? 'selected' : '' ?>>
+                                            <?= contract_h($region['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            <?php endif; ?>
+                        </div>
                         <div><label>تعداد پرسنل / اعضا</label><input type="number" min="0" name="staff_count"
                                 value="<?= contract_h($formData['staff_count']) ?>"></div>
                         <div><label>وضعیت قرارداد</label><select
@@ -325,7 +395,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     <h3><?= contract_h($contract['organization_name']) ?></h3><span
                         class="contract-status"><?= contract_h($contractStatuses[$contract['status']] ?? $contract['status']) ?></span>
                 </div>
-                <?php if ($canManage): ?><div class="contract-actions"><a class="contract-btn secondary"
+                <?php if ($canManageCurrent): ?><div class="contract-actions"><a class="contract-btn secondary"
                             href="/contracts?id=<?= $contractId ?>&mode=edit">ویرایش</a><?php if ($canRenew): ?><a
                                 class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید
                                 قرارداد</a><?php endif; ?></div><?php endif; ?>
@@ -363,13 +433,13 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <div class="contract-entry" style="margin-top:16px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
                     <h4 style="margin:0">مراحل خرید</h4>
-                    <?php if ($canManage): ?><button type="button" class="contract-btn" data-bs-toggle="modal"
+                    <?php if ($canManageCurrent): ?><button type="button" class="contract-btn" data-bs-toggle="modal"
                             data-bs-target="#purchaseProcessModal"><i class="fa fa-list-ol"></i> مراحل
                             خرید</button><?php endif; ?>
                 </div>
                 <div style="margin-top:12px"><?= $contract['purchase_process'] ?: 'مراحل خرید ثبت نشده است.' ?></div>
             </div>
-            <?php if ($canManage): ?>
+            <?php if ($canManageCurrent): ?>
                 <div class="modal fade" id="purchaseProcessModal" tabindex="-1" aria-labelledby="purchaseProcessModalTitle"
                     aria-hidden="true">
                     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -400,7 +470,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <div class="contract-photos"><?php foreach ($contract['photos'] as $photo): ?><a
                         href="<?= contract_h($photo['file_path']) ?>" target="_blank" rel="noopener"><img
                             src="<?= contract_h($photo['file_path']) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
-            <?php if ($canManage): ?><form method="post" action="/contracts/status" class="contract-actions"><input
+            <?php if ($canManageCurrent): ?><form method="post" action="/contracts/status" class="contract-actions"><input
                         type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
                         name="contract_id" value="<?= $contractId ?>"><select name="status"
                         style="max-width:280px"><?php foreach ($contractStatuses as $key => $label): ?><option
@@ -409,38 +479,40 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <?php endif; ?>
         </div>
 
-        <div class="contract-card">
-            <h4>گزارش پیگیری و مراجعات</h4>
-            <form method="post" action="/contracts/followup"><input type="hidden" name="_csrf_token"
-                    value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>">
-                <div class="contract-grid">
-                    <div><label>تاریخ مراجعه (شمسی)</label><input name="visit_date" data-jdp autocomplete="off"
-                            placeholder="۱۴۰۵/۰۹/۰۱"></div>
-                    <div><label>گزارش مراجعه و اقدامات</label><textarea name="report" required rows="2"></textarea></div>
-                </div><button class="contract-btn" type="submit">ثبت گزارش پیگیری</button>
-            </form>
-            <?php foreach ($contract['followups'] as $item): ?><div class="contract-entry">
-                    <div class="contract-meta"><?= contract_h($item['full_name'] ?? 'کاربر حذف‌شده') ?> ·
-                        <?= $item['visit_date'] ? contract_h(jdate('Y/m/d', strtotime($item['visit_date']))) : contract_h(jdate('Y/m/d H:i', strtotime($item['created_at']))) ?>
-                    </div><?= nl2br(contract_h($item['report'])) ?>
-                </div><?php endforeach; ?>
-        </div>
+        <?php if ($canManageCurrent): ?>
+            <div class="contract-card">
+                <h4>گزارش پیگیری و مراجعات</h4>
+                <form method="post" action="/contracts/followup"><input type="hidden" name="_csrf_token"
+                        value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                    <div class="contract-grid">
+                        <div><label>تاریخ مراجعه (شمسی)</label><input name="visit_date" data-jdp autocomplete="off"
+                                placeholder="۱۴۰۵/۰۹/۰۱"></div>
+                        <div><label>گزارش مراجعه و اقدامات</label><textarea name="report" required rows="2"></textarea></div>
+                    </div><button class="contract-btn" type="submit">ثبت گزارش پیگیری</button>
+                </form>
+                <?php foreach ($contract['followups'] as $item): ?><div class="contract-entry">
+                        <div class="contract-meta"><?= contract_h($item['full_name'] ?? 'کاربر حذف‌شده') ?> ·
+                            <?= $item['visit_date'] ? contract_h(jdate('Y/m/d', strtotime($item['visit_date']))) : contract_h(jdate('Y/m/d H:i', strtotime($item['created_at']))) ?>
+                        </div><?= nl2br(contract_h($item['report'])) ?>
+                    </div><?php endforeach; ?>
+            </div>
 
-        <div class="contract-card">
-            <h4>نظرات و گفتگو</h4>
-            <form method="post" action="/contracts/comment"><input type="hidden" name="_csrf_token"
-                    value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id"
-                    value="<?= $contractId ?>"><textarea name="comment_text" rows="3" required
-                    placeholder="نظر یا توضیح خود را بنویسید..."></textarea><button class="contract-btn" type="submit">ثبت
-                    نظر</button></form>
-            <?php foreach ($contract['comments'] as $item): $isManager = in_array(($item['role_slug'] ?? ''), ['super-admin', 'admin', 'manager'], true); ?>
-                <div class="contract-comment">
-                    <div class="contract-meta"><b><?= contract_h($item['full_name'] ?? 'کاربر حذف‌شده') ?></b> ·
-                        <?= $isManager ? 'مدیر' : 'کاربر' ?> ·
-                        <?= contract_h(jdate('Y/m/d H:i', strtotime($item['created_at']))) ?></div>
-                    <?= nl2br(contract_h($item['comment_text'])) ?>
-                </div><?php endforeach; ?>
-        </div>
+            <div class="contract-card">
+                <h4>نظرات و گفتگو</h4>
+                <form method="post" action="/contracts/comment"><input type="hidden" name="_csrf_token"
+                        value="<?= contract_h($csrf) ?>"><input type="hidden" name="contract_id"
+                        value="<?= $contractId ?>"><textarea name="comment_text" rows="3" required
+                        placeholder="نظر یا توضیح خود را بنویسید..."></textarea><button class="contract-btn" type="submit">ثبت
+                        نظر</button></form>
+                <?php foreach ($contract['comments'] as $item): $isManager = in_array(($item['role_slug'] ?? ''), ['super-admin', 'admin', 'manager'], true); ?>
+                    <div class="contract-comment">
+                        <div class="contract-meta"><b><?= contract_h($item['full_name'] ?? 'کاربر حذف‌شده') ?></b> ·
+                            <?= $isManager ? 'مدیر' : 'کاربر' ?> ·
+                            <?= contract_h(jdate('Y/m/d H:i', strtotime($item['created_at']))) ?></div>
+                        <?= nl2br(contract_h($item['comment_text'])) ?>
+                    </div><?php endforeach; ?>
+            </div>
+        <?php endif; ?>
 
         <div class="contract-card">
             <h4>تاریخچه تمدیدها</h4>
@@ -476,6 +548,33 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
     <?php else: ?>
         <div class="contract-card">
             <h3>فهرست سازمان‌ها و قراردادها</h3>
+            <form method="get" action="/contracts" class="contract-filter-form">
+                <div>
+                    <label for="contractRegionFilter">استان</label>
+                    <select name="region_id" id="contractRegionFilter">
+                        <option value="">همه استان‌های مجاز</option>
+                        <?php foreach (($regions ?? []) as $region): ?>
+                            <option value="<?= (int)$region['id'] ?>"
+                                <?= (string)($selectedRegionId ?? '') === (string)$region['id'] ? 'selected' : '' ?>>
+                                <?= contract_h($region['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="contractSearch">جستجوی نام سازمان</label>
+                    <input type="search" name="q" id="contractSearch" value="<?= contract_h($search ?? '') ?>"
+                        placeholder="نام سازمان را وارد کنید...">
+                </div>
+
+                <div class="contract-filter-actions">
+                    <button type="submit" class="contract-btn">
+                        <i class="fa fa-search"></i> جستجو
+                    </button>
+                    <a href="/contracts" class="contract-btn secondary">پاک‌کردن فیلترها</a>
+                </div>
+            </form>
             <?php if (!$contracts): ?><p>هنوز سازمانی ثبت نشده است.</p><?php else: ?>
                 <div class="table-responsive">
                     <table class="contract-table">
@@ -484,6 +583,8 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                 <th>سازمان</th>
                                 <th>وضعیت</th>
                                 <th>تعداد پرسنل</th>
+                                <th>نوع قرارداد</th>
+                                <th>استان</th>
                                 <th>شروع</th>
                                 <th>پایان</th>
                                 <th>جزئیات</th>
@@ -496,6 +597,14 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                             class="contract-status"><?= contract_h($contractStatuses[$row['status']] ?? $row['status']) ?></span>
                                     </td>
                                     <td><?= contract_h($row['staff_count'] ?? '—') ?></td>
+                                    <td>
+                                        <?= contract_h($contractTypes[$row['contract_type'] ?? 'national'] ?? 'سراسری') ?>
+                                    </td>
+                                    <td>
+                                        <?= !empty($row['region_name'])
+                                                                                ? contract_h($row['region_name'])
+                                                                                : '—' ?>
+                                    </td>
                                     <td><?= $row['start_date'] ? contract_h(jdate('Y/m/d', strtotime($row['start_date']))) : '—' ?>
                                     </td>
                                     <td><?= $row['end_date'] ? contract_h(jdate('Y/m/d', strtotime($row['end_date']))) : '—' ?></td>
@@ -508,7 +617,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
     <?php endif; ?>
 </div>
 
-<?php if (($isForm && $canManage) || ($contract && $canManage)): ?>
+<?php if (($isForm && $canManageCurrent) || ($contract && $canManageCurrent)): ?>
     <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
 <?php endif; ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
@@ -572,6 +681,30 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     modalTextarea.value = modalEditorInstance.getData();
                 });
             }
+        }
+        const contractType = document.getElementById('contractType');
+        const regionWrapper = document.getElementById('contractRegionWrapper');
+        const contractRegion = document.getElementById('contractRegion');
+
+        function updateContractRegion() {
+            if (!contractType || !regionWrapper) return;
+
+            const isProvincial = contractType.value === 'provincial';
+
+            regionWrapper.style.display = isProvincial ? '' : 'none';
+
+            if (contractRegion) {
+                contractRegion.required = isProvincial;
+
+                if (!isProvincial) {
+                    contractRegion.value = '';
+                }
+            }
+        }
+
+        if (contractType) {
+            contractType.addEventListener('change', updateContractRegion);
+            updateContractRegion();
         }
     })();
 </script>
