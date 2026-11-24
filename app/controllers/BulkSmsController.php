@@ -59,7 +59,7 @@ final class BulkSmsController
         return $rows[0] ?? null;
     }
 
-    private function flashAndGo(string $type, string $message, string $url = '/bulk-sms'): void
+    private function flashAndGo(string $type, string $message, string $url = '/bulk-sms/groups'): void
     {
         set_flash($type, $message);
         error_log('FLASH SET: ' . json_encode([
@@ -129,9 +129,19 @@ final class BulkSmsController
         }
     }
 
-    public function index(): void
+    public function index(string $bulkPage = 'send'): void
     {
-        $this->guard(['view_bulk_sms', 'send_bulk_sms', 'manage_bulk_sms_organizations', 'manage_bulk_sms_numbers', 'view_bulk_sms_reports']);
+        $pagePermissions = [
+            'send' => ['view_bulk_sms', 'send_bulk_sms'],
+            'groups' => ['manage_bulk_sms_organizations', 'manage_bulk_sms_numbers'],
+            'reports' => ['view_bulk_sms_reports'],
+        ];
+        if (!isset($pagePermissions[$bulkPage])) {
+            http_response_code(404);
+            echo '404 - صفحه پیدا نشد';
+            return;
+        }
+        $this->guard($pagePermissions[$bulkPage]);
 
         $userId = $this->userId();
         $user_info = current_user();
@@ -144,26 +154,26 @@ final class BulkSmsController
         $canViewReports = can('view_bulk_sms_reports');
         $canUseGroups = $canSendBulkSms || $canManageOrganizations || $canManageNumbers;
 
-        $regions = ($canSendBulkSms || $canManageOrganizations)
+        $regions = ($bulkPage !== 'reports' && ($canSendBulkSms || $canManageOrganizations))
             ? $this->rows("SELECT r.id, r.name FROM regions r
                 INNER JOIN user_regions ur ON ur.region_id=r.id
                 WHERE ur.user_id=? AND r.is_active=1 ORDER BY r.name", 'i', [$userId])
             : [];
 
-        $cities = $canUseGroups
+        $cities = ($bulkPage === 'groups' && $canUseGroups)
             ? $this->rows("SELECT c.id, c.name, c.region_id
                 FROM cities c
                 INNER JOIN regions r ON r.id=c.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
                 WHERE c.is_active=1 ORDER BY r.name, c.name", 'i', [$userId])
             : [];
-        $masterOrganizations = $canManageOrganizations
+        $masterOrganizations = ($bulkPage === 'groups' && $canManageOrganizations)
             ? $this->rows("SELECT id, organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name")
             : [];
 
         // Dropdown options are kept separate from the paginated group table.
         // This prevents table pagination from hiding groups in send/import forms.
-        $organizationOptions = $canUseGroups
+        $organizationOptions = ($bulkPage !== 'reports' && $canUseGroups)
             ? $this->rows("SELECT o.id, o.organization_name, o.region_id, r.name AS region_name,
                     o.city_id, c.name AS city_name,
                     (SELECT COUNT(*) FROM sms_bulk_numbers an
@@ -175,6 +185,12 @@ final class BulkSmsController
                 ORDER BY o.organization_name, o.id DESC", 'i', [$userId])
             : [];
 
+        $groupsSearch = '';
+        $groupsPage = 1;
+        $groupsTotal = 0;
+        $groupsTotalPages = 1;
+        $organizations = [];
+        if ($bulkPage === 'groups') {
         // Group list: server-side search and 30-row pagination.
         $groupsSearch = trim((string)($_GET['groups_q'] ?? ''));
         $groupsSearch = mb_substr($groupsSearch, 0, 100, 'UTF-8');
@@ -223,6 +239,14 @@ final class BulkSmsController
                 array_merge($groupsParams, [$groupsPerPage, $groupsOffset]))
             : [];
 
+        }
+
+        $totalNumbers = 0;
+        $numbers = [];
+        $numbersSearch = '';
+        $numbersPage = 1;
+        $numbersTotalPages = 1;
+        if ($bulkPage === 'groups') {
         // Recent numbers: no fixed 250-row ceiling; search/count/page in SQL.
         $totalNumbers = 0;
         $numbers = [];
@@ -273,6 +297,13 @@ final class BulkSmsController
         }
         $numbersTotalPages = max(1, (int)ceil($totalNumbers / $numbersPerPage));
 
+        }
+
+        $dispatchesSearch = '';
+        $dispatchesTotal = 0;
+        $dispatchesTotalPages = 1;
+        $dispatches = [];
+        if ($bulkPage === 'reports') {
         // Dispatches: server-side search and 30-row pagination.
         $dispatchesSearch = trim((string)($_GET['dispatches_q'] ?? ''));
         $dispatchesSearch = mb_substr($dispatchesSearch, 0, 100, 'UTF-8');
@@ -315,7 +346,9 @@ final class BulkSmsController
                 $dispatchesTypes . 'ii',
                 array_merge($dispatchesParams, [$dispatchesPerPage, $dispatchesOffset]))
             : [];
-        $panels = $canSendBulkSms
+        }
+
+        $panels = ($bulkPage === 'send' && $canSendBulkSms)
             ? $this->rows("SELECT DISTINCT p.id, p.panel_name, p.class_name, p.max_recipients_per_request
                 FROM sms_panels p
                 INNER JOIN sms_panel_accounts a ON a.panel_id=p.id AND a.is_active=1
@@ -328,7 +361,7 @@ final class BulkSmsController
 
         // Provider credentials are never needed by the view; only expose the
         // account identifiers and display fields required by the send form.
-        $accounts = $canSendBulkSms
+        $accounts = ($bulkPage === 'send' && $canSendBulkSms)
             ? $this->rows("SELECT DISTINCT a.id, a.panel_id, a.account_name, a.price
                 FROM sms_panel_accounts a
                 INNER JOIN branch_sms_accounts ba ON ba.sms_account_id=a.id AND ba.is_active=1
@@ -338,7 +371,7 @@ final class BulkSmsController
                 WHERE a.is_active=1 ORDER BY a.id", 'i', [$userId])
             : [];
 
-        $senders = $canSendBulkSms
+        $senders = ($bulkPage === 'send' && $canSendBulkSms)
             ? $this->rows("SELECT DISTINCT n.id, n.panel_id, n.number
                 FROM sms_numbers n
                 INNER JOIN sms_panel_accounts a ON a.panel_id=n.panel_id AND a.is_active=1
@@ -355,8 +388,9 @@ final class BulkSmsController
             'flash' => $flash
         ], JSON_UNESCAPED_UNICODE));
         $csrf = csrf_token();
-        $importPreview = $canManageNumbers ? ($_SESSION['bulk_sms_import_preview'] ?? null) : null;
-        $NAV = 'ارسال پیامک انبوه';
+        $importPreview = ($bulkPage === 'groups' && $canManageNumbers) ? ($_SESSION['bulk_sms_import_preview'] ?? null) : null;
+        $NAV = ['send' => 'ارسال پیامک انبوه', 'groups' => 'گروه‌ها و شماره‌ها', 'reports' => 'گزارش ارسال‌های پیامک انبوه'][$bulkPage];
+        $bulkPageTitle = $NAV;
         include BASE_PATH . '/app/views/sms/bulk/index.php';
     }
     public function organizationStore(): void
@@ -801,7 +835,7 @@ final class BulkSmsController
             LEFT JOIN sms_panels p ON p.id=d.panel_id
             WHERE d.id=?", 'ii', [$this->userId(), $id]);
         if (!$dispatch) {
-            $this->flashAndGo('error', 'عملیات پیدا نشد.');
+            $this->flashAndGo('error', 'عملیات پیدا نشد.', '/bulk-sms/reports');
         }
         // Recipient reports are no longer capped at the latest 2,000 rows.
         // Search, count and pagination all run in SQL and only 30 rows are loaded.

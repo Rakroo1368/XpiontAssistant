@@ -28,8 +28,7 @@ class OrdersController
             'order_statuses',
             'organizations',
             'products',
-            'order_statuses',
-            'states'
+            'order_statuses'
         ];
 
         $all_data = [];

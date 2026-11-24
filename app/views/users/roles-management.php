@@ -64,11 +64,13 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         data-bs-target="#roleModal" data-mode="edit" data-role='<?= $roleJson ?>'>
                                         ویرایش
                                     </button>
+                                    <?php if ($slug !== 'super-admi'): ?>
                                     <button type="button" class="btn btn-outline-danger" data-action="delete"
                                         data-id="<?= $id ?>"
                                         data-name="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>">
                                         حذف
                                     </button>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -189,7 +191,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 <?php endif; ?>
 
 
-<?php if (can('manage_permissions')): ?>
+<?php if ($canManagePermissionCatalog): ?>
 
 <div class="row">
 
@@ -201,7 +203,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                 <h5 class="mb-0">مدیریت دسترسی‌ها</h5>
 
-                <?php if (can('manage_permissions')): ?>
+                <?php if ($canManagePermissionCatalog): ?>
                 <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#permissionModal"
                     data-mode="create">
 
@@ -256,7 +258,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                 <td><?= htmlspecialchars($row['permissions_module']) ?></td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
-                                        <?php if (can('manage_permissions')): ?>
+                                        <?php if ($canManagePermissionCatalog): ?>
                                         <button class="btn btn-outline-primary" data-bs-toggle="modal"
                                             data-bs-target="#permissionModal" data-mode="edit"
                                             data-permission='<?= $json ?>'>
@@ -264,7 +266,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         </button>
                                         <?php endif; ?>
 
-                                        <?php if (can('manage_permissions')): ?>
+                                        <?php if ($canManagePermissionCatalog): ?>
                                         <button class="btn btn-outline-danger" data-action="delete"
                                             data-id="<?= $row['id'] ?>"
                                             data-name="<?= htmlspecialchars($row['permissions_name']) ?>">
@@ -809,15 +811,19 @@ require_once BASE_PATH . '/app/views/includes/footer.php';
 ?>
 <script>
 window.AppData = {
+    defaultParentRoleId: <?= (int)$defaultParentRoleId ?>,
+    defaultParentRoleName: <?= json_encode($defaultParentRoleName, JSON_UNESCAPED_UNICODE) ?>,
 
     allRoles: <?= json_encode(
                         array_map(function ($role) {
                             return [
                                 'id' => (int)$role['id'],
                                 'role_name' => $role['role_name'],
-                                'unit_id' => (int)$role['unit_id']
+                                'role_slug' => $role['role_slug'],
+                                'unit_id' => $role['unit_id'] === null ? null : (int)$role['unit_id'],
+                                'parent_role_id' => $role['parent_role_id'] === null ? null : (int)$role['parent_role_id']
                             ];
-                        }, $rolesRows),
+                        }, $parentRolesRows),
                         JSON_UNESCAPED_UNICODE
                     ); ?>,
 

@@ -86,7 +86,15 @@ switch ($uri) {
         break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
-        (new BulkSmsController($mysqli))->index();
+        (new BulkSmsController($mysqli))->index('send');
+        break;
+    case 'bulk-sms/groups':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->index('groups');
+        break;
+    case 'bulk-sms/reports':
+        require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
+        (new BulkSmsController($mysqli))->index('reports');
         break;
     case 'bulk-sms/organizations/store':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';

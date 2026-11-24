@@ -12,7 +12,7 @@ function bulk_h($value): string
   return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
-function bulk_render_pagination(int $page, int $totalPages, string $pageKey, string $tab): string
+function bulk_render_pagination(int $page, int $totalPages, string $pageKey, string $route): string
 {
     if ($totalPages <= 1) return '';
     $pages = [1];
@@ -21,18 +21,17 @@ function bulk_render_pagination(int $page, int $totalPages, string $pageKey, str
     $pages = array_values(array_unique($pages));
     $html = '<nav class="mt-3" aria-label="صفحه‌بندی جدول"><ul class="pagination pagination-sm justify-content-center flex-wrap">';
     $query = $_GET;
-    $query['tab'] = $tab;
     $query[$pageKey] = max(1, $page - 1);
-    $html .= '<li class="page-item' . ($page <= 1 ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms?' . bulk_h(http_build_query($query)) . '">قبلی</a></li>';
+    $html .= '<li class="page-item' . ($page <= 1 ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms/' . rawurlencode($route) . '?' . bulk_h(http_build_query($query)) . '">قبلی</a></li>';
     $last = 0;
     foreach ($pages as $number) {
         if ($last && $number > $last + 1) $html .= '<li class="page-item disabled"><span class="page-link">…</span></li>';
         $query[$pageKey] = $number;
-        $html .= '<li class="page-item' . ($number === $page ? ' active' : '') . '"><a class="page-link" href="/bulk-sms?' . bulk_h(http_build_query($query)) . '">' . $number . '</a></li>';
+        $html .= '<li class="page-item' . ($number === $page ? ' active' : '') . '"><a class="page-link" href="/bulk-sms/' . rawurlencode($route) . '?' . bulk_h(http_build_query($query)) . '">' . $number . '</a></li>';
         $last = $number;
     }
     $query[$pageKey] = min($totalPages, $page + 1);
-    $html .= '<li class="page-item' . ($page >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms?' . bulk_h(http_build_query($query)) . '">بعدی</a></li>';
+    $html .= '<li class="page-item' . ($page >= $totalPages ? ' disabled' : '') . '"><a class="page-link" href="/bulk-sms/' . rawurlencode($route) . '?' . bulk_h(http_build_query($query)) . '">بعدی</a></li>';
     return $html . '</ul></nav>';
 }
 
@@ -48,21 +47,15 @@ $statusLabels = [
   'cancelled' => 'لغوشده',
   'unknown' => 'نامشخص'
 ];
-$activeTab = $canSendBulkSms
-  ? 'send'
-  : (($canManageOrganizations || $canManageNumbers) ? 'groups' : ($canViewReports ? 'reports' : ''));
-$requestedTab = (string)($_GET['tab'] ?? '');
-if ($requestedTab === 'groups' && ($canManageOrganizations || $canManageNumbers)) $activeTab = 'groups';
-if ($requestedTab === 'reports' && $canViewReports) $activeTab = 'reports';
-if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
+
 ?>
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/jalalidatepicker.css">
 <link rel="stylesheet" href="<?= BASE_URL ?>build/css/pages/bulk-sms.css">
 <div class="bulk-sms-page" dir="rtl">
     <div class="bulk-hero">
         <div><span class="bulk-kicker">XPOINT ASSISTANT</span>
-            <h1>ارسال پیامک انبوه</h1>
-            <p>مدیریت گروه مخاطبان، انتخاب پنل و سرشماره، ارسال و پیگیری گزارش‌ها</p>
+            <h1><?= bulk_h($bulkPageTitle) ?></h1>
+            <p><?= $bulkPage === 'send' ? 'آماده‌سازی و ثبت کمپین پیامکی در صف ارسال' : ($bulkPage === 'groups' ? 'مدیریت گروه‌های مخاطبان و شماره‌های ثبت‌شده' : 'مشاهده و پیگیری عملیات ارسال پیامک انبوه') ?></p>
         </div>
         <div class="bulk-hero-icon"><i class="fa fa-paper-plane"></i></div>
     </div>
@@ -81,16 +74,15 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
     });
     </script>
     <?php endif; ?>
-    <?php if ($canUseGroups || $canManageNumbers || $canViewReports): ?>
+    <?php if ($bulkPage === 'groups'): ?>
     <div class="bulk-stats">
-        <?php if ($canUseGroups): ?><div><span>گروه مخاطبان</span><strong><?= number_format((int)$groupsTotal) ?></strong></div><?php endif; ?>
-        <?php if ($canManageNumbers): ?>
-        <div><span>شماره‌های ثبت‌شده</span><strong><?= number_format($totalNumbers) ?> <small>(صفحه‌بندی ۳۰ ردیفی)</small></strong></div>
-        <?php endif; ?>
-        <?php if ($canViewReports): ?><div><span>عملیات اخیر</span><strong><?= number_format((int)$dispatchesTotal) ?></strong></div><?php endif; ?>
+        <?php if ($canManageOrganizations || $canManageNumbers): ?><div><span>گروه مخاطبان</span><strong><?= number_format((int)$groupsTotal) ?></strong></div><?php endif; ?>
+        <?php if ($canManageNumbers): ?><div><span>شماره‌های ثبت‌شده</span><strong><?= number_format($totalNumbers) ?> <small>(صفحه‌بندی ۳۰ ردیفی)</small></strong></div><?php endif; ?>
     </div>
+    <?php elseif ($bulkPage === 'reports'): ?>
+    <div class="bulk-stats"><div><span>عملیات اخیر</span><strong><?= number_format((int)$dispatchesTotal) ?></strong></div></div>
     <?php endif; ?>
-    <?php if ($canManageNumbers && !empty($importPreview)): ?>
+    <?php if ($bulkPage === 'groups' && $canManageNumbers && !empty($importPreview)): ?>
     <div class="bulk-card" id="bulkImportPreview" style="margin: 18px 0; border: 2px solid #0d6efd;">
         <h2><i class="fa fa-clipboard-check"></i> پیش‌نمایش درون‌ریزی مخاطبان</h2>
         <p>فایل: <strong><?= bulk_h($importPreview['filename'] ?? '') ?></strong> | گروه مقصد:
@@ -104,7 +96,7 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
             <div><span>نامعتبر</span><strong><?= (int)$importPreview['invalid_count'] ?></strong></div>
             <div><span>تکراری در فایل</span><strong><?= (int)$importPreview['duplicate_count'] ?></strong></div>
         </div>
-        <div class="bulk-warning"><i class="fa fa-info-circle"></i> تا این لحظه هیچ <?= $numbersSearch !== '' ? 'شماره‌ای با این عبارت پیدا نشد.' : 'شماره‌ای ثبت نشده است.' ?> فقط با انتخاب
+        <div class="bulk-warning"><i class="fa fa-info-circle"></i> تا این لحظه هیچ شماره‌ای در گروه ثبت نشده است. فقط با انتخاب
             «تأیید و ثبت شماره‌ها» اطلاعات معتبر در گروه مقصد ذخیره می‌شوند. شماره‌های تکراری و نامعتبر ثبت نخواهند شد.
             حداکثر ۱۰۰ ردیف نمونه نمایش داده می‌شود.</div>
         <?php if (!empty($importPreview['valid_sample'])): ?>
@@ -196,16 +188,15 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
         </div>
     </div>
     <?php endif; ?>
-    <?php if ($activeTab === ''): ?>
-    <div class="bulk-card">برای این بخش هنوز مجوز عملیاتی فعالی برای حساب شما تعریف نشده است.</div>
+    <?php if (
+        ($bulkPage === 'send' && !$canSendBulkSms) ||
+        ($bulkPage === 'groups' && !$canManageOrganizations && !$canManageNumbers) ||
+        ($bulkPage === 'reports' && !$canViewReports)
+    ): ?>
+    <div class="bulk-card">برای مشاهده این صفحه مجوز لازم را ندارید.</div>
     <?php else: ?>
-    <div class="bulk-tabs" role="tablist">
-        <?php if ($canSendBulkSms): ?><button class="<?= $activeTab === 'send' ? 'active' : '' ?>" data-bulk-tab="send">ارسال پیامک</button><?php endif; ?>
-        <?php if ($canManageOrganizations || $canManageNumbers): ?><button class="<?= $activeTab === 'groups' ? 'active' : '' ?>" data-bulk-tab="groups">گروه‌ها و شماره‌ها</button><?php endif; ?>
-        <?php if ($canViewReports): ?><button class="<?= $activeTab === 'reports' ? 'active' : '' ?>" data-bulk-tab="reports">گزارش ارسال‌ها</button><?php endif; ?>
-    </div>
-    <?php if ($canSendBulkSms): ?>
-    <section class="bulk-panel <?= $activeTab === 'send' ? 'active' : '' ?>" data-bulk-panel="send">
+    <?php if ($bulkPage === 'send' && $canSendBulkSms): ?>
+    <section class="bulk-panel active" data-bulk-panel="send">
         <div class="bulk-card">
             <h2><i class="fa fa-envelope"></i> آماده‌سازی پیامک</h2>
             <form method="post" action="/bulk-sms/send-queued" id="bulkSendForm">
@@ -314,8 +305,8 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
     </section>
     <?php endif; // send permission ?>
 
-    <?php if ($canManageOrganizations || $canManageNumbers): ?>
-    <section class="bulk-panel <?= $activeTab === 'groups' ? 'active' : '' ?>" data-bulk-panel="groups">
+    <?php if ($bulkPage === 'groups' && ($canManageOrganizations || $canManageNumbers)): ?>
+    <section class="bulk-panel active" data-bulk-panel="groups">
         <?php if ($canManageOrganizations || $canManageNumbers): ?>
         <div class="bulk-two-col">
             <?php if ($canManageOrganizations): ?>
@@ -379,11 +370,10 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
         <?php if ($canManageOrganizations || $canManageNumbers): ?>
         <div class="bulk-card">
             <h2>گروه‌های ثبت‌شده</h2>
-            <form method="get" action="/bulk-sms" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
-                <input type="hidden" name="tab" value="groups">
+            <form method="get" action="/bulk-sms/groups" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
                 <input type="search" class="form-control" name="groups_q" value="<?= bulk_h($groupsSearch) ?>" placeholder="جستجو در نام گروه، سازمان مادر، استان یا شهر" aria-label="جستجوی گروه‌ها">
                 <button class="btn btn-outline-primary" type="submit">جستجو</button>
-                <?php if ($groupsSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms?tab=groups">پاک‌کردن</a><?php endif; ?>
+                <?php if ($groupsSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms/groups">پاک‌کردن</a><?php endif; ?>
             </form>
             <div class="table-responsive">
                 <table class="table table-hover">
@@ -460,11 +450,10 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
         <?php if ($canManageNumbers): ?>
         <div class="bulk-card">
             <h2>شماره‌های اخیر</h2>
-            <form method="get" action="/bulk-sms" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
-                <input type="hidden" name="tab" value="groups">
+            <form method="get" action="/bulk-sms/groups" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
                 <input type="search" class="form-control" name="numbers_q" value="<?= bulk_h($numbersSearch) ?>" placeholder="جستجو در نام، شماره، گروه، استان یا منبع" aria-label="جستجوی شماره‌ها">
                 <button class="btn btn-outline-primary" type="submit">جستجو</button>
-                <?php if ($numbersSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms?tab=groups">پاک‌کردن</a><?php endif; ?>
+                <?php if ($numbersSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms/groups">پاک‌کردن</a><?php endif; ?>
             </form>
             <div class="table-responsive">
                 <table class="table table-hover">
@@ -493,15 +482,14 @@ if ($requestedTab === 'send' && $canSendBulkSms) $activeTab = 'send';
     </section>
     <?php endif; ?>
 
-    <?php if ($canViewReports): ?>
-    <section class="bulk-panel <?= $activeTab === 'reports' ? 'active' : '' ?>" data-bulk-panel="reports">
+    <?php if ($bulkPage === 'reports' && $canViewReports): ?>
+    <section class="bulk-panel active" data-bulk-panel="reports">
         <div class="bulk-card">
             <h2>عملیات اخیر</h2>
-            <form method="get" action="/bulk-sms" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
-                <input type="hidden" name="tab" value="reports">
+            <form method="get" action="/bulk-sms/reports" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
                 <input type="search" class="form-control" name="dispatches_q" value="<?= bulk_h($dispatchesSearch) ?>" placeholder="جستجو بر اساس شناسه، گروه، استان، پنل یا وضعیت" aria-label="جستجوی عملیات">
                 <button class="btn btn-outline-primary" type="submit">جستجو</button>
-                <?php if ($dispatchesSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms?tab=reports">پاک‌کردن</a><?php endif; ?>
+                <?php if ($dispatchesSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms/reports">پاک‌کردن</a><?php endif; ?>
             </form>
             <div class="table-responsive">
                 <table class="table table-hover align-middle">

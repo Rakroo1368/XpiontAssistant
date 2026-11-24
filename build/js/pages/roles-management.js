@@ -288,6 +288,10 @@ function renderUsers(users) {
             roleForm.reset();
 
             roleId.value = '';
+            roleSlug.readOnly = false;
+            roleName.readOnly = false;
+            unitId.disabled = false;
+            parentId.disabled = false;
 
             loadParentRoles('');
 
@@ -303,6 +307,11 @@ function renderUsers(users) {
 
             roleSlug.value =
                 role.role_slug ?? '';
+            const isRootRole = role.role_slug === 'super-admi';
+            roleSlug.readOnly = isRootRole;
+            roleName.readOnly = isRootRole;
+            unitId.disabled = isRootRole;
+            parentId.disabled = isRootRole;
 
             unitId.value =
                 role.unit_id ?? '';
@@ -317,34 +326,45 @@ function renderUsers(users) {
 
         function loadParentRoles(unitId, selectedParent = '', currentRoleId = '') {
 
-            parentId.innerHTML =
-                '<option value="">بدون والد</option>';
+            const defaultParentId = Number(window.AppData?.defaultParentRoleId || 0);
+            const defaultParentName = window.AppData?.defaultParentRoleName || 'نقش والد';
+            parentId.innerHTML = `<option value="${defaultParentId}">والد پیش‌فرض: ${defaultParentName}</option>`;
 
-            if (!unitId) {
-                return;
+            const descendants = new Set();
+            if (currentRoleId) {
+                const queue = [Number(currentRoleId)];
+                while (queue.length) {
+                    const parent = queue.shift();
+                    allRoles.filter(role => Number(role.parent_role_id) === parent).forEach(child => {
+                        const childId = Number(child.id);
+                        if (!descendants.has(childId)) {
+                            descendants.add(childId);
+                            queue.push(childId);
+                        }
+                    });
+                }
             }
 
             allRoles
-                .filter(role =>
-                    Number(role.unit_id) === Number(unitId) &&
-                    Number(role.id) !== Number(currentRoleId)
-                )
+                .filter(role => {
+                    const isRoot = role.role_slug === 'super-admi';
+                    const sameUnit = role.unit_id !== null && String(role.unit_id) === String(unitId);
+                    return (isRoot || sameUnit) &&
+                        Number(role.id) !== Number(currentRoleId) &&
+                        Number(role.id) !== defaultParentId &&
+                        !descendants.has(Number(role.id));
+                })
                 .forEach(role => {
-
-                    const option =
-                        document.createElement('option');
-
+                    const option = document.createElement('option');
                     option.value = role.id;
                     option.textContent = role.role_name;
-
-                    if (String(role.id) === String(selectedParent)) {
-                        option.selected = true;
-                    }
-
+                    if (String(role.id) === String(selectedParent)) option.selected = true;
                     parentId.appendChild(option);
-
                 });
 
+            if (selectedParent === null || selectedParent === '' || typeof selectedParent === 'undefined') {
+                parentId.value = String(defaultParentId || '');
+            }
         }
 
         async function submitRole(operation) {
@@ -843,6 +863,9 @@ function renderUsers(users) {
             treeParentRoleId.value = '';
             treeRoleName.value = '';
             treeRoleSlug.value = '';
+            treeRoleName.readOnly = false;
+            treeRoleSlug.readOnly = false;
+            treeUnitId.disabled = false;
             treeUnitId.value = '';
 
             treeParentRoleName.textContent = 'ندارد';
@@ -866,10 +889,19 @@ function renderUsers(users) {
             treeRoleSlug.value =
                 role.role_slug ?? '';
 
+            const isRootRole = role.role_slug === 'super-admi';
+            treeRoleName.readOnly = isRootRole;
+            treeRoleSlug.readOnly = isRootRole;
+            treeUnitId.disabled = isRootRole;
+
             treeParentRoleName.textContent =
                 parent?.role_name ?? 'ندارد';
 
-            if (
+            if (isRootRole) {
+                unitWrapper.classList.add('d-none');
+                treeUnitId.required = false;
+                treeUnitId.value = '';
+            } else if (
                 !parent ||
                 !parent.unit_id ||
                 Number(parent.unit_id) === 0

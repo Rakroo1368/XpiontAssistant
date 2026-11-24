@@ -1,22 +1,5 @@
 
 (function () {
-    // تب‌های صفحه
-    const tabs = [...document.querySelectorAll('[data-bulk-tab]')];
-    const panels = [...document.querySelectorAll('[data-bulk-panel]')];
-
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            tabs.forEach(t => t.classList.toggle('active', t === tab));
-
-            panels.forEach(p => {
-                p.classList.toggle(
-                    'active',
-                    p.dataset.bulkPanel === tab.dataset.bulkTab
-                );
-            });
-        });
-    });
-
     // جستجوپذیر کردن سلکتورهای پرتکرار در فرم‌های پیامک انبوه
     if (typeof makeSearchableSelectVer01 === 'function') {
         const searchableSelects = [

@@ -3,6 +3,133 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
 class RolesManagementController
 {
+    private const ROOT_ROLE_SLUG = 'super-admi';
+    private const SUPER_ADMIN_PERMISSION = 'create_super_admin';
+
+    private function isSuperAdmin(?array $actor = null): bool
+    {
+        $actor = $actor ?? current_user();
+        return ($actor['role_slug'] ?? '') === self::ROOT_ROLE_SLUG;
+    }
+
+    private function hasDirectPermission(string $slug, ?int $userId = null): bool
+    {
+        $userId = $userId ?? (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            return false;
+        }
+        return (bool)fetch_one(
+            "SELECT 1 AS allowed
+             FROM user_permissions up
+             INNER JOIN permissions p ON p.id = up.permission_id
+             WHERE up.user_id = ? AND p.permissions_slug = ?
+             LIMIT 1",
+            [$userId, $slug]
+        );
+    }
+
+    private function getRoleRows(): array
+    {
+        return fetch_all("SELECT id, role_slug, unit_id, parent_role_id FROM roles");
+    }
+
+    private function getDescendantRoleIds(array $roles, int $parentId): array
+    {
+        $childrenByParent = [];
+        foreach ($roles as $role) {
+            $parentIdKey = $role['parent_role_id'] === null ? 0 : (int)$role['parent_role_id'];
+            $childrenByParent[$parentIdKey][] = (int)$role['id'];
+        }
+        $visited = [$parentId => true];
+        $result = [];
+        $stack = $childrenByParent[$parentId] ?? [];
+        while ($stack) {
+            $id = (int)array_pop($stack);
+            if (isset($visited[$id])) {
+                continue;
+            }
+            $visited[$id] = true;
+            $result[] = $id;
+            foreach ($childrenByParent[$id] ?? [] as $childId) {
+                $stack[] = $childId;
+            }
+        }
+        return $result;
+    }
+
+    private function getManagedRoleIds(?array $actor = null): array
+    {
+        $actor = $actor ?? current_user();
+        $roles = $this->getRoleRows();
+        if ($this->isSuperAdmin($actor)) {
+            return array_values(array_map(static fn($r) => (int)$r['id'], $roles));
+        }
+        return $this->getDescendantRoleIds($roles, (int)($actor['role_id'] ?? 0));
+    }
+
+    private function assertRoleInScope(int $roleId, string $message = 'به این نقش دسترسی ندارید.'): void
+    {
+        $actor = current_user();
+        if ($this->isSuperAdmin($actor)) {
+            return;
+        }
+        if (!in_array($roleId, $this->getManagedRoleIds($actor), true)) {
+            json_response(['success' => false, 'message' => $message], 403);
+        }
+    }
+
+    private function getRootRole(): ?array
+    {
+        return fetch_one("SELECT id, role_name, role_slug, unit_id, parent_role_id FROM roles WHERE role_slug = ? LIMIT 1", [self::ROOT_ROLE_SLUG]);
+    }
+
+    private function assertCanCreateSuperAdmin(): void
+    {
+        if (!$this->hasDirectPermission(self::SUPER_ADMIN_PERMISSION)) {
+            json_response([
+                'success' => false,
+                'message' => 'برای ایجاد یا ارتقای مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.'
+            ], 403);
+        }
+    }
+
+    private function assertRoleParentAndUnit(int $parentRoleId, ?int $unitId, ?int $editingRoleId = null): array
+    {
+        $parent = fetch_one("SELECT id, role_slug, unit_id FROM roles WHERE id = ? LIMIT 1", [$parentRoleId]);
+        if (!$parent) {
+            json_response(['success' => false, 'message' => 'نقش والد معتبر نیست.'], 422);
+        }
+
+        if ($editingRoleId !== null) {
+            $roles = $this->getRoleRows();
+            $blocked = $this->getDescendantRoleIds($roles, $editingRoleId);
+            if ($parentRoleId === $editingRoleId || in_array($parentRoleId, $blocked, true)) {
+                json_response(['success' => false, 'message' => 'نقش نمی‌تواند والد خودش یا یکی از زیرنقش‌های خودش باشد.'], 422);
+            }
+        }
+
+        $actor = current_user();
+        if (!$this->isSuperAdmin($actor)) {
+            $allowedParents = array_merge([(int)$actor['role_id']], $this->getManagedRoleIds($actor));
+            if (!in_array($parentRoleId, $allowedParents, true)) {
+                json_response(['success' => false, 'message' => 'انتخاب این نقش به‌عنوان والد خارج از محدوده مدیریتی شماست.'], 403);
+            }
+        }
+
+        if (($parent['role_slug'] ?? '') === self::ROOT_ROLE_SLUG) {
+            if ($unitId === null || $unitId <= 0) {
+                json_response(['success' => false, 'message' => 'برای نقش زیرمجموعه مدیر سیستم، انتخاب واحد الزامی است.'], 422);
+            }
+        } else {
+            $parentUnitId = $parent['unit_id'] === null ? null : (int)$parent['unit_id'];
+            if ($parentUnitId === null || $unitId === null || $unitId !== $parentUnitId) {
+                json_response(['success' => false, 'message' => 'واحد نقش باید با واحد نقش والد یکسان باشد.'], 422);
+            }
+        }
+
+        return $parent;
+    }
+
 
     public function index()
     {
@@ -10,14 +137,23 @@ class RolesManagementController
         require_login();
         abort_if_cannot([
             'apply_permissions',
-            'manage_permissions',
             'manage_roles'
         ]);
 
-        $user_id = $_SESSION['user_id'];
-        $unit_id = $_SESSION['unit_id'];
-        // $isOwner = ($_SESSION['role_slug'] === 'super-admin');
+        $user_id = (int)$_SESSION['user_id'];
         $user_info = current_user();
+        $isRootAdmin = $this->isSuperAdmin($user_info);
+        $canManagePermissionCatalog = $isRootAdmin;
+        $managedRoleIds = $this->getManagedRoleIds($user_info);
+        $unit_id = $user_info['unit_id'] ?? null;
+        $rootRoleForView = $this->getRootRole();
+        $defaultParentRoleId = $isRootAdmin
+            ? (int)($rootRoleForView['id'] ?? 0)
+            : (int)($user_info['role_id'] ?? 0);
+        $defaultParentRole = $defaultParentRoleId > 0
+            ? fetch_one("SELECT role_name FROM roles WHERE id = ?", [$defaultParentRoleId])
+            : null;
+        $defaultParentRoleName = $defaultParentRole['role_name'] ?? 'نقش والد';
 
         /* ======================
            لیست واحدها
@@ -26,8 +162,10 @@ class RolesManagementController
 
 
         $permissions = fetch_all("SELECT * FROM permissions");
-        $units = fetch_all("SELECT * FROM units ORDER BY name");
-        $roles = fetch_all("SELECT * FROM roles ");
+        $units = $isRootAdmin
+            ? fetch_all("SELECT * FROM units ORDER BY name")
+            : ($unit_id ? fetch_all("SELECT * FROM units WHERE id = ? ORDER BY name", [(int)$unit_id]) : []);
+        $roles = fetch_all("SELECT * FROM roles");
         // map role_id => [permission_id, permission_id, ...]
         $rolePermissions = [];
 
@@ -63,6 +201,15 @@ class RolesManagementController
     ORDER BY r.id ASC
 ");
 
+        if (!$isRootAdmin) {
+            $rolesRows = array_values(array_filter($rolesRows, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
+        }
+
+        $parentRolesRows = fetch_all("SELECT id, role_name, role_slug, unit_id, parent_role_id FROM roles ORDER BY id ASC");
+        if (!$isRootAdmin) {
+            $parentScopeIds = array_merge([(int)$user_info['role_id']], $managedRoleIds);
+            $parentRolesRows = array_values(array_filter($parentRolesRows, static fn($r) => in_array((int)$r['id'], $parentScopeIds, true)));
+        }
 
         $permissionsRows = fetch_all("
     SELECT *
@@ -88,8 +235,12 @@ class RolesManagementController
             );
             // print_r($editrole);
             if (!$editrole) {
-                set_flash('error', 'ابتدا واحد را غیر فعال کنید');
-                redirect('/users-management');
+                set_flash('error', 'نقش موردنظر یافت نشد.');
+                redirect('/roles-management');
+            }
+            if (!$isRootAdmin && !in_array((int)$editrole['id'], $managedRoleIds, true)) {
+                http_response_code(403);
+                exit('شما به این نقش دسترسی ندارید.');
             }
         }
 
@@ -100,6 +251,9 @@ class RolesManagementController
         ====================== */
         // همه نقش‌ها
         $roles = fetch_all("SELECT * FROM roles ORDER BY role_name");
+        if (!$isRootAdmin) {
+            $roles = array_values(array_filter($roles, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
+        }
 
         // همه دسترسی‌ها
         $permissions = fetch_all("SELECT * FROM permissions ORDER BY permissions_module, permissions_name");
@@ -115,27 +269,33 @@ class RolesManagementController
 
 
         $roles = fetch_all("
-    SELECT
-        r.id,
-        r.role_name,
-        r.role_slug,
-        r.unit_id,
-        r.parent_role_id,
-        COUNT(u.id) AS users_count
-    FROM roles r
-    LEFT JOIN users u ON u.role_id = r.id
-    GROUP BY r.id
-    ORDER BY r.id
-");
+            SELECT r.id, r.role_name, r.role_slug, r.unit_id, r.parent_role_id,
+                   COUNT(u.id) AS users_count
+            FROM roles r
+            LEFT JOIN users u ON u.role_id = r.id
+            GROUP BY r.id
+            ORDER BY r.id
+        ");
+        if (!$isRootAdmin) {
+            $roles = array_values(array_filter($roles, static fn($r) => in_array((int)$r['id'], $managedRoleIds, true)));
+        }
 
-        $users = fetch_all("
-    SELECT
-        id,
-        full_name,
-        role_id
-    FROM users
-    WHERE deleted_at IS NULL
-");
+        if ($isRootAdmin) {
+            $users = fetch_all("
+                SELECT id, full_name, role_id
+                FROM users
+                WHERE deleted_at IS NULL
+            ");
+        } elseif ($managedRoleIds) {
+            $scopeMarks = implode(',', array_fill(0, count($managedRoleIds), '?'));
+            $users = fetch_all("
+                SELECT id, full_name, role_id
+                FROM users
+                WHERE deleted_at IS NULL AND role_id IN ({$scopeMarks})
+            ", $managedRoleIds);
+        } else {
+            $users = [];
+        }
 
         $totalRoles = count($roles);
         $totalUsers = count($users);
@@ -256,12 +416,14 @@ class RolesManagementController
         ویرایش
       </button>';
 
-                echo '<button
-        class="btn btn-outline-danger btn-role-delete"
-        data-role-id="' . $node['id'] . '"
-        data-role-name="' . htmlspecialchars($node['role_name']) . '">
-        حذف
-      </button>';
+                if (($node['role_slug'] ?? '') !== 'super-admi') {
+                    echo '<button
+            class="btn btn-outline-danger btn-role-delete"
+            data-role-id="' . $node['id'] . '"
+            data-role-name="' . htmlspecialchars($node['role_name']) . '">
+            حذف
+          </button>';
+                }
                 echo '</div>';
 
                 echo '</div>';
@@ -379,6 +541,10 @@ class RolesManagementController
         $method = $action['method'];
         $permission = $action['permission'];
 
+        if (str_starts_with($operation, 'permissions_') && !$this->isSuperAdmin(current_user())) {
+            json_response(['success' => false, 'message' => 'مدیریت فهرست سراسری دسترسی‌ها فقط در اختیار مدیر سیستم است.'], 403);
+        }
+
         if (!method_exists($this, $method)) {
             throw new RuntimeException("Undefined action method: {$method}");
         }
@@ -394,281 +560,128 @@ class RolesManagementController
         $roleName = $this->postString('role_name', true);
         $roleSlug = $this->postString('role_slug', true);
 
-        $duplicate = fetch_one(
-            "
-        SELECT id
-        FROM roles
-        WHERE role_slug = ?
-        ",
-            [$roleSlug]
-        );
+        if ($roleSlug === self::ROOT_ROLE_SLUG) {
+            $this->assertCanCreateSuperAdmin();
+            json_response(['success' => false, 'message' => 'نقش ریشه مدیر سیستم از قبل باید به‌صورت یکتا وجود داشته باشد؛ نقش ریشه دوم ایجاد نمی‌شود.'], 409);
+        }
 
+        $duplicate = fetch_one("SELECT id FROM roles WHERE role_slug = ?", [$roleSlug]);
         if ($duplicate) {
-
-            json_response([
-                'success' => false,
-                'message' => 'این اسلاگ قبلاً ثبت شده است.'
-            ], 409);
+            json_response(['success' => false, 'message' => 'این اسلاگ قبلاً ثبت شده است.'], 409);
         }
 
-        $unitId = null;
-
-        if (
-            isset($_POST['unit_id']) &&
-            $_POST['unit_id'] !== ''
-        ) {
-            $unitId = $this->postInt('unit_id');
+        $root = $this->getRootRole();
+        if (!$root) {
+            json_response(['success' => false, 'message' => 'نقش ریشه با اسلاگ super-admi در دیتابیس پیدا نشد. ابتدا ساختار نقش ریشه را اصلاح کنید.'], 409);
         }
 
-        $parentRoleId = 1;
+        $unitId = (isset($_POST['unit_id']) && $_POST['unit_id'] !== '') ? $this->postInt('unit_id') : null;
+        $actor = current_user();
+        $defaultParentId = $this->isSuperAdmin($actor) ? (int)$root['id'] : (int)$actor['role_id'];
+        $parentRoleId = (isset($_POST['parent_role_id']) && $_POST['parent_role_id'] !== '')
+            ? $this->postInt('parent_role_id')
+            : $defaultParentId;
 
-        if (
-            isset($_POST['parent_role_id']) &&
-            $_POST['parent_role_id'] !== ''
-        ) {
-            $parentRoleId = $this->postInt('parent_role_id');
-        }
-
-        if ($unitId === null && $parentRoleId > 1) {
-
-            $parent = fetch_one(
-                "
-            SELECT unit_id
-            FROM roles
-            WHERE id = ?
-            ",
-                [$parentRoleId]
-            );
-
-            $unitId = $parent['unit_id'] ?? null;
-        }
+        $this->assertRoleParentAndUnit($parentRoleId, $unitId);
 
         $newData = [
-            'role_name'      => $roleName,
-            'role_slug'      => $roleSlug,
-            'unit_id'        => $unitId,
+            'role_name' => $roleName,
+            'role_slug' => $roleSlug,
+            'unit_id' => $unitId,
             'parent_role_id' => $parentRoleId,
         ];
 
         $result = execute_query(
-            "
-        INSERT INTO roles
-        (
-            role_name,
-            role_slug,
-            unit_id,
-            parent_role_id
-        )
-        VALUES
-        (
-            ?, ?, ?, ?
-        )
-        ",
-            [
-                $roleName,
-                $roleSlug,
-                $unitId,
-                $parentRoleId
-            ],
+            "INSERT INTO roles (role_name, role_slug, unit_id, parent_role_id) VALUES (?, ?, ?, ?)",
+            [$roleName, $roleSlug, $unitId, $parentRoleId],
             true
         );
 
         if (!$result || empty($result['success'])) {
-
-            LogService::create(
-                'roles',
-                0,
-                'خطا در ایجاد نقش',
-                $newData,
-                'fail'
-            );
-
-            json_response([
-                'success' => false,
-                'message' => 'خطا در ایجاد نقش.'
-            ], 500);
+            LogService::create('roles', 0, 'خطا در ایجاد نقش', $newData, 'fail');
+            json_response(['success' => false, 'message' => 'خطا در ایجاد نقش.'], 500);
         }
 
-        LogService::create(
-            'roles',
-            $result['last_id'],
-            'ایجاد نقش',
-            $newData
-        );
-
-        json_response([
-            'success' => true,
-            'message' => 'نقش با موفقیت ایجاد شد.'
-        ]);
+        LogService::create('roles', $result['last_id'], 'ایجاد نقش', $newData);
+        json_response(['success' => true, 'message' => 'نقش با موفقیت ایجاد شد.']);
     }
 
     private function updateRole(): void
     {
         $id = $this->postInt('id');
-
-        $oldData = fetch_one(
-            "
-        SELECT *
-        FROM roles
-        WHERE id = ?
-        ",
-            [$id]
-        );
-
+        $oldData = fetch_one("SELECT * FROM roles WHERE id = ?", [$id]);
         if (!$oldData) {
-            json_response([
-                'success' => false,
-                'message' => 'نقش موردنظر یافت نشد.'
-            ], 404);
+            json_response(['success' => false, 'message' => 'نقش موردنظر یافت نشد.'], 404);
         }
+
+        $this->assertRoleInScope($id);
+        $isRootRole = ($oldData['role_slug'] ?? '') === self::ROOT_ROLE_SLUG;
 
         $roleName = $this->postString('role_name', true);
         $roleSlug = $this->postString('role_slug', true);
 
-        $duplicate = fetch_one(
-            "
-        SELECT id
-        FROM roles
-        WHERE role_slug = ?
-          AND id <> ?
-        ",
-            [
-                $roleSlug,
-                $id
-            ]
-        );
+        if ($isRootRole) {
+            // مشخصات هویتی و ساختاری نقش ریشه قابل تغییر نیست.
+            $roleName = 'مدیر سیستم';
+            $roleSlug = self::ROOT_ROLE_SLUG;
+            $unitId = null;
+            $parentRoleId = null;
+        } else {
+            if ($roleSlug === self::ROOT_ROLE_SLUG) {
+                $this->assertCanCreateSuperAdmin();
+                json_response(['success' => false, 'message' => 'تبدیل یک نقش عادی به نقش ریشه از این فرم مجاز نیست.'], 422);
+            }
 
-        if ($duplicate) {
+            $duplicate = fetch_one("SELECT id FROM roles WHERE role_slug = ? AND id <> ?", [$roleSlug, $id]);
+            if ($duplicate) {
+                json_response(['success' => false, 'message' => 'این اسلاگ قبلاً ثبت شده است.'], 409);
+            }
 
-            LogService::update(
-                'roles',
-                $id,
-                'خطا در بروزرسانی نقش (اسلاگ تکراری)',
-                $oldData,
-                [
-                    'role_slug' => $roleSlug
-                ],
-                'fail'
-            );
+            $unitId = (isset($_POST['unit_id']) && $_POST['unit_id'] !== '') ? $this->postInt('unit_id') : null;
+            $root = $this->getRootRole();
+            if (!$root) {
+                json_response(['success' => false, 'message' => 'نقش ریشه مدیر سیستم پیدا نشد.'], 409);
+            }
+            $actor = current_user();
+            $defaultParentId = $this->isSuperAdmin($actor) ? (int)$root['id'] : (int)$actor['role_id'];
+            $parentRoleId = (isset($_POST['parent_role_id']) && $_POST['parent_role_id'] !== '')
+                ? $this->postInt('parent_role_id')
+                : $defaultParentId;
 
-            json_response([
-                'success' => false,
-                'message' => 'این اسلاگ قبلاً ثبت شده است.'
-            ], 409);
-        }
+            $this->assertRoleParentAndUnit($parentRoleId, $unitId, $id);
 
-        $unitId = null;
-
-        if (
-            isset($_POST['unit_id']) &&
-            $_POST['unit_id'] !== ''
-        ) {
-            $unitId = $this->postInt('unit_id');
-        }
-
-        $parentRoleId = 1;
-
-        if (
-            isset($_POST['parent_role_id']) &&
-            $_POST['parent_role_id'] !== ''
-        ) {
-            $parentRoleId = $this->postInt('parent_role_id');
-        }
-
-        if ($parentRoleId === $id) {
-
-            json_response([
-                'success' => false,
-                'message' => 'نقش نمی‌تواند والد خودش باشد.'
-            ], 422);
-        }
-
-        if ($unitId === null && $parentRoleId > 1) {
-
-            $parent = fetch_one(
-                "
-            SELECT unit_id
-            FROM roles
-            WHERE id = ?
-            ",
-                [$parentRoleId]
-            );
-
-            $unitId = $parent['unit_id'] ?? null;
+            // تغییر واحد یک شاخه دارای زیرنقش، ساختار سلسله‌مراتبی را ناسازگار می‌کند.
+            $hasChildren = fetch_one("SELECT id FROM roles WHERE parent_role_id = ? LIMIT 1", [$id]);
+            if ($hasChildren && (int)$oldData['unit_id'] !== (int)$unitId) {
+                json_response(['success' => false, 'message' => 'برای تغییر واحد، ابتدا زیرنقش‌های این شاخه را منتقل کنید.'], 422);
+            }
         }
 
         $newData = [
-            'role_name'      => $roleName,
-            'role_slug'      => $roleSlug,
-            'unit_id'        => $unitId,
+            'role_name' => $roleName,
+            'role_slug' => $roleSlug,
+            'unit_id' => $unitId,
             'parent_role_id' => $parentRoleId,
         ];
 
         try {
-
             $result = execute_query(
-                "
-            UPDATE roles
-            SET
-                role_name = ?,
-                role_slug = ?,
-                unit_id = ?,
-                parent_role_id = ?
-            WHERE id = ?
-            ",
-                [
-                    $roleName,
-                    $roleSlug,
-                    $unitId,
-                    $parentRoleId,
-                    $id
-                ]
+                "UPDATE roles SET role_name = ?, role_slug = ?, unit_id = ?, parent_role_id = ? WHERE id = ?",
+                [$roleName, $roleSlug, $unitId, $parentRoleId, $id]
             );
-
             if (!$result) {
-
-                LogService::update(
-                    'roles',
-                    $id,
-                    'خطا در بروزرسانی نقش',
-                    $oldData,
-                    $newData,
-                    'fail'
-                );
-
-                json_response([
-                    'success' => false,
-                    'message' => 'خطا در بروزرسانی نقش.'
-                ], 500);
+                LogService::update('roles', $id, 'خطا در بروزرسانی نقش', $oldData, $newData, 'fail');
+                json_response(['success' => false, 'message' => 'خطا در بروزرسانی نقش.'], 500);
             }
 
-            LogService::update(
-                'roles',
-                $id,
-                'بروزرسانی نقش',
-                $oldData,
-                $newData
-            );
-
-            json_response([
-                'success' => true,
-                'message' => 'نقش با موفقیت بروزرسانی شد.'
-            ]);
+            LogService::update('roles', $id, 'بروزرسانی نقش', $oldData, $newData);
+            json_response(['success' => true, 'message' => 'نقش با موفقیت بروزرسانی شد.']);
         } catch (Throwable $e) {
-
-            LogService::exception(
-                'update',
-                'roles',
-                $id,
-                $e
-            );
-
-            json_response([
-                'success' => false,
-                'message' => 'خطا در بروزرسانی نقش.'
-            ], 500);
+            LogService::exception('update', 'roles', $id, $e);
+            json_response(['success' => false, 'message' => 'خطا در بروزرسانی نقش.'], 500);
         }
     }
+
     private function deleteRole(): void
     {
         $id = $this->postInt('id');
@@ -683,12 +696,12 @@ class RolesManagementController
         );
 
         if (!$oldData) {
-
-            json_response([
-                'success' => false,
-                'message' => 'نقش موردنظر یافت نشد.'
-            ], 404);
+            json_response(['success' => false, 'message' => 'نقش موردنظر یافت نشد.'], 404);
         }
+        if (($oldData['role_slug'] ?? '') === self::ROOT_ROLE_SLUG) {
+            json_response(['success' => false, 'message' => 'نقش ریشه مدیر سیستم قابل حذف نیست.'], 403);
+        }
+        $this->assertRoleInScope($id);
 
         $hasChildren = fetch_one(
             "
@@ -900,6 +913,10 @@ class RolesManagementController
             ], 404);
         }
 
+        if (($oldData['permissions_slug'] ?? '') === self::SUPER_ADMIN_PERMISSION) {
+            json_response(['success' => false, 'message' => 'شناسه مجوز ایجاد مدیر سیستم قابل تغییر نیست.'], 403);
+        }
+
         $duplicate = fetch_one(
             "
         SELECT id
@@ -1026,6 +1043,10 @@ class RolesManagementController
             ], 404);
         }
 
+        if (($oldData['permissions_slug'] ?? '') === self::SUPER_ADMIN_PERMISSION) {
+            json_response(['success' => false, 'message' => 'مجوز ایجاد مدیر سیستم قابل حذف نیست.'], 403);
+        }
+
         $used = fetch_one(
             "
         SELECT role_id
@@ -1121,6 +1142,18 @@ class RolesManagementController
         if (!$role) {
             json_response(['success' => false, 'message' => 'نقش موردنظر یافت نشد.'], 404);
         }
+        $this->assertRoleInScope($roleId);
+
+        if ($permissions) {
+            $marks = implode(',', array_fill(0, count($permissions), '?'));
+            $containsSuperAdminPermission = fetch_one(
+                "SELECT id FROM permissions WHERE permissions_slug = ? AND id IN ({$marks}) LIMIT 1",
+                array_merge([self::SUPER_ADMIN_PERMISSION], $permissions)
+            );
+            if ($containsSuperAdminPermission) {
+                json_response(['success' => false, 'message' => 'مجوز ایجاد مدیر سیستم فقط به‌صورت مستقیم برای کاربر قابل اعطا است و نباید به نقش اختصاص داده شود.'], 403);
+            }
+        }
 
         $oldPermissions = fetch_all(
             "SELECT permission_id FROM role_permissions WHERE role_id = ? ORDER BY permission_id",
@@ -1194,6 +1227,12 @@ class RolesManagementController
         if (!$user) {
             json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
         }
+        if (!$this->isSuperAdmin(current_user())) {
+            if (empty($user['role_id'])) {
+                json_response(['success' => false, 'message' => 'به اطلاعات دسترسی این کاربر دسترسی ندارید.'], 403);
+            }
+            $this->assertRoleInScope((int)$user['role_id'], 'به اطلاعات دسترسی این کاربر دسترسی ندارید.');
+        }
 
         $rolePermissions = [];
         if (!empty($user['role_id'])) {
@@ -1226,9 +1265,15 @@ class RolesManagementController
     private function updateUserPermissions(): void
     {
         $userId = $this->postInt('user_id');
-        $user = fetch_one("SELECT id FROM users WHERE id = ? AND deleted_at IS NULL", [$userId]);
+        $user = fetch_one("SELECT id, role_id FROM users WHERE id = ? AND deleted_at IS NULL", [$userId]);
         if (!$user) {
             json_response(['success' => false, 'message' => 'کاربر موردنظر یافت نشد.'], 404);
+        }
+        if (!$this->isSuperAdmin(current_user())) {
+            if (empty($user['role_id'])) {
+                json_response(['success' => false, 'message' => 'اجازه تغییر دسترسی این کاربر را ندارید.'], 403);
+            }
+            $this->assertRoleInScope((int)$user['role_id'], 'اجازه تغییر دسترسی این کاربر را ندارید.');
         }
 
         $permissions = $_POST['permissions'] ?? [];
@@ -1247,6 +1292,17 @@ class RolesManagementController
         }
         if (count($valid) !== count($permissions)) {
             json_response(['success' => false, 'message' => 'یک یا چند دسترسی انتخاب‌شده معتبر نیست.'], 422);
+        }
+
+        if ($permissions) {
+            $marks = implode(',', array_fill(0, count($permissions), '?'));
+            $special = fetch_one(
+                "SELECT id FROM permissions WHERE permissions_slug = ? AND id IN ({$marks}) LIMIT 1",
+                array_merge([self::SUPER_ADMIN_PERMISSION], $permissions)
+            );
+            if ($special && !$this->hasDirectPermission(self::SUPER_ADMIN_PERMISSION)) {
+                json_response(['success' => false, 'message' => 'فقط کاربری که مجوز مستقیم ایجاد مدیر سیستم را دارد می‌تواند این مجوز را به افراد دیگر اعطا کند.'], 403);
+            }
         }
 
         global $mysqli;
@@ -1305,12 +1361,9 @@ class RolesManagementController
         );
 
         if (!$role) {
-
-            json_response([
-                'success' => false,
-                'message' => 'نقش یافت نشد.'
-            ], 404);
+            json_response(['success' => false, 'message' => 'نقش یافت نشد.'], 404);
         }
+        $this->assertRoleInScope((int)$roleId);
 
         /*
     |--------------------------------------------------------------------------

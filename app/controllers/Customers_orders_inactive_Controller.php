@@ -26,8 +26,7 @@ class Customers_orders_inactive_Controller
             'order_statuses',
             'organizations',
             'products',
-            'order_statuses',
-            'states'
+            'order_statuses'
         ];
 
         $all_data = [];

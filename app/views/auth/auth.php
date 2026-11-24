@@ -71,15 +71,15 @@ function current_user($refresh = false)
 
 function can_access_branch($branch_id)
 {
-    if ($_SESSION['role_slug'] === 'super-admin') {
+    if (($_SESSION['role_slug'] ?? '') === 'super-admi') {
         return true;
     }
 
-    if ($_SESSION['branches'] === 'all') {
+    if (($_SESSION['branches'] ?? null) === 'all') {
         return true;
     }
 
-    return in_array($branch_id, $_SESSION['branches']);
+    return in_array($branch_id, $_SESSION['branches'] ?? [], true);
 }
 
 function refresh_permissions_if_needed()
@@ -112,6 +112,7 @@ function refresh_permissions_if_needed()
         FROM role_permissions rp
         INNER JOIN permissions p ON p.id = rp.permission_id
         WHERE rp.role_id = ?
+          AND p.permissions_slug <> 'create_super_admin'
 
         UNION
 
@@ -133,18 +134,34 @@ function can($permission_slugs): bool
         session_start();
     }
 
-    if (isset($_SESSION['role_slug']) && $_SESSION['role_slug'] === 'super-admin') {
+    if (!is_array($permission_slugs)) {
+        $permission_slugs = [$permission_slugs];
+    }
+
+    // مجوز ایجاد مدیر سیستم هرگز از نقش (حتی نقش ریشه) ارث‌بری نمی‌شود.
+    $requestsSpecialPermission = in_array('create_super_admin', $permission_slugs, true);
+    $otherPermissions = array_values(array_diff($permission_slugs, ['create_super_admin']));
+
+    if (($_SESSION['role_slug'] ?? '') === 'super-admi' && $otherPermissions) {
         return true;
+    }
+
+    if (($_SESSION['role_slug'] ?? '') === 'super-admi' && !$otherPermissions && $requestsSpecialPermission) {
+        $direct = fetch_one(
+            "SELECT 1 AS allowed
+             FROM user_permissions up
+             INNER JOIN permissions p ON p.id = up.permission_id
+             WHERE up.user_id = ? AND p.permissions_slug = 'create_super_admin'
+             LIMIT 1",
+            [(int)($_SESSION['user_id'] ?? 0)]
+        );
+        return (bool)$direct;
     }
 
     refresh_permissions_if_needed();
 
     if (empty($_SESSION['permissions']) || !is_array($_SESSION['permissions'])) {
         return false;
-    }
-
-    if (!is_array($permission_slugs)) {
-        $permission_slugs = [$permission_slugs];
     }
 
     foreach ($permission_slugs as $permission) {

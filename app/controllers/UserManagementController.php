@@ -3,22 +3,93 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
 class UserManagementController
 {
-    private function getChildRoles(array $roles, int $parentId): array
+    private function isSuperAdmin(?array $user = null): bool
     {
-        $children = [];
+        $user = $user ?? current_user();
+        return ($user['role_slug'] ?? '') === 'super-admi';
+    }
 
-        foreach ($roles as $role) {
-            if ((int)$role['parent_role_id'] === $parentId) {
-                $children[] = $role;
-
-                $children = array_merge(
-                    $children,
-                    $this->getChildRoles($roles, (int)$role['id'])
-                );
-            }
+    private function hasDirectPermission(string $slug, ?int $userId = null): bool
+    {
+        $userId = $userId ?? (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            return false;
         }
 
-        return $children;
+        return (bool) fetch_one(
+            "SELECT 1 AS allowed
+             FROM user_permissions up
+             INNER JOIN permissions p ON p.id = up.permission_id
+             WHERE up.user_id = ? AND p.permissions_slug = ?
+             LIMIT 1",
+            [$userId, $slug]
+        );
+    }
+
+    private function getDescendantRoleIds(array $roles, int $parentId): array
+    {
+        $childrenByParent = [];
+        foreach ($roles as $role) {
+            $parent = $role['parent_role_id'] === null ? 0 : (int)$role['parent_role_id'];
+            $childrenByParent[$parent][] = (int)$role['id'];
+        }
+
+        $result = [];
+        $visited = [$parentId => true];
+        $stack = $childrenByParent[$parentId] ?? [];
+        while ($stack) {
+            $id = (int)array_pop($stack);
+            if (isset($visited[$id])) {
+                continue;
+            }
+            $visited[$id] = true;
+            $result[] = $id;
+            foreach ($childrenByParent[$id] ?? [] as $childId) {
+                $stack[] = $childId;
+            }
+        }
+        return $result;
+    }
+
+    private function getAllowedRoleIds(array $actor, array $roles): array
+    {
+        if ($this->isSuperAdmin($actor)) {
+            return array_values(array_map(static fn($r) => (int)$r['id'], $roles));
+        }
+        return $this->getDescendantRoleIds($roles, (int)$actor['role_id']);
+    }
+
+    private function denyJson(string $message, int $status = 403): void
+    {
+        json_response(['success' => false, 'message' => $message], $status);
+    }
+
+    private function assertUserInScope(int $userId, bool $allowSelf = false): array
+    {
+        $actor = current_user();
+        $target = fetch_one(
+            "SELECT id, role_id FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1",
+            [$userId]
+        );
+        if (!$target) {
+            $this->denyJson('کاربر موردنظر یافت نشد.', 404);
+        }
+
+        if ($this->isSuperAdmin($actor) || ($allowSelf && $userId === (int)$actor['id'])) {
+            return $target;
+        }
+
+        if (empty($target['role_id'])) {
+            $this->denyJson('شما اجازه دسترسی به این کاربر را ندارید.');
+        }
+
+        $roles = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
+        $allowedRoleIds = $this->getAllowedRoleIds($actor, $roles);
+        if (!in_array((int)$target['role_id'], $allowedRoleIds, true)) {
+            $this->denyJson('شما اجازه دسترسی به این کاربر را ندارید.');
+        }
+
+        return $target;
     }
 
     public function index()
@@ -28,49 +99,43 @@ class UserManagementController
 
 
         $user_info = current_user();
+        $canManageUnits = $this->isSuperAdmin($user_info);
 
-        $usersRows = fetch_all("
-                                SELECT
-                                    u.id,
-                                    u.full_name,
-                                    u.username,
-                                    u.status,
+        $currentUser = $user_info;
+        $allRoleRows = fetch_all("SELECT id, role_name, role_slug, unit_id, parent_role_id FROM roles ORDER BY role_name");
+        $allowedRoleIds = $this->getAllowedRoleIds($currentUser, $allRoleRows);
+        $allowedRoles = array_values(array_filter($allRoleRows, static fn($role) => in_array((int)$role['id'], $allowedRoleIds, true)));
 
-                                    r.role_name,
-                                    r.id AS role_id,
-
-                                    un.name AS unit_name,
-                                    un.id AS unit_id,
-
-                                    b.branch_name,
-                                    b.id AS branch_id
-
-                                FROM users u
-
-                                LEFT JOIN roles r
-                                    ON r.id = u.role_id
-
-                                LEFT JOIN units un
-                                    ON un.id = r.unit_id
-
-                                LEFT JOIN branches b
-                                    ON b.id = u.user_branch_id
-
-                                WHERE u.deleted_at IS NULL
-
-                                ORDER BY u.id ASC
-                                ");
-
-        $currentUser = current_user();
-        $currentRoleId = (int)$currentUser['role_id'];
-
-        $rolesRows = fetch_all("
-                                SELECT id, role_name, parent_role_id
-                                FROM roles
-                                ORDER BY role_name
-                            ");
-
-        $allowedRoles = $this->getChildRoles($rolesRows, $currentRoleId);
+        if ($this->isSuperAdmin($currentUser)) {
+            $usersRows = fetch_all("
+                SELECT u.id, u.full_name, u.username, u.status,
+                       r.role_name, r.id AS role_id, r.role_slug,
+                       un.name AS unit_name, un.id AS unit_id,
+                       b.branch_name, b.id AS branch_id
+                FROM users u
+                LEFT JOIN roles r ON r.id = u.role_id
+                LEFT JOIN units un ON un.id = r.unit_id
+                LEFT JOIN branches b ON b.id = u.user_branch_id
+                WHERE u.deleted_at IS NULL
+                ORDER BY u.id ASC
+            ");
+        } elseif ($allowedRoleIds) {
+            $placeholders = implode(',', array_fill(0, count($allowedRoleIds), '?'));
+            $usersRows = fetch_all("
+                SELECT u.id, u.full_name, u.username, u.status,
+                       r.role_name, r.id AS role_id, r.role_slug,
+                       un.name AS unit_name, un.id AS unit_id,
+                       b.branch_name, b.id AS branch_id
+                FROM users u
+                LEFT JOIN roles r ON r.id = u.role_id
+                LEFT JOIN units un ON un.id = r.unit_id
+                LEFT JOIN branches b ON b.id = u.user_branch_id
+                WHERE u.deleted_at IS NULL AND u.role_id IN ({$placeholders})
+                ORDER BY u.id ASC
+            ", $allowedRoleIds);
+        } else {
+            $usersRows = [];
+        }
 
 
 
@@ -78,10 +143,11 @@ class UserManagementController
 
 
 
-        $unitsRows = fetch_all("
-                                SELECT *
-                                FROM units
-                                ");
+        $unitsRows = $this->isSuperAdmin($currentUser)
+            ? fetch_all("SELECT * FROM units ORDER BY name")
+            : ($currentUser['unit_id']
+                ? fetch_all("SELECT * FROM units WHERE id = ? ORDER BY name", [(int)$currentUser['unit_id']])
+                : []);
 
         $branchesRows = fetch_all("
                                 SELECT *
@@ -207,6 +273,10 @@ class UserManagementController
         $method = $action['method'];
         $permission = $action['permission'];
 
+        if (str_starts_with($operation, 'unit_') && !$this->isSuperAdmin(current_user())) {
+            $this->denyJson('مدیریت واحدها فقط در اختیار مدیر سیستم است.');
+        }
+
         if (!method_exists($this, $method)) {
             throw new RuntimeException("Undefined action method: {$method}");
         }
@@ -244,27 +314,18 @@ class UserManagementController
         }
 
         // دریافت نقش‌های مجاز
-        $rolesRows = fetch_all("
-        SELECT id, parent_role_id
-        FROM roles
-    ");
+        $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
+        $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
-        $allowedRoles = $this->getChildRoles(
-            $rolesRows,
-            $currentRoleId
-        );
+        $targetRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [$roleId]);
+        $isSuperAdminTarget = ($targetRole['role_slug'] ?? '') === 'super-admi';
+        $hasSuperAdminGrant = $isSuperAdminTarget && $this->hasDirectPermission('create_super_admin');
 
-        $allowedRoleIds = array_column(
-            $allowedRoles,
-            'id'
-        );
-
-        if (!in_array($roleId, $allowedRoleIds, true)) {
-
-            json_response([
-                'success' => false,
-                'message' => 'شما اجازه انتخاب این نقش را ندارید.'
-            ], 403);
+        if (!in_array($roleId, $allowedRoleIds, true) && !$hasSuperAdminGrant) {
+            $this->denyJson('شما اجازه انتخاب این نقش را ندارید.');
+        }
+        if ($isSuperAdminTarget && !$hasSuperAdminGrant) {
+            $this->denyJson('برای ایجاد مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.');
         }
 
         $passwordHash = password_hash(
@@ -394,26 +455,24 @@ private function user_update(): void
     |--------------------------------------------------------------------------
     */
 
-    $rolesRows = fetch_all("
-        SELECT id, parent_role_id
-        FROM roles
-    ");
+    $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
+    $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
-    $allowedRoles = $this->getChildRoles(
-        $rolesRows,
-        $currentRoleId
-    );
+    if (!$this->isSuperAdmin($actor) && !in_array((int)$oldData['role_id'], $allowedRoleIds, true)) {
+        $this->denyJson('شما اجازه ویرایش این کاربر را ندارید.');
+    }
+    $targetRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [$roleId]);
+    $oldRole = fetch_one("SELECT role_slug FROM roles WHERE id = ?", [(int)$oldData['role_id']]);
+    $isSuperAdminTarget = ($targetRole['role_slug'] ?? '') === 'super-admi';
+    $hasSuperAdminGrant = $isSuperAdminTarget && $this->hasDirectPermission('create_super_admin');
 
-    $allowedRoleIds = array_column(
-        $allowedRoles,
-        'id'
-    );
-
-    if (!in_array($roleId, $allowedRoleIds, true)) {
-        json_response([
-            'success' => false,
-            'message' => 'شما اجازه انتخاب این نقش را ندارید.'
-        ], 403);
+    if (!in_array($roleId, $allowedRoleIds, true) && !$hasSuperAdminGrant) {
+        $this->denyJson('شما اجازه انتخاب این نقش را ندارید.');
+    }
+    if ($isSuperAdminTarget
+        && ($oldRole['role_slug'] ?? '') !== 'super-admi'
+        && !$hasSuperAdminGrant) {
+        $this->denyJson('برای ارتقای کاربر به مدیر سیستم، مجوز مستقیم «ایجاد مدیر سیستم» لازم است.');
     }
 
     /*
@@ -569,15 +628,10 @@ private function user_update(): void
         }
 
         // بررسی سطح دسترسی
-        $rolesRows = fetch_all("
-        SELECT id, parent_role_id
-        FROM roles
-    ");
+        $rolesRows = fetch_all("SELECT id, role_slug, parent_role_id FROM roles");
+        $allowedRoleIds = $this->getAllowedRoleIds($actor, $rolesRows);
 
-        $allowedRoles = $this->getChildRoles($rolesRows, $currentRoleId);
-        $allowedRoleIds = array_column($allowedRoles, 'id');
-
-        if (!in_array((int)$user['role_id'], $allowedRoleIds, true)) {
+        if (!$this->isSuperAdmin($actor) && !in_array((int)$user['role_id'], $allowedRoleIds, true)) {
             json_response([
                 'success' => false,
                 'message' => 'شما اجازه حذف این کاربر را ندارید.'
@@ -632,6 +686,7 @@ private function user_update(): void
     private function user_change_pass(): void
     {
         $userId         = $this->postInt('user_id');
+        $this->assertUserInScope($userId, true);
         $oldPassword    = $this->postString('old_password', true);
         $newPassword    = $this->postString('new_password', true);
         $repeatPassword = $this->postString('repeat_password', true);
@@ -939,6 +994,7 @@ private function user_update(): void
     private function get_user_branches(): void
     {
         $userId = $this->postInt('user_id');
+        $this->assertUserInScope($userId);
 
         $rows = fetch_all(
             "SELECT branch_id
@@ -961,6 +1017,8 @@ private function user_update(): void
     private function add_users_branches(): void
     {
         $userId = $this->postInt('user_id');
+        $this->assertUserInScope($userId);
+
         $branchIds = $this->postIntArray('branch_ids');
 
         if (!is_array($branchIds)) {

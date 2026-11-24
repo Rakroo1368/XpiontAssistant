@@ -15,11 +15,11 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
             </div>
 
+            <?php if ($canManageUnits): ?>
             <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#unitModal" data-mode="create">
-
                 افزودن واحد
-
             </button>
+            <?php endif; ?>
 
         </div>
 
@@ -96,24 +96,20 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                 <td class="text-end">
 
+                                    <?php if ($canManageUnits): ?>
                                     <div class="btn-group btn-group-sm">
-
                                         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
                                             data-bs-target="#unitModal" data-mode="edit" data-unit='<?= $unitJson ?>'>
-
                                             ویرایش
-
                                         </button>
-
-
                                         <button type="button" class="btn btn-outline-danger" data-action="delete"
                                             data-id="<?= $unit['id'] ?>" data-name="<?= htmlspecialchars($unit['name']) ?>">
-
                                             حذف
-
                                         </button>
-
                                     </div>
+                                    <?php else: ?>
+                                    <span class="text-muted">—</span>
+                                    <?php endif; ?>
 
                                 </td>
 

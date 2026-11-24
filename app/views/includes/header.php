@@ -251,7 +251,13 @@
                                 class="fa fa-angle-left pull-right"></i></a>
                         <ul class="treeview-menu">
                             <?php if (can(['view_bulk_sms', 'send_bulk_sms'])): ?>
-                            <li><a href="<?= BASE_URL ?>bulk-sms">مدیریت و ارسال انبوه</a></li>
+                            <li><a href="<?= BASE_URL ?>bulk-sms">ارسال پیامک</a></li>
+                            <?php endif ?>
+                            <?php if (can(['manage_bulk_sms_organizations', 'manage_bulk_sms_numbers'])): ?>
+                            <li><a href="<?= BASE_URL ?>bulk-sms/groups">گروه‌ها و شماره‌ها</a></li>
+                            <?php endif ?>
+                            <?php if (can('view_bulk_sms_reports')): ?>
+                            <li><a href="<?= BASE_URL ?>bulk-sms/reports">گزارش ارسال‌ها</a></li>
                             <?php endif ?>
                         </ul>
                     </li>
