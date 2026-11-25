@@ -543,7 +543,7 @@ CREATE TABLE `contracts` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `organization_name` varchar(190) NOT NULL,
   `contract_type` varchar(20) NOT NULL DEFAULT 'national',
-  `region_id` int(11) DEFAULT NULL,
+  `region_id` int(11) NOT NULL,
   `visit_address` text DEFAULT NULL,
   `staff_count` int(10) unsigned DEFAULT NULL,
   `has_showroom` tinyint(1) NOT NULL DEFAULT 0,
@@ -573,7 +573,7 @@ CREATE TABLE `contracts` (
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- organization_name | varchar(190) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
 -- contract_type | varchar(20) | Nullable=NO | Key=MUL | Default='\'national\'' | Extra= | Comment=
--- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- region_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- visit_address | text | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- staff_count | int(10) unsigned | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- has_showroom | tinyint(1) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
