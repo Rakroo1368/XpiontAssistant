@@ -59,10 +59,26 @@ final class ContractsController
     private function userId(): int { return (int)($_SESSION['user_id'] ?? 0); }
 
 
-    /** استان‌های مجاز از شعب کاربر و جدول user_regions */
-    private function accessibleRegionIds(): array
+    /** شعب مجاز کاربر؛ ترکیب شعبه اصلی و واگذاری‌های چندشعبه‌ای */
+    private function accessibleBranchIds(?int $userId = null): array
     {
-        $userId = $this->userId();
+        $userId = $userId ?? $this->userId();
+        $rows = $this->rows(
+            "SELECT branch_id FROM user_branches WHERE user_id = ?
+             UNION
+             SELECT user_branch_id AS branch_id FROM users
+             WHERE id = ? AND user_branch_id IS NOT NULL",
+            'ii',
+            [$userId, $userId]
+        );
+
+        return array_values(array_unique(array_map('intval', array_column($rows, 'branch_id'))));
+    }
+
+    /** استان‌های مجاز از شعب کاربر و جدول user_regions */
+    private function accessibleRegionIds(?int $userId = null): array
+    {
+        $userId = $userId ?? $this->userId();
         $rows = $this->rows(
             "SELECT DISTINCT x.region_id
              FROM (
@@ -71,15 +87,129 @@ final class ContractsController
                  INNER JOIN branches b ON b.id = ub.branch_id
                  WHERE ub.user_id = ? AND b.region_id IS NOT NULL
                  UNION
+                 SELECT b.region_id
+                 FROM users u
+                 INNER JOIN branches b ON b.id = u.user_branch_id
+                 WHERE u.id = ? AND b.region_id IS NOT NULL
+                 UNION
                  SELECT ur.region_id
                  FROM user_regions ur
                  WHERE ur.user_id = ?
              ) x",
-            'ii',
-            [$userId, $userId]
+            'iii',
+            [$userId, $userId, $userId]
         );
 
         return array_values(array_unique(array_map('intval', array_column($rows, 'region_id'))));
+    }
+
+    private function userHasFullSystemAccess(int $userId): bool
+    {
+        if ($userId !== 1) return false;
+
+        return $this->one(
+            "SELECT 1 AS allowed
+             FROM user_permissions up
+             INNER JOIN permissions p ON p.id = up.permission_id
+             WHERE up.user_id = ? AND p.permissions_slug = 'full_system_access'
+             LIMIT 1",
+            'i',
+            [$userId]
+        ) !== null;
+    }
+
+    private function userHasRegionAccess(int $userId, int $regionId): bool
+    {
+        if ($userId <= 0 || $regionId <= 0) return false;
+        if ($this->userHasFullSystemAccess($userId)) return true;
+
+        return in_array($regionId, $this->accessibleRegionIds($userId), true);
+    }
+
+    /** تشخیص سطح شعبه‌ای از روی محدوده تخصیص‌یافته، بدون وابستگی به نام نقش‌ها */
+    private function isBranchScopedUser(int $userId): bool
+    {
+        $explicitRegions = $this->one(
+            'SELECT 1 AS assigned FROM user_regions WHERE user_id = ? LIMIT 1',
+            'i',
+            [$userId]
+        );
+        $branches = $this->accessibleBranchIds($userId);
+
+        return $explicitRegions === null && count($branches) === 1;
+    }
+
+    /** بررسی محدوده جغرافیایی؛ مدیر شعبه باید شعبه ایجادکننده را نیز پوشش دهد. */
+    private function userHasContractGeographicScope(int $userId, array $contract): bool
+    {
+        $regionId = (int)($contract['region_id'] ?? 0);
+        if (!$this->userHasRegionAccess($userId, $regionId)) return false;
+
+        if ($this->isBranchScopedUser($userId)) {
+            $creatorId = (int)($contract['created_by'] ?? 0);
+            if ($creatorId <= 0) return false;
+
+            return (bool)array_intersect(
+                $this->accessibleBranchIds($userId),
+                $this->accessibleBranchIds($creatorId)
+            );
+        }
+
+        return true;
+    }
+
+    /** آیا نقش کاربر جاری در زنجیره والدهای نقش کاربر هدف قرار دارد؟ */
+    private function isRoleAncestorOfUser(int $targetUserId): bool
+    {
+        $actor = current_user();
+        $actorRoleId = (int)($actor['role_id'] ?? 0);
+        if ($actorRoleId <= 0 || $targetUserId <= 0) return false;
+
+        $target = $this->one(
+            'SELECT role_id FROM users WHERE id = ? AND deleted_at IS NULL AND status = 1 LIMIT 1',
+            'i',
+            [$targetUserId]
+        );
+        $roleId = (int)($target['role_id'] ?? 0);
+        if ($roleId <= 0 || $roleId === $actorRoleId) return false;
+
+        $visited = [];
+        while ($roleId > 0 && !isset($visited[$roleId])) {
+            $visited[$roleId] = true;
+            $role = $this->one(
+                'SELECT parent_role_id FROM roles WHERE id = ? AND is_active = 1 LIMIT 1',
+                'i',
+                [$roleId]
+            );
+            if (!$role || $role['parent_role_id'] === null) return false;
+
+            $parentRoleId = (int)$role['parent_role_id'];
+            if ($parentRoleId === $actorRoleId) return true;
+            $roleId = $parentRoleId;
+        }
+
+        return false;
+    }
+
+    /** مدیر بالادست باید هم در زنجیره نقش و هم در محدوده جغرافیایی قرارداد باشد. */
+    private function isDynamicManagerForContract(array $contract): bool
+    {
+        $actorId = $this->userId();
+        $creatorId = (int)($contract['created_by'] ?? 0);
+        $regionId = (int)($contract['region_id'] ?? 0);
+
+        if ($creatorId <= 0 || $creatorId === $actorId || $regionId <= 0) return false;
+        if (!$this->isRoleAncestorOfUser($creatorId)) return false;
+        if (!$this->userHasRegionAccess($actorId, $regionId)) return false;
+
+        if ($this->isBranchScopedUser($actorId)) {
+            return (bool)array_intersect(
+                $this->accessibleBranchIds($actorId),
+                $this->accessibleBranchIds($creatorId)
+            );
+        }
+
+        return true;
     }
 
     private function canManageContract(array $contract): bool
@@ -89,12 +219,71 @@ final class ContractsController
         $userId = $this->userId();
         if ((int)($contract['created_by'] ?? 0) === $userId) return true;
 
-        return $this->one(
+        $directGrant = $this->one(
             'SELECT contract_id FROM user_contracts
              WHERE contract_id = ? AND user_id = ? LIMIT 1',
             'ii',
             [(int)$contract['id'], $userId]
+        );
+
+        if ($directGrant !== null) {
+            return $this->userHasContractGeographicScope($userId, $contract);
+        }
+
+        return $this->isDynamicManagerForContract($contract);
+    }
+
+    /** واگذاری فقط توسط ایجادکننده یا مدیر بالادست واجد شرایط انجام می‌شود. */
+    private function canGrantContract(array $contract): bool
+    {
+        if (!can('manage_contracts')) return false;
+        if ((int)($contract['created_by'] ?? 0) === $this->userId()) return true;
+
+        return $this->isDynamicManagerForContract($contract);
+    }
+
+    private function userCanManageContracts(int $userId): bool
+    {
+        return $this->one(
+            "SELECT 1 AS allowed
+             FROM users u
+             LEFT JOIN role_permissions rp ON rp.role_id = u.role_id
+             LEFT JOIN permissions role_p ON role_p.id = rp.permission_id
+             LEFT JOIN user_permissions up ON up.user_id = u.id
+             LEFT JOIN permissions user_p ON user_p.id = up.permission_id
+             WHERE u.id = ? AND u.status = 1 AND u.deleted_at IS NULL
+               AND (
+                   role_p.permissions_slug = 'manage_contracts'
+                   OR user_p.permissions_slug = 'manage_contracts'
+                   OR (u.id = 1 AND user_p.permissions_slug = 'full_system_access')
+               )
+             LIMIT 1",
+            'i',
+            [$userId]
         ) !== null;
+    }
+
+    private function delegationCandidates(array $contract): array
+    {
+        $regionId = (int)($contract['region_id'] ?? 0);
+        if ($regionId <= 0) return [];
+
+        $rows = $this->rows(
+            "SELECT DISTINCT u.id, u.full_name, u.username, r.role_name
+             FROM users u
+             LEFT JOIN roles r ON r.id = u.role_id
+             WHERE u.status = 1 AND u.deleted_at IS NULL
+               AND u.id <> ?
+             ORDER BY u.full_name",
+            'i',
+            [(int)($contract['created_by'] ?? 0)]
+        );
+
+        return array_values(array_filter($rows, function (array $candidate) use ($contract): bool {
+            $candidateId = (int)$candidate['id'];
+            return $this->userCanManageContracts($candidateId)
+                && $this->userHasContractGeographicScope($candidateId, $contract);
+        }));
     }
 
     private function canViewContract(array $contract): bool
@@ -104,7 +293,10 @@ final class ContractsController
             if ($type === 'national') return true;
 
             if ($type === 'provincial') {
-                return in_array((int)($contract['region_id'] ?? 0), $this->accessibleRegionIds(), true);
+                return $this->userHasRegionAccess(
+                    $this->userId(),
+                    (int)($contract['region_id'] ?? 0)
+                );
             }
         }
 
@@ -444,7 +636,7 @@ final class ContractsController
 
 
 
-    private function readForm(): array
+    private function readForm(?int $creatorOwnedRegionId = null): array
 
     {
 
@@ -471,16 +663,16 @@ final class ContractsController
             throw new InvalidArgumentException('نوع قرارداد معتبر نیست.');
         }
 
-        $regionId = null;
-        if ($contractType === 'provincial') {
-            $regionId = (int)($_POST['region_id'] ?? 0);
-            if ($regionId < 1 || !$this->one(
-                'SELECT id FROM regions WHERE id = ? AND is_active = 1 LIMIT 1',
-                'i',
-                [$regionId]
-            )) {
-                throw new InvalidArgumentException('برای قرارداد استانی، انتخاب استان معتبر الزامی است.');
-            }
+        $regionId = (int)($_POST['region_id'] ?? 0);
+        if ($regionId < 1 || !$this->one(
+            'SELECT id FROM regions WHERE id = ? AND is_active = 1 LIMIT 1',
+            'i',
+            [$regionId]
+        )) {
+            throw new InvalidArgumentException('انتخاب استان برای هر دو نوع قرارداد الزامی است.');
+        }
+        if (!$this->userHasRegionAccess($this->userId(), $regionId) && $regionId !== $creatorOwnedRegionId) {
+            throw new InvalidArgumentException('به استان انتخاب‌شده دسترسی ثبت یا مدیریت قرارداد ندارید.');
         }
 
         return [
@@ -672,9 +864,14 @@ final class ContractsController
         $regionIds = $this->accessibleRegionIds();
         $filterRegionIds = $regionIds;
 
-        // مدیر قرارداد علاوه بر استان‌های مجاز، استان قراردادهایی را هم
-        // می‌بیند که خودش ثبت کرده یا به او واگذار شده‌اند.
-        if (can('manage_contracts')) {
+        // view_contracts اجازه فیلتر قراردادهای سراسری را بر اساس هر استان می‌دهد.
+        // دسترسی به قراردادهای استانی در canViewContract جداگانه کنترل می‌شود.
+        $allActiveRegions = $this->rows(
+            'SELECT id, name FROM regions WHERE is_active = 1 ORDER BY name'
+        );
+        if (can('view_contracts')) {
+            $filterRegionIds = array_map('intval', array_column($allActiveRegions, 'id'));
+        } elseif (can('manage_contracts')) {
             $managedRegions = $this->rows(
                 'SELECT DISTINCT c.region_id
                  FROM contracts c
@@ -689,70 +886,34 @@ final class ContractsController
                 'ii',
                 [$userId, $userId]
             );
-
             $filterRegionIds = array_values(array_unique(array_merge(
                 $filterRegionIds,
                 array_map('intval', array_column($managedRegions, 'region_id'))
             )));
         }
 
-        $regions = [];
-        if ($filterRegionIds) {
-            $placeholders = implode(',', array_fill(0, count($filterRegionIds), '?'));
-            $regions = $this->rows(
-                "SELECT id, name FROM regions
-                 WHERE is_active = 1 AND id IN ($placeholders)
-                 ORDER BY name",
-                str_repeat('i', count($filterRegionIds)),
-                $filterRegionIds
-            );
-        }
-
-        $contractRegions = $this->rows(
-            'SELECT id, name FROM regions WHERE is_active = 1 ORDER BY name'
-        );
+        $regions = array_values(array_filter(
+            $allActiveRegions,
+            static fn(array $region): bool => in_array((int)$region['id'], $filterRegionIds, true)
+        ));
+        $contractRegions = $allActiveRegions;
 
         $selectedRegionId = (int)($_GET['region_id'] ?? 0);
         $search = trim((string)($_GET['q'] ?? ''));
 
-        $visibility = [];
+        $where = [];
         $types = '';
         $params = [];
 
-        if (can('view_contracts')) {
-            $visibility[] = "c.contract_type = 'national'";
-            if ($regionIds) {
-                $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
-                $visibility[] = "(c.contract_type = 'provincial' AND c.region_id IN ($placeholders))";
-                $types .= str_repeat('i', count($regionIds));
-                array_push($params, ...$regionIds);
+        if ($selectedRegionId > 0) {
+            if (in_array($selectedRegionId, $filterRegionIds, true)) {
+                // فیلتر استان مستقل از نوع قرارداد است.
+                $where[] = 'c.region_id = ?';
+                $types .= 'i';
+                $params[] = $selectedRegionId;
+            } else {
+                $selectedRegionId = 0;
             }
-        }
-
-        if (can('manage_contracts')) {
-            $visibility[] = 'c.created_by = ?';
-            $types .= 'i';
-            $params[] = $userId;
-
-            $visibility[] = 'EXISTS (
-                SELECT 1 FROM user_contracts uc
-                WHERE uc.contract_id = c.id AND uc.user_id = ?
-            )';
-            $types .= 'i';
-            $params[] = $userId;
-        }
-
-        $where = ['(' . implode(' OR ', $visibility) . ')'];
-
-        if ($selectedRegionId > 0 && in_array($selectedRegionId, $filterRegionIds, true)) {
-            $where[] = "(
-                c.contract_type = 'national'
-                OR (c.contract_type = 'provincial' AND c.region_id = ?)
-            )";
-            $types .= 'i';
-            $params[] = $selectedRegionId;
-        } else {
-            $selectedRegionId = 0;
         }
 
         if ($search !== '') {
@@ -767,12 +928,18 @@ final class ContractsController
                     c.has_showroom, c.start_date, c.end_date, c.updated_at,
                     c.created_by
              FROM contracts c
-             LEFT JOIN regions r ON r.id = c.region_id
-             WHERE " . implode(' AND ', $where) . "
+             LEFT JOIN regions r ON r.id = c.region_id"
+             . ($where ? " WHERE " . implode(' AND ', $where) : '') . "
              ORDER BY c.updated_at DESC, c.id DESC",
             $types,
             $params
         );
+
+        // کنترل نهایی دسترسی در سمت سرور: مشاهده، ایجادکننده، واگذاری و مدیر پویا.
+        $contracts = array_values(array_filter(
+            $contracts,
+            fn(array $row): bool => $this->canViewContract($row)
+        ));
 
         $contract = null;
         $id = (int)($_GET['id'] ?? 0);
@@ -784,6 +951,26 @@ final class ContractsController
         $canManage = $contract
             ? $canManageThisContract
             : can('manage_contracts');
+
+        $canGrantThisContract = $contract
+            ? $this->canGrantContract($contract)
+            : false;
+        $delegatedUsers = [];
+        $delegationCandidates = [];
+        if ($contract && $canGrantThisContract) {
+            $delegatedUsers = $this->rows(
+                'SELECT uc.user_id, uc.granted_by, uc.created_at, u.full_name,
+                        u.username, r.role_name
+                 FROM user_contracts uc
+                 INNER JOIN users u ON u.id = uc.user_id
+                 LEFT JOIN roles r ON r.id = u.role_id
+                 WHERE uc.contract_id = ?
+                 ORDER BY u.full_name',
+                'i',
+                [$id]
+            );
+            $delegationCandidates = $this->delegationCandidates($contract);
+        }
 
         $requestedMode = (string)($_GET['mode'] ?? '');
         if ($requestedMode === 'renew') {
@@ -870,9 +1057,11 @@ final class ContractsController
         try {
 
             if ($id < 1) throw new InvalidArgumentException('شناسه قرارداد معتبر نیست.');
-            $this->requireContractManagement($id);
-
-            $data = $this->readForm();
+            $currentContract = $this->requireContractManagement($id);
+            $creatorOwnedRegionId = (int)($currentContract['created_by'] ?? 0) === $this->userId()
+                ? (int)($currentContract['region_id'] ?? 0)
+                : null;
+            $data = $this->readForm($creatorOwnedRegionId);
 
             $contacts = $this->contactsFromPost();
 
@@ -933,7 +1122,17 @@ final class ContractsController
 
             }
 
-            $data = $this->readForm();
+            $creatorOwnedRegionId = (int)($old['created_by'] ?? 0) === $this->userId()
+                ? (int)($old['region_id'] ?? 0)
+                : null;
+            $data = $this->readForm($creatorOwnedRegionId);
+
+            // تمدید اجازه تغییر نوع یا استان قرارداد را ندارد؛ مقدار اصلی مرجع است.
+            $data['contract_type'] = (string)$old['contract_type'];
+            $data['region_id'] = (int)($old['region_id'] ?? 0);
+            if ($data['region_id'] <= 0) {
+                throw new InvalidArgumentException('استان این قرارداد قدیمی ثبت نشده است؛ ابتدا استان آن را در ویرایش قرارداد مشخص کنید.');
+            }
 
             $contacts = $this->contactsFromPost();
 
@@ -1097,5 +1296,79 @@ final class ContractsController
         $this->flash('success', 'نظر ثبت شد.', '/contracts?id=' . $id);
 
     }
+
+
+    public function grantUser(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+
+        $contractId = (int)($_POST['contract_id'] ?? 0);
+        $targetUserId = (int)($_POST['user_id'] ?? 0);
+
+        try {
+            $contract = $this->one('SELECT * FROM contracts WHERE id = ? LIMIT 1', 'i', [$contractId]);
+            if (!$contract) throw new InvalidArgumentException('قرارداد پیدا نشد.');
+            if (!$this->canGrantContract($contract)) {
+                throw new InvalidArgumentException('فقط ایجادکننده یا مدیر بالادست واجد شرایط می‌تواند دسترسی مستقیم واگذار کند.');
+            }
+            if ($targetUserId <= 0 || $targetUserId === (int)$contract['created_by']) {
+                throw new InvalidArgumentException('کاربر انتخاب‌شده معتبر نیست.');
+            }
+            if (!$this->userCanManageContracts($targetUserId)) {
+                throw new InvalidArgumentException('کاربر انتخاب‌شده مجوز مدیریت قراردادها را ندارد.');
+            }
+            if (!$this->userHasContractGeographicScope($targetUserId, $contract)) {
+                throw new InvalidArgumentException('کاربر انتخاب‌شده به محدوده جغرافیایی این قرارداد دسترسی ندارد.');
+            }
+
+            $exists = $this->one(
+                'SELECT contract_id FROM user_contracts WHERE contract_id = ? AND user_id = ? LIMIT 1',
+                'ii',
+                [$contractId, $targetUserId]
+            );
+            if (!$exists) {
+                $this->execute(
+                    'INSERT INTO user_contracts (contract_id, user_id, granted_by) VALUES (?, ?, ?)',
+                    'iii',
+                    [$contractId, $targetUserId, $this->userId()]
+                );
+            }
+
+            $this->flash('success', $exists ? 'این دسترسی قبلاً واگذار شده است.' : 'دسترسی اختصاصی قرارداد واگذار شد.', '/contracts?id=' . $contractId);
+        } catch (Throwable $e) {
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'واگذاری دسترسی انجام نشد.';
+            $this->flash('error', $message, '/contracts?id=' . max(0, $contractId));
+        }
+    }
+
+    public function revokeUser(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+
+        $contractId = (int)($_POST['contract_id'] ?? 0);
+        $targetUserId = (int)($_POST['user_id'] ?? 0);
+
+        try {
+            $contract = $this->one('SELECT * FROM contracts WHERE id = ? LIMIT 1', 'i', [$contractId]);
+            if (!$contract) throw new InvalidArgumentException('قرارداد پیدا نشد.');
+            if (!$this->canGrantContract($contract)) {
+                throw new InvalidArgumentException('فقط ایجادکننده یا مدیر بالادست واجد شرایط می‌تواند دسترسی مستقیم را لغو کند.');
+            }
+            if ($targetUserId <= 0) throw new InvalidArgumentException('کاربر انتخاب‌شده معتبر نیست.');
+
+            $this->execute(
+                'DELETE FROM user_contracts WHERE contract_id = ? AND user_id = ?',
+                'ii',
+                [$contractId, $targetUserId]
+            );
+            $this->flash('success', 'واگذاری مستقیم دسترسی لغو شد.', '/contracts?id=' . $contractId);
+        } catch (Throwable $e) {
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'لغو واگذاری انجام نشد.';
+            $this->flash('error', $message, '/contracts?id=' . max(0, $contractId));
+        }
+    }
+
 
 }
