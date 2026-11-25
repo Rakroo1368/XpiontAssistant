@@ -8,7 +8,9 @@
     const regionSelect = document.getElementById('contactRegion');
     const citySelect = document.getElementById('contactCity');
     const cityOptions = citySelect ? [...citySelect.options].slice(1) : [];
-    const branchFilter = document.querySelector('.contact-bank-filters select[name="branch_id"]');
+    const pageRegionFilter = document.querySelector('.contact-bank-filters select[name="region_id"]');
+    const pageCityFilter = document.querySelector('.contact-bank-filters select[name="city_id"]');
+    const pageCityOptions = pageCityFilter ? [...pageCityFilter.options].slice(1) : [];
     const groupFilter = document.querySelector('.contact-bank-filters select[name="group_id"]');
     const storeSelect = document.getElementById('contactSmsStore');
     const accountList = document.getElementById('contactSmsAccountList');
@@ -49,10 +51,16 @@
 
     // جستجوی یکسان و موجود در پروژه برای سلکتورها
     if (typeof makeSearchableSelectVer01 === 'function') {
-        if (branchFilter) {
-            makeSearchableSelectVer01(branchFilter, {
-                placeholder: 'انتخاب شعبه',
-                searchPlaceholder: 'جستجوی نام شعبه یا شهر...'
+        if (pageRegionFilter) {
+            makeSearchableSelectVer01(pageRegionFilter, {
+                placeholder: 'همه استان‌های مجاز',
+                searchPlaceholder: 'جستجوی نام استان...'
+            });
+        }
+        if (pageCityFilter) {
+            makeSearchableSelectVer01(pageCityFilter, {
+                placeholder: 'همه شهرهای مجاز',
+                searchPlaceholder: 'جستجوی نام شهر...'
             });
         }
         if (groupFilter && !groupFilter.disabled) {
@@ -87,6 +95,24 @@
     }
 
     if (regionSelect) regionSelect.addEventListener('change', () => filterCities(''));
+
+    function filterPageCities() {
+        if (!pageRegionFilter || !pageCityFilter) return;
+        const selectedRegion = String(pageRegionFilter.value || '');
+        pageCityOptions.forEach(option => {
+            const visible = selectedRegion === '' || option.dataset.regionId === selectedRegion;
+            option.hidden = !visible;
+            option.disabled = !visible;
+        });
+        const selectedCity = pageCityOptions.find(option => option.value === pageCityFilter.value && !option.disabled);
+        if (pageCityFilter.value && !selectedCity) {
+            pageCityFilter.value = '';
+            if (pageCityFilter._searchableInstance) pageCityFilter._searchableInstance.setValue('');
+        }
+    }
+
+    if (pageRegionFilter) pageRegionFilter.addEventListener('change', filterPageCities);
+    filterPageCities();
 
     function refreshSendButton() {
         if (sendSmsButton) {
@@ -259,8 +285,7 @@
         const checkButton = event.target.closest('[data-contact-check]');
         if (checkButton) {
             const data = makeRequestData({
-                number_id: checkButton.dataset.contactCheck,
-                branch_id: detailsForm?.querySelector('input[name="branch_id"]')?.value || new URLSearchParams(location.search).get('branch_id') || ''
+                number_id: checkButton.dataset.contactCheck
             });
             checkButton.disabled = true;
 

@@ -11,20 +11,27 @@ $statusLabels = [
     <div class="contact-bank-heading">
         <div>
             <h2>بانک اطلاعات مخاطبان</h2>
-            <p>مخاطبان قابل دسترس برای استان و شهر شعبه انتخاب‌شده</p>
+            <p>مخاطبان استان‌ها و شهرهای مجاز شما</p>
         </div>
-        <?php if ($branch): ?>
-            <span class="contact-bank-branch"><?= htmlspecialchars($branch['branch_name'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars($branch['region_name'], ENT_QUOTES, 'UTF-8') ?><?= !empty($branch['city_name']) ? ' / ' . htmlspecialchars($branch['city_name'], ENT_QUOTES, 'UTF-8') : '' ?></span>
-        <?php endif; ?>
     </div>
 
     <form method="get" action="/contact-bank" class="contact-bank-filters">
-        <label>شعبه
-            <select name="branch_id" class="form-select" required>
-                <option value="">انتخاب شعبه</option>
-                <?php foreach ($branchesRows as $item): ?>
-                    <option value="<?= (int)$item['id'] ?>" <?= (int)$item['id'] === (int)$branchId ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($item['branch_name'] . ' (' . $item['region_name'] . (!empty($item['city_name']) ? ' - ' . $item['city_name'] : '') . ')', ENT_QUOTES, 'UTF-8') ?>
+        <label>استان
+            <select name="region_id" class="form-select">
+                <option value="">همه استان‌های مجاز</option>
+                <?php foreach ($regions as $item): ?>
+                    <option value="<?= (int)$item['id'] ?>" <?= (int)$item['id'] === (int)$regionId ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>شهر
+            <select name="city_id" class="form-select">
+                <option value="">همه شهرهای مجاز</option>
+                <?php foreach ($cities as $item): ?>
+                    <option value="<?= (int)$item['id'] ?>" data-region-id="<?= (int)$item['region_id'] ?>" <?= (int)$item['id'] === (int)$cityId ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -51,10 +58,10 @@ $statusLabels = [
         <button class="btn btn-primary" type="submit">نمایش مخاطبان</button>
     </form>
 
-    <?php if (!$branch): ?>
-        <div class="contact-bank-empty">برای حساب شما شعبه فعالی با دسترسی استانی تعریف نشده است.</div>
+    <?php if (!$regionIds): ?>
+        <div class="contact-bank-empty">برای حساب شما محدوده جغرافیایی فعالی تعریف نشده است.</div>
     <?php elseif (!$groups): ?>
-        <div class="contact-bank-empty">در حال حاضر گروهی برای شهر این شعبه یا کل استان آن ثبت نشده است.</div>
+        <div class="contact-bank-empty">در حال حاضر گروهی برای استان یا شهر انتخاب‌شده ثبت نشده است.</div>
     <?php elseif (!$groupId): ?>
         <div class="contact-bank-empty">برای نمایش مخاطبان، یک گروه انتخاب کنید.</div>
     <?php else: ?>
@@ -124,7 +131,7 @@ $statusLabels = [
         <?php if ($totalPages > 1): ?>
             <nav class="contact-bank-pagination" aria-label="صفحه‌بندی مخاطبان">
                 <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                    <?php $query = http_build_query(['branch_id'=>$branchId,'group_id'=>$groupId,'status'=>$status,'page'=>$p]); ?>
+                    <?php $query = http_build_query(['region_id'=>$regionId,'city_id'=>$cityId,'group_id'=>$groupId,'status'=>$status,'page'=>$p]); ?>
                     <a class="<?= $p === $page ? 'active' : '' ?>" href="/contact-bank?<?= htmlspecialchars($query, ENT_QUOTES, 'UTF-8') ?>"><?= $p ?></a>
                 <?php endfor; ?>
             </nav>
@@ -139,7 +146,6 @@ $statusLabels = [
             <form id="contactDetailsForm">
                 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="number_id" id="contactNumberId">
-                <input type="hidden" name="branch_id" value="<?= (int)$branchId ?>">
                 <div class="modal-header">
                     <div>
                         <h5 class="modal-title">جزئیات مخاطب</h5>

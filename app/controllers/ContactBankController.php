@@ -66,25 +66,24 @@ final class ContactBankController
             ) ?: [];
         }
 
-        $branchesRows = fetch_all(
-            "SELECT b.id,b.branch_name,b.region_id,b.city_id,r.name AS region_name,c.name AS city_name
-             FROM branches b
-             INNER JOIN user_branches ub ON ub.branch_id=b.id AND ub.user_id=?
-             INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=ub.user_id
-             INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-             LEFT JOIN cities c ON c.id=b.city_id
-             WHERE b.is_active=1 ORDER BY b.branch_name",
-            [$userId]
-        ) ?: [];
+        $scope = $this->contactBankScope($userId);
+        $regionIds = $scope['region_ids'];
+        $cityIds = $scope['city_ids'];
 
-        $allowedBranchIds = array_map('intval', array_column($branchesRows, 'id'));
-        $requestedBranchId = (int)($_GET['branch_id'] ?? 0);
-        $defaultBranchId = (int)($user_info['user_branch_id'] ?? 0);
-        $branchId = in_array($requestedBranchId, $allowedBranchIds, true) ? $requestedBranchId
-            : (in_array($defaultBranchId, $allowedBranchIds, true) ? $defaultBranchId : (int)($allowedBranchIds[0] ?? 0));
-        $branch = $branchId ? $this->branchForUser($branchId, $userId) : null;
+        $requestedRegionId = (int)($_GET['region_id'] ?? 0);
+        $regionId = in_array($requestedRegionId, $regionIds, true) ? $requestedRegionId : 0;
+        $requestedCityId = (int)($_GET['city_id'] ?? 0);
+        $cityId = in_array($requestedCityId, $cityIds, true) ? $requestedCityId : 0;
+        if ($cityId > 0) {
+            $cityRow = fetch_one("SELECT region_id FROM cities WHERE id=? AND is_active=1 LIMIT 1", [$cityId]);
+            if (!$cityRow || ($regionId > 0 && (int)$cityRow['region_id'] !== $regionId)) {
+                $cityId = 0;
+            } elseif ($regionId === 0) {
+                $regionId = (int)$cityRow['region_id'];
+            }
+        }
 
-        $groups = $branch ? $this->groupsForBranch($branch, $userId) : [];
+        $groups = $this->groupsForScope($scope, $regionId, $cityId);
         $groupIds = array_map('intval', array_column($groups, 'id'));
         $groupId = (int)($_GET['group_id'] ?? 0);
         if (!in_array($groupId, $groupIds, true)) $groupId = (int)($groupIds[0] ?? 0);
@@ -97,14 +96,25 @@ final class ContactBankController
         $numbers = [];
         $totalPages = 1;
 
-        if ($branch && $groupId) {
+        if ($groupId > 0 && $regionIds) {
+            [$scopeSql, $scopeParams] = $this->organizationScopeWhere($scope, 'o');
+            $filterSql = '';
+            $filterParams = [];
+            if ($regionId > 0) {
+                $filterSql .= " AND o.region_id=?";
+                $filterParams[] = $regionId;
+            }
+            if ($cityId > 0) {
+                $filterSql .= " AND (o.city_id IS NULL OR o.city_id=?)";
+                $filterParams[] = $cityId;
+            }
+
             $countSql = "SELECT COUNT(*) AS total
                          FROM sms_bulk_numbers n
                          INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-                         INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-                         WHERE o.id=? AND o.region_id=? AND (o.city_id IS NULL OR o.city_id=?)
-                           AND o.is_active=1 AND n.is_active=1";
-            $countParams = [$userId, $groupId, (int)$branch['region_id'], (int)($branch['city_id'] ?? 0)];
+                         WHERE o.id=? AND o.is_active=1 AND n.is_active=1
+                           AND {$scopeSql}{$filterSql}";
+            $countParams = array_merge([$groupId], $scopeParams, $filterParams);
             if ($status !== '') { $countSql .= " AND n.contact_status=?"; $countParams[] = $status; }
             $countRow = fetch_one($countSql, $countParams);
             $totalNumbers = (int)($countRow['total'] ?? 0);
@@ -124,14 +134,13 @@ final class ContactBankController
                            r.name AS region_name,ci.name AS city_name
                     FROM sms_bulk_numbers n
                     INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-                    INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                     LEFT JOIN customers_tb cu ON cu.id=n.customer_id
                     INNER JOIN regions r ON r.id=COALESCE(cu.region_id,n.region_id)
                     LEFT JOIN cities ci ON ci.id=COALESCE(cu.city_id,n.city_id)
                     LEFT JOIN organizations m ON m.id=COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id)
-                    WHERE o.id=? AND o.region_id=? AND (o.city_id IS NULL OR o.city_id=?)
-                      AND o.is_active=1 AND n.is_active=1";
-            $params = [$userId, $groupId, (int)$branch['region_id'], (int)($branch['city_id'] ?? 0)];
+                    WHERE o.id=? AND o.is_active=1 AND n.is_active=1
+                      AND {$scopeSql}{$filterSql}";
+            $params = array_merge([$groupId], $scopeParams, $filterParams);
             if ($status !== '') { $sql .= " AND n.contact_status=?"; $params[] = $status; }
             $sql .= " ORDER BY n.id DESC LIMIT ? OFFSET ?";
             $params[] = $perPage;
@@ -139,18 +148,16 @@ final class ContactBankController
             $numbers = fetch_all($sql, $params) ?: [];
         }
 
-        $regions = fetch_all(
-            "SELECT r.id,r.name FROM regions r
-             INNER JOIN user_regions ur ON ur.region_id=r.id AND ur.user_id=?
-             WHERE r.is_active=1 ORDER BY r.name",
-            [$userId]
-        ) ?: [];
-        $cities = fetch_all(
-            "SELECT c.id,c.name,c.region_id FROM cities c
-             INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
-             WHERE c.is_active=1 ORDER BY c.name",
-            [$userId]
-        ) ?: [];
+        $regionPlaceholders = $regionIds ? implode(',', array_fill(0, count($regionIds), '?')) : '0';
+        $regions = $regionIds ? (fetch_all(
+            "SELECT id,name FROM regions WHERE is_active=1 AND id IN ({$regionPlaceholders}) ORDER BY name",
+            $regionIds
+        ) ?: []) : [];
+        $cityPlaceholders = $cityIds ? implode(',', array_fill(0, count($cityIds), '?')) : '0';
+        $cities = $cityIds ? (fetch_all(
+            "SELECT id,name,region_id FROM cities WHERE is_active=1 AND id IN ({$cityPlaceholders}) ORDER BY name",
+            $cityIds
+        ) ?: []) : [];
         $masterOrganizations = fetch_all(
             "SELECT id,organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name"
         ) ?: [];
@@ -184,51 +191,136 @@ final class ContactBankController
         }
     }
 
-    private function branchForUser(int $branchId, int $userId): ?array
+    /**
+     * محدوده بانک مخاطبین: تخصیص استانی بر تخصیص شعبه‌ای اولویت دارد.
+     * در نبود user_regions، شعبه اصلی و شعب اضافی مبنای دسترسی هستند.
+     */
+    private function contactBankScope(int $userId): array
     {
-        return fetch_one(
-            "SELECT b.id,b.branch_name,b.region_id,b.city_id,r.name AS region_name,c.name AS city_name
-             FROM branches b
-             INNER JOIN user_branches ub ON ub.branch_id=b.id AND ub.user_id=?
-             INNER JOIN user_regions ur ON ur.region_id=b.region_id AND ur.user_id=ub.user_id
-             INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
-             LEFT JOIN cities c ON c.id=b.city_id
-             WHERE b.id=? AND b.is_active=1 LIMIT 1",
-            [$userId,$branchId]
-        ) ?: null;
-    }
-
-    private function groupsForBranch(array $branch, int $userId): array
-    {
-        return fetch_all(
-            "SELECT o.id,o.organization_name,o.region_id,o.city_id,r.name AS region_name,
-                    ci.name AS city_name,o.master_organization_id,m.organization_name AS master_organization_name,
-                    COUNT(n.id) AS number_count
-             FROM sms_bulk_organizations o
-             INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
-             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-             LEFT JOIN cities ci ON ci.id=o.city_id
-             LEFT JOIN organizations m ON m.id=o.master_organization_id
-             LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id AND n.is_active=1
-             WHERE o.is_active=1 AND o.region_id=? AND (o.city_id IS NULL OR o.city_id=?)
-             GROUP BY o.id,o.organization_name,o.region_id,o.city_id,r.name,ci.name,
-                      o.master_organization_id,m.organization_name
-             ORDER BY o.organization_name",
-            [$userId,(int)$branch['region_id'],(int)($branch['city_id'] ?? 0)]
+        $assignedRegions = fetch_all(
+            "SELECT DISTINCT r.id
+             FROM user_regions ur
+             INNER JOIN regions r ON r.id=ur.region_id AND r.is_active=1
+             WHERE ur.user_id=?",
+            [$userId]
         ) ?: [];
+        $regionIds = array_values(array_unique(array_map('intval', array_column($assignedRegions, 'id'))));
+
+        if ($regionIds) {
+            $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
+            $cityRows = fetch_all(
+                "SELECT id FROM cities WHERE is_active=1 AND region_id IN ({$placeholders})",
+                $regionIds
+            ) ?: [];
+            return [
+                'has_region_scope' => true,
+                'region_ids' => $regionIds,
+                'city_ids' => array_values(array_unique(array_map('intval', array_column($cityRows, 'id')))),
+            ];
+        }
+
+        $branchRows = fetch_all(
+            "SELECT DISTINCT b.region_id,c.id AS city_id
+             FROM branches b
+             INNER JOIN regions r ON r.id=b.region_id AND r.is_active=1
+             LEFT JOIN cities c ON c.id=b.city_id AND c.is_active=1
+             WHERE b.is_active=1
+               AND (
+                    b.id=(SELECT u.user_branch_id FROM users u WHERE u.id=? LIMIT 1)
+                    OR b.id IN (SELECT ub.branch_id FROM user_branches ub WHERE ub.user_id=?)
+               )",
+            [$userId, $userId]
+        ) ?: [];
+        $regionIds = array_values(array_unique(array_filter(array_map('intval', array_column($branchRows, 'region_id')))));
+        $cityIds = array_values(array_unique(array_filter(array_map(
+            static fn($row) => !empty($row['city_id']) ? (int)$row['city_id'] : 0,
+            $branchRows
+        ))));
+
+        return [
+            'has_region_scope' => false,
+            'region_ids' => $regionIds,
+            'city_ids' => $cityIds,
+        ];
     }
 
-    private function numberForBranch(int $numberId, array $branch, int $userId): ?array
+    /**
+     * شرط دسترسی گروه‌ها؛ در حالت شعبه‌ای گروه‌های شهری فقط برای شهرهای مجازند.
+     */
+    private function organizationScopeWhere(array $scope, string $alias = 'o'): array
     {
+        $regionIds = $scope['region_ids'] ?? [];
+        if (!$regionIds) return ['1=0', []];
+
+        $regionPlaceholders = implode(',', array_fill(0, count($regionIds), '?'));
+        $sql = "{$alias}.region_id IN ({$regionPlaceholders})";
+        $params = $regionIds;
+
+        if (empty($scope['has_region_scope'])) {
+            $cityIds = $scope['city_ids'] ?? [];
+            if ($cityIds) {
+                $cityPlaceholders = implode(',', array_fill(0, count($cityIds), '?'));
+                $sql .= " AND ({$alias}.city_id IS NULL OR {$alias}.city_id IN ({$cityPlaceholders}))";
+                $params = array_merge($params, $cityIds);
+            } else {
+                $sql .= " AND {$alias}.city_id IS NULL";
+            }
+        }
+
+        return [$sql, $params];
+    }
+
+    private function groupsForScope(array $scope, int $regionId, int $cityId): array
+    {
+        [$scopeSql, $params] = $this->organizationScopeWhere($scope, 'o');
+        $sql = "SELECT o.id,o.organization_name,o.region_id,o.city_id,r.name AS region_name,
+                       ci.name AS city_name,o.master_organization_id,m.organization_name AS master_organization_name,
+                       COUNT(n.id) AS number_count
+                FROM sms_bulk_organizations o
+                INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
+                LEFT JOIN cities ci ON ci.id=o.city_id
+                LEFT JOIN organizations m ON m.id=o.master_organization_id
+                LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id AND n.is_active=1
+                WHERE o.is_active=1 AND {$scopeSql}";
+        if ($regionId > 0) {
+            $sql .= " AND o.region_id=?";
+            $params[] = $regionId;
+        }
+        if ($cityId > 0) {
+            $sql .= " AND (o.city_id IS NULL OR o.city_id=?)";
+            $params[] = $cityId;
+        }
+        $sql .= " GROUP BY o.id,o.organization_name,o.region_id,o.city_id,r.name,ci.name,
+                          o.master_organization_id,m.organization_name
+                  ORDER BY r.name,o.organization_name";
+        return fetch_all($sql, $params) ?: [];
+    }
+
+    private function numberInScope(int $numberId, int $userId): ?array
+    {
+        $scope = $this->contactBankScope($userId);
+        [$scopeSql, $params] = $this->organizationScopeWhere($scope, 'o');
         return fetch_one(
             "SELECT n.*,o.master_organization_id AS group_master_organization_id
              FROM sms_bulk_numbers n
              INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
-             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-             WHERE n.id=? AND n.is_active=1 AND o.region_id=?
-               AND (o.city_id IS NULL OR o.city_id=?) LIMIT 1",
-            [$userId,$numberId,(int)$branch['region_id'],(int)($branch['city_id'] ?? 0)]
+             WHERE n.id=? AND n.is_active=1 AND {$scopeSql} LIMIT 1",
+            array_merge([$numberId], $params)
         ) ?: null;
+    }
+
+    private function customerInScope(int $customerId, int $userId, bool $requireActive = true): ?array
+    {
+        $sql = "SELECT c.id,n.id AS number_id
+                FROM customers_tb c
+                INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
+                INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
+                WHERE c.id=? AND c.information_source_id=8";
+        if ($requireActive) $sql .= " AND c.deleted_at IS NULL";
+        $sql .= " LIMIT 1";
+        $row = fetch_one($sql, [$customerId]);
+        if (!$row || !$this->numberInScope((int)$row['number_id'], $userId)) return null;
+        return $row;
     }
 
     private function phoneVariants(string $phone): array
@@ -254,12 +346,9 @@ final class ContactBankController
     private function checkNumber(): void
     {
         $numberId=(int)($_POST['number_id'] ?? 0);
-        $branchId=(int)($_POST['branch_id'] ?? 0);
         $userId=(int)($_SESSION['user_id'] ?? 0);
-        $branch=$this->branchForUser($branchId,$userId);
-        if(!$branch) throw new InvalidArgumentException('شعبه انتخاب‌شده در دسترس شما نیست.');
-        $number=$this->numberForBranch($numberId,$branch,$userId);
-        if(!$number) throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده شعبه شما تعلق ندارد.');
+        $number=$this->numberInScope($numberId,$userId);
+        if(!$number) throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده دسترسی شما تعلق ندارد.');
 
         $customer=$this->findCustomerByPhone((string)$number['normalized_phone']);
         if($customer){
@@ -331,16 +420,7 @@ final class ContactBankController
         $this->validateContactBankStore($storeId);
 
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $customer = fetch_one(
-            "SELECT c.id
-             FROM customers_tb c
-             INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
-             INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
-             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-             WHERE c.id=? AND c.information_source_id=8
-             LIMIT 1",
-            [$userId, $customerId]
-        );
+        $customer = $this->customerInScope($customerId, $userId, false);
         if (!$customer) {
             throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
         }
@@ -368,16 +448,7 @@ final class ContactBankController
         $this->validateContactBankStore($storeId);
 
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $customer = fetch_one(
-            "SELECT c.id
-             FROM customers_tb c
-             INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
-             INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
-             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
-             WHERE c.id=? AND c.information_source_id=8 AND c.deleted_at IS NULL
-             LIMIT 1",
-            [$userId, $customerId]
-        );
+        $customer = $this->customerInScope($customerId, $userId, true);
         if (!$customer) {
             throw new InvalidArgumentException('مخاطب بانک اطلاعاتی معتبر نیست.');
         }
@@ -450,7 +521,6 @@ final class ContactBankController
     private function saveContact(): void
     {
         $numberId = (int)($_POST['number_id'] ?? 0);
-        $branchId = (int)($_POST['branch_id'] ?? 0);
         $name = trim((string)($_POST['customer_name'] ?? ''));
         $gender = (string)($_POST['gender'] ?? '');
         $age = (string)($_POST['age_group'] ?? '');
@@ -476,25 +546,21 @@ final class ContactBankController
             throw new InvalidArgumentException('انتخاب سازمان الزامی است.');
         }
 
-        $branch = $this->branchForUser($branchId, $userId);
-        if (!$branch) {
-            throw new InvalidArgumentException('شعبه انتخاب‌شده در دسترس شما نیست.');
-        }
-        $number = $this->numberForBranch($numberId, $branch, $userId);
-        if (!$number) {
-            throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده شعبه شما تعلق ندارد.');
-        }
-
-        if (!fetch_one("SELECT 1 FROM user_regions WHERE user_id=? AND region_id=? LIMIT 1", [$userId, $regionId])) {
+        $scope = $this->contactBankScope($userId);
+        if (!in_array($regionId, $scope['region_ids'], true)) {
             throw new InvalidArgumentException('به استان انتخاب‌شده دسترسی ندارید.');
+        }
+        $number = $this->numberInScope($numberId, $userId);
+        if (!$number) {
+            throw new InvalidArgumentException('شماره پیدا نشد یا به محدوده دسترسی شما تعلق ندارد.');
         }
 
         $cityId = $cityId > 0 ? $cityId : null;
-        if ($cityId !== null && !fetch_one(
-            "SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1",
-            [$cityId, $regionId]
+        if ($cityId !== null && (
+            !in_array($cityId, $scope['city_ids'], true) ||
+            !fetch_one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", [$cityId, $regionId])
         )) {
-            throw new InvalidArgumentException('شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
+            throw new InvalidArgumentException('شهر انتخاب‌شده در محدوده دسترسی شما نیست یا متعلق به استان انتخابی نیست.');
         }
 
         if (!fetch_one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", [$orgId])) {
@@ -510,12 +576,11 @@ final class ContactBankController
 
         $cityStore = null;
         if ($cityId !== null) {
-            $storeRegionId = $this->loggedBranchRegionId();
             $cityStore = fetch_one(
                 "SELECT id FROM branches
                  WHERE is_active=1 AND region_id=? AND city_id=?
                  ORDER BY id ASC LIMIT 1",
-                [$storeRegionId, $cityId]
+                [$regionId, $cityId]
             );
         }
         $customerBranchId = $cityStore ? (int)$cityStore['id'] : null;
