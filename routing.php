@@ -60,6 +60,16 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->renew();
         break;
+
+    case 'contracts/grant-user':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->grantUser();
+        break;
+
+    case 'contracts/revoke-user':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->revokeUser();
+        break;
     case 'contracts/status':
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->status();
