@@ -315,16 +315,16 @@ final class ContactBankController
 
     private function customerInScope(int $customerId, int $userId, bool $requireActive = true): ?array
     {
+        $scope = $this->contactBankScope($userId);
+        [$scopeSql, $scopeParams] = $this->organizationScopeWhere($scope, 'o');
         $sql = "SELECT c.id,n.id AS number_id
                 FROM customers_tb c
                 INNER JOIN sms_bulk_numbers n ON n.customer_id=c.id AND n.is_active=1
                 INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
-                WHERE c.id=? AND c.information_source_id=8";
+                WHERE c.id=? AND c.information_source_id=8 AND {$scopeSql}";
         if ($requireActive) $sql .= " AND c.deleted_at IS NULL";
         $sql .= " LIMIT 1";
-        $row = fetch_one($sql, [$customerId]);
-        if (!$row || !$this->numberInScope((int)$row['number_id'], $userId)) return null;
-        return $row;
+        return fetch_one($sql, array_merge([$customerId], $scopeParams)) ?: null;
     }
 
     private function phoneVariants(string $phone): array
