@@ -206,6 +206,58 @@ final class ContractsController
         return false;
     }
 
+
+    /** بررسی می‌کند نقش کاربر هدف، پایین‌دستِ نقش کاربر مبنا باشد. */
+    private function isRoleDescendantOfUser(int $candidateUserId, int $ancestorUserId): bool
+    {
+        if ($candidateUserId <= 0 || $ancestorUserId <= 0 || $candidateUserId === $ancestorUserId) return false;
+
+        $ancestor = $this->one(
+            'SELECT role_id FROM users WHERE id = ? AND deleted_at IS NULL AND status = 1 LIMIT 1',
+            'i',
+            [$ancestorUserId]
+        );
+        $candidate = $this->one(
+            'SELECT role_id FROM users WHERE id = ? AND deleted_at IS NULL AND status = 1 LIMIT 1',
+            'i',
+            [$candidateUserId]
+        );
+
+        $ancestorRoleId = (int)($ancestor['role_id'] ?? 0);
+        $roleId = (int)($candidate['role_id'] ?? 0);
+        if ($ancestorRoleId <= 0 || $roleId <= 0 || $roleId === $ancestorRoleId) return false;
+
+        $visited = [];
+        while ($roleId > 0 && !isset($visited[$roleId])) {
+            $visited[$roleId] = true;
+            $role = $this->one(
+                'SELECT parent_role_id FROM roles WHERE id = ? AND is_active = 1 LIMIT 1',
+                'i',
+                [$roleId]
+            );
+            if (!$role || $role['parent_role_id'] === null) return false;
+
+            $parentRoleId = (int)$role['parent_role_id'];
+            if ($parentRoleId === $ancestorRoleId) return true;
+            $roleId = $parentRoleId;
+        }
+
+        return false;
+    }
+
+    /** گیرنده باید پایین‌دست ایجادکننده، دارای مجوز مدیریت و در استان قرارداد مجاز باشد. */
+    private function isEligibleDelegationCandidate(int $candidateUserId, array $contract): bool
+    {
+        $creatorId = (int)($contract['created_by'] ?? 0);
+        $regionId = (int)($contract['region_id'] ?? 0);
+
+        return $creatorId > 0
+            && $regionId > 0
+            && $this->isRoleDescendantOfUser($candidateUserId, $creatorId)
+            && $this->userCanManageContracts($candidateUserId)
+            && $this->userHasRegionAccess($candidateUserId, $regionId);
+    }
+
     /** مدیر بالادست باید هم در زنجیره نقش و هم در محدوده جغرافیایی قرارداد باشد. */
     private function isDynamicManagerForContract(array $contract): bool
     {
@@ -300,9 +352,7 @@ final class ContractsController
         );
 
         return array_values(array_filter($rows, function (array $candidate) use ($contract): bool {
-            $candidateId = (int)$candidate['id'];
-            return $this->userCanManageContracts($candidateId)
-                && $this->userHasContractGeographicScope($candidateId, $contract);
+            return $this->isEligibleDelegationCandidate((int)$candidate['id'], $contract);
         }));
     }
 
@@ -881,42 +931,18 @@ final class ContractsController
 
         $user_info = current_user();
         $userId = $this->userId();
-        $regionIds = $this->accessibleRegionIds();
-        $filterRegionIds = $regionIds;
-
-        // view_contracts اجازه فیلتر قراردادهای سراسری را بر اساس هر استان می‌دهد.
-        // دسترسی به قراردادهای استانی در canViewContract جداگانه کنترل می‌شود.
         $allActiveRegions = $this->rows(
             'SELECT id, name FROM regions WHERE is_active = 1 ORDER BY name'
         );
-        if (can('view_contracts')) {
-            $filterRegionIds = array_map('intval', array_column($allActiveRegions, 'id'));
-        } elseif (can('manage_contracts')) {
-            $managedRegions = $this->rows(
-                'SELECT DISTINCT c.region_id
-                 FROM contracts c
-                 WHERE c.region_id IS NOT NULL
-                   AND (
-                       c.created_by = ?
-                       OR EXISTS (
-                           SELECT 1 FROM user_contracts uc
-                           WHERE uc.contract_id = c.id AND uc.user_id = ?
-                       )
-                   )',
-                'ii',
-                [$userId, $userId]
-            );
-            $filterRegionIds = array_values(array_unique(array_merge(
-                $filterRegionIds,
-                array_map('intval', array_column($managedRegions, 'region_id'))
-            )));
-        }
 
+        // فهرست استان‌ها در فیلتر و فرم فقط از محدوده جغرافیایی واقعی کاربر ساخته می‌شود.
+        // view_contracts می‌تواند مشاهده بعضی قراردادهای سراسری را گسترده کند، نه انتخاب استان را.
         $regions = array_values(array_filter(
             $allActiveRegions,
-            static fn(array $region): bool => in_array((int)$region['id'], $filterRegionIds, true)
+            fn(array $region): bool => $this->userHasRegionAccess($userId, (int)$region['id'])
         ));
-        $contractRegions = $allActiveRegions;
+        $filterRegionIds = array_map('intval', array_column($regions, 'id'));
+        $contractRegions = $regions;
 
         $selectedRegionId = (int)($_GET['region_id'] ?? 0);
         $search = trim((string)($_GET['q'] ?? ''));
@@ -975,6 +1001,9 @@ final class ContractsController
         $canGrantThisContract = $contract
             ? $this->canGrantContract($contract)
             : false;
+        $contractRegionIsAccessible = $contract
+            ? $this->userHasRegionAccess($userId, (int)($contract['region_id'] ?? 0))
+            : true;
         $delegatedUsers = [];
         $delegationCandidates = [];
         if ($contract && $canGrantThisContract) {
@@ -1336,11 +1365,8 @@ final class ContractsController
             if ($targetUserId <= 0 || $targetUserId === (int)$contract['created_by']) {
                 throw new InvalidArgumentException('کاربر انتخاب‌شده معتبر نیست.');
             }
-            if (!$this->userCanManageContracts($targetUserId)) {
-                throw new InvalidArgumentException('کاربر انتخاب‌شده مجوز مدیریت قراردادها را ندارد.');
-            }
-            if (!$this->userHasContractGeographicScope($targetUserId, $contract)) {
-                throw new InvalidArgumentException('کاربر انتخاب‌شده به محدوده جغرافیایی این قرارداد دسترسی ندارد.');
+            if (!$this->isEligibleDelegationCandidate($targetUserId, $contract)) {
+                throw new InvalidArgumentException('کاربر انتخاب‌شده باید زیرمجموعه سازمانی ایجادکننده قرارداد، دارای مجوز مدیریت قراردادها و دارای دسترسی به استان قرارداد باشد.');
             }
 
             $exists = $this->one(
