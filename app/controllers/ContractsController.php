@@ -39,6 +39,8 @@ final class ContractsController
 
         'renewing' => 'درحال تمدید',
 
+        'inactive' => 'قرارداد غیر فعال',
+
     ];
 
 
@@ -960,6 +962,12 @@ final class ContractsController
             } else {
                 $selectedRegionId = 0;
             }
+        }
+
+        // کاربران فاقد مجوز مدیریت، فقط قراردادهای فعال، درحال تمدید و غیر فعال را می‌بینند.
+        // وضعیت‌های قبل از عقد قرارداد فقط برای کاربران دارای manage_contracts قابل مشاهده است.
+        if (!can('manage_contracts')) {
+            $where[] = "c.status IN ('active', 'renewing', 'inactive')";
         }
 
         if ($search !== '') {
