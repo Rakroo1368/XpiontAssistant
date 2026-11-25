@@ -148,7 +148,9 @@ final class ContractsController
         );
         $branches = $this->accessibleBranchIds($userId);
 
-        return $this->branchScopeCache[$userId] = ($explicitRegions === null && count($branches) === 1);
+        // تا وقتی دسترسی صریح استانی ثبت نشده، انتساب شعبه‌ای به معنی scope شعبه است؛
+        // حتی اگر کاربر به چند شعبه دسترسی داشته باشد، فقط همان شعبه مشترک ملاک مدیریت است.
+        return $this->branchScopeCache[$userId] = ($explicitRegions === null && count($branches) > 0);
     }
 
     /** بررسی محدوده جغرافیایی؛ مدیر شعبه باید شعبه ایجادکننده را نیز پوشش دهد. */
