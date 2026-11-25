@@ -12,7 +12,8 @@ $contractStatuses = [
     'awaiting_organization_signature' => 'در انتظار امضای سازمان',
     'awaiting_company_signature' => 'در انتظار امضای شرکت',
     'active' => 'قرارداد فعال',
-    'renewing' => 'درحال تمدید'
+    'renewing' => 'درحال تمدید',
+    'inactive' => 'قرارداد غیر فعال'
 ];
 $mode = (string)($_GET['mode'] ?? '');
 $isForm = $isCreate || in_array($mode, ['edit', 'renew'], true);
