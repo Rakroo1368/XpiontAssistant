@@ -289,10 +289,14 @@ final class ContractsController
              FROM users u
              LEFT JOIN roles r ON r.id = u.role_id
              WHERE u.status = 1 AND u.deleted_at IS NULL
-               AND u.id <> ?
+               AND u.id <> ? AND u.id <> ?
+               AND NOT EXISTS (
+                   SELECT 1 FROM user_contracts uc
+                   WHERE uc.contract_id = ? AND uc.user_id = u.id
+               )
              ORDER BY u.full_name",
-            'i',
-            [(int)($contract['created_by'] ?? 0)]
+            'iii',
+            [(int)($contract['created_by'] ?? 0), $this->userId(), (int)$contract['id']]
         );
 
         return array_values(array_filter($rows, function (array $candidate) use ($contract): bool {
@@ -976,10 +980,11 @@ final class ContractsController
         if ($contract && $canGrantThisContract) {
             $delegatedUsers = $this->rows(
                 'SELECT uc.user_id, uc.granted_by, uc.created_at, u.full_name,
-                        u.username, r.role_name
+                        u.username, r.role_name, g.full_name AS grantor_name
                  FROM user_contracts uc
                  INNER JOIN users u ON u.id = uc.user_id
                  LEFT JOIN roles r ON r.id = u.role_id
+                 LEFT JOIN users g ON g.id = uc.granted_by
                  WHERE uc.contract_id = ?
                  ORDER BY u.full_name',
                 'i',
