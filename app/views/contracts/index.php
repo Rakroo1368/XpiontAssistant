@@ -315,15 +315,20 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                             <?php if ($renewing): ?>
                                 <input value="<?= contract_h($formData['region_name'] ?? 'استان ثبت‌شده') ?>" disabled>
                             <?php else: ?>
-                                <select name="region_id" id="contractRegion" required>
-                                    <option value="">انتخاب استان</option>
-                                    <?php foreach (($contractRegions ?? $regions ?? []) as $region): ?>
-                                        <option value="<?= (int)$region['id'] ?>"
-                                            <?= (int)($formData['region_id'] ?? 0) === (int)$region['id'] ? 'selected' : '' ?>>
-                                            <?= contract_h($region['name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <?php if ($editing && empty($contractRegionIsAccessible) && (int)($contract['created_by'] ?? 0) === (int)($user_info['id'] ?? 0)): ?>
+                                    <input value="<?= contract_h($formData['region_name'] ?? 'استان ثبت‌شده') ?>" disabled>
+                                    <input type="hidden" name="region_id" value="<?= (int)($formData['region_id'] ?? 0) ?>">
+                                <?php else: ?>
+                                    <select name="region_id" id="contractRegion" required>
+                                        <option value="">انتخاب استان</option>
+                                        <?php foreach (($contractRegions ?? $regions ?? []) as $region): ?>
+                                            <option value="<?= (int)$region['id'] ?>"
+                                                <?= (int)($formData['region_id'] ?? 0) === (int)$region['id'] ? 'selected' : '' ?>>
+                                                <?= contract_h($region['name']) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </div>
                         <div><label>تعداد پرسنل / اعضا</label><input type="number" min="0" name="staff_count"
@@ -399,58 +404,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                 class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید
                                 قرارداد</a><?php endif; ?></div><?php endif; ?>
             </div>
-            <?php if (!empty($canGrantThisContract)): ?>
-                <div class="contract-card" style="margin-top:16px">
-                    <h4>مدیریت دسترسی اختصاصی قرارداد</h4>
-                    <p class="contract-meta">این واگذاری فقط برای همین قرارداد است. دریافت‌کننده باید مجوز مدیریت قراردادها و محدوده جغرافیایی لازم را داشته باشد. دریافت‌کننده صرفاً به دلیل دریافت این واگذاری، حق واگذاری مجدد ندارد.</p>
-                    <form method="post" action="/contracts/grant-user" class="contract-filter-form">
-                        <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
-                        <input type="hidden" name="contract_id" value="<?= $contractId ?>">
-                        <div>
-                            <label for="contractGrantUser">کاربر دریافت‌کننده</label>
-                            <select name="user_id" id="contractGrantUser" required>
-                                <option value="">انتخاب کاربر واجد شرایط</option>
-                                <?php foreach (($delegationCandidates ?? []) as $candidate): ?>
-                                    <option value="<?= (int)$candidate['id'] ?>">
-                                        <?= contract_h($candidate['full_name']) ?> ·
-                                        <?= contract_h($candidate['role_name'] ?? 'بدون نقش') ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="contract-filter-actions">
-                            <button type="submit" class="contract-btn success" <?= empty($delegationCandidates) ? 'disabled' : '' ?>>واگذاری دسترسی</button>
-                        </div>
-                    </form>
-                    <h5 style="margin-top:18px">واگذاری‌های مستقیم فعلی</h5>
-                    <?php if (empty($delegatedUsers)): ?>
-                        <p>هنوز دسترسی مستقیمی به کاربر دیگری واگذار نشده است.</p>
-                    <?php else: ?>
-                        <div class="table-responsive">
-                            <table class="contract-table">
-                                <thead><tr><th>کاربر</th><th>نقش</th><th>واگذارکننده</th><th>عملیات</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($delegatedUsers as $delegated): ?>
-                                        <tr>
-                                            <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)</td>
-                                            <td><?= contract_h($delegated['role_name'] ?? '—') ?></td>
-                                            <td><?= contract_h($delegated['grantor_name'] ?? '—') ?></td>
-                                            <td>
-                                                <form method="post" action="/contracts/revoke-user" onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
-                                                    <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
-                                                    <input type="hidden" name="contract_id" value="<?= $contractId ?>">
-                                                    <input type="hidden" name="user_id" value="<?= (int)$delegated['user_id'] ?>">
-                                                    <button type="submit" class="contract-btn danger">لغو دسترسی</button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
+
             <div class="contract-grid" style="margin-top:14px">
                 <div><b>تعداد پرسنل:</b> <?= contract_h($contract['staff_count'] ?? 'ثبت نشده') ?></div>
                 <div><b>فضای نمایشگاه:</b> <?= !empty($contract['has_showroom']) ? 'دارد' : 'ندارد' ?></div>
@@ -596,7 +550,64 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <?php endforeach;
             endif; ?>
         </div>
-    <?php else: ?>
+        <?php if (!empty($canGrantThisContract)): ?>
+            <details class="contract-card contract-access-accordion">
+                <summary style="cursor:pointer;font-weight:700;display:flex;align-items:center;gap:8px">
+                    <i class="fa fa-user-shield"></i>
+                    مدیریت دسترسی اختصاصی قرارداد
+                    <span class="contract-meta" style="font-weight:400"> (برای مشاهده و تغییر، باز کنید)</span>
+                </summary>
+                <div style="margin-top:16px">
+                    <p class="contract-meta">فقط کاربران پایین‌دستِ ایجادکننده قرارداد که مجوز مدیریت قراردادها و دسترسی به استان قرارداد یا شعب آن را دارند، در فهرست گیرندگان قرار می‌گیرند. دریافت‌کننده صرفاً به دلیل این واگذاری، حق واگذاری مجدد ندارد.</p>
+                    <form method="post" action="/contracts/grant-user" class="contract-filter-form">
+                        <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                        <input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                        <div>
+                            <label for="contractGrantUser">کاربر دریافت‌کننده</label>
+                            <select name="user_id" id="contractGrantUser" required>
+                                <option value="">انتخاب کاربر واجد شرایط</option>
+                                <?php foreach (($delegationCandidates ?? []) as $candidate): ?>
+                                    <option value="<?= (int)$candidate['id'] ?>">
+                                        <?= contract_h($candidate['full_name']) ?> ·
+                                        <?= contract_h($candidate['role_name'] ?? 'بدون نقش') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="contract-filter-actions">
+                            <button type="submit" class="contract-btn success" <?= empty($delegationCandidates) ? 'disabled' : '' ?>>واگذاری دسترسی</button>
+                        </div>
+                    </form>
+                    <h5 style="margin-top:18px">واگذاری‌های مستقیم فعلی</h5>
+                    <?php if (empty($delegatedUsers)): ?>
+                        <p>هنوز دسترسی مستقیمی به کاربر دیگری واگذار نشده است.</p>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="contract-table">
+                                <thead><tr><th>کاربر</th><th>نقش</th><th>واگذارکننده</th><th>عملیات</th></tr></thead>
+                                <tbody>
+                                    <?php foreach ($delegatedUsers as $delegated): ?>
+                                        <tr>
+                                            <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)</td>
+                                            <td><?= contract_h($delegated['role_name'] ?? '—') ?></td>
+                                            <td><?= contract_h($delegated['grantor_name'] ?? '—') ?></td>
+                                            <td>
+                                                <form method="post" action="/contracts/revoke-user" onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
+                                                    <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                                                    <input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                                                    <input type="hidden" name="user_id" value="<?= (int)$delegated['user_id'] ?>">
+                                                    <button type="submit" class="contract-btn danger">لغو دسترسی</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>    <?php else: ?>
         <div class="contract-card">
             <h3>فهرست سازمان‌ها و قراردادها</h3>
             <form method="get" action="/contracts" class="contract-filter-form">
