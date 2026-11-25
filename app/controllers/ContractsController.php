@@ -14,6 +14,11 @@ final class ContractsController
 
     private mysqli $db;
 
+    private array $branchIdsCache = [];
+    private array $regionIdsCache = [];
+    private array $branchScopeCache = [];
+    private array $fullSystemAccessCache = [];
+
 
 
     private const STATUSES = [
@@ -63,6 +68,8 @@ final class ContractsController
     private function accessibleBranchIds(?int $userId = null): array
     {
         $userId = $userId ?? $this->userId();
+        if (array_key_exists($userId, $this->branchIdsCache)) return $this->branchIdsCache[$userId];
+
         $rows = $this->rows(
             "SELECT branch_id FROM user_branches WHERE user_id = ?
              UNION
@@ -72,13 +79,15 @@ final class ContractsController
             [$userId, $userId]
         );
 
-        return array_values(array_unique(array_map('intval', array_column($rows, 'branch_id'))));
+        return $this->branchIdsCache[$userId] = array_values(array_unique(array_map('intval', array_column($rows, 'branch_id'))));
     }
 
     /** استان‌های مجاز از شعب کاربر و جدول user_regions */
     private function accessibleRegionIds(?int $userId = null): array
     {
         $userId = $userId ?? $this->userId();
+        if (array_key_exists($userId, $this->regionIdsCache)) return $this->regionIdsCache[$userId];
+
         $rows = $this->rows(
             "SELECT DISTINCT x.region_id
              FROM (
@@ -100,14 +109,15 @@ final class ContractsController
             [$userId, $userId, $userId]
         );
 
-        return array_values(array_unique(array_map('intval', array_column($rows, 'region_id'))));
+        return $this->regionIdsCache[$userId] = array_values(array_unique(array_map('intval', array_column($rows, 'region_id'))));
     }
 
     private function userHasFullSystemAccess(int $userId): bool
     {
-        if ($userId !== 1) return false;
+        if (array_key_exists($userId, $this->fullSystemAccessCache)) return $this->fullSystemAccessCache[$userId];
+        if ($userId !== 1) return $this->fullSystemAccessCache[$userId] = false;
 
-        return $this->one(
+        return $this->fullSystemAccessCache[$userId] = ($this->one(
             "SELECT 1 AS allowed
              FROM user_permissions up
              INNER JOIN permissions p ON p.id = up.permission_id
@@ -115,7 +125,7 @@ final class ContractsController
              LIMIT 1",
             'i',
             [$userId]
-        ) !== null;
+        ) !== null);
     }
 
     private function userHasRegionAccess(int $userId, int $regionId): bool
@@ -129,6 +139,8 @@ final class ContractsController
     /** تشخیص سطح شعبه‌ای از روی محدوده تخصیص‌یافته، بدون وابستگی به نام نقش‌ها */
     private function isBranchScopedUser(int $userId): bool
     {
+        if (array_key_exists($userId, $this->branchScopeCache)) return $this->branchScopeCache[$userId];
+
         $explicitRegions = $this->one(
             'SELECT 1 AS assigned FROM user_regions WHERE user_id = ? LIMIT 1',
             'i',
@@ -136,13 +148,14 @@ final class ContractsController
         );
         $branches = $this->accessibleBranchIds($userId);
 
-        return $explicitRegions === null && count($branches) === 1;
+        return $this->branchScopeCache[$userId] = ($explicitRegions === null && count($branches) === 1);
     }
 
     /** بررسی محدوده جغرافیایی؛ مدیر شعبه باید شعبه ایجادکننده را نیز پوشش دهد. */
     private function userHasContractGeographicScope(int $userId, array $contract): bool
     {
         $regionId = (int)($contract['region_id'] ?? 0);
+        if ($this->userHasFullSystemAccess($userId)) return true;
         if (!$this->userHasRegionAccess($userId, $regionId)) return false;
 
         if ($this->isBranchScopedUser($userId)) {
@@ -201,6 +214,7 @@ final class ContractsController
         if ($creatorId <= 0 || $creatorId === $actorId || $regionId <= 0) return false;
         if (!$this->isRoleAncestorOfUser($creatorId)) return false;
         if (!$this->userHasRegionAccess($actorId, $regionId)) return false;
+        if ($this->userHasFullSystemAccess($actorId)) return true;
 
         if ($this->isBranchScopedUser($actorId)) {
             return (bool)array_intersect(
