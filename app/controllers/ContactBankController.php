@@ -192,15 +192,13 @@ final class ContactBankController
     }
 
     /**
-     * محدوده بانک مخاطبین: تخصیص استانی بر تخصیص شعبه‌ای اولویت دارد.
-     * در نبود user_regions، شعبه اصلی و شعب اضافی مبنای دسترسی هستند.
+     * محدوده بانک مخاطبین از سه منبع ساخته می‌شود:
+     * - user_regions: دسترسی کامل به استان و تمام شهرهای آن
+     * - users.user_branch_id و user_branches: گروه کل استان و گروه شهر شعب مربوط
+     * دسترسی‌های شعبه‌ای در استان‌های دارای دسترسی کامل استانی، محدودیت اضافه‌ای ایجاد نمی‌کنند.
      */
     private function contactBankScope(int $userId): array
     {
-        $hasRegionAssignments = (bool)fetch_one(
-            "SELECT 1 FROM user_regions WHERE user_id=? LIMIT 1",
-            [$userId]
-        );
         $assignedRegions = fetch_all(
             "SELECT DISTINCT r.id
              FROM user_regions ur
@@ -208,20 +206,10 @@ final class ContactBankController
              WHERE ur.user_id=?",
             [$userId]
         ) ?: [];
-        $regionIds = array_values(array_unique(array_map('intval', array_column($assignedRegions, 'id'))));
-
-        if ($hasRegionAssignments) {
-            $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
-            $cityRows = fetch_all(
-                "SELECT id FROM cities WHERE is_active=1 AND region_id IN ({$placeholders})",
-                $regionIds
-            ) ?: [];
-            return [
-                'has_region_scope' => true,
-                'region_ids' => $regionIds,
-                'city_ids' => array_values(array_unique(array_map('intval', array_column($cityRows, 'id')))),
-            ];
-        }
+        $fullRegionIds = array_values(array_unique(array_map(
+            'intval',
+            array_column($assignedRegions, 'id')
+        )));
 
         $branchRows = fetch_all(
             "SELECT DISTINCT b.region_id,c.id AS city_id
@@ -235,43 +223,77 @@ final class ContactBankController
                )",
             [$userId, $userId]
         ) ?: [];
-        $regionIds = array_values(array_unique(array_filter(array_map('intval', array_column($branchRows, 'region_id')))));
-        $cityIds = array_values(array_unique(array_filter(array_map(
+
+        $branchRegionIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            array_column($branchRows, 'region_id')
+        ))));
+        $branchCityIds = array_values(array_unique(array_filter(array_map(
             static fn($row) => !empty($row['city_id']) ? (int)$row['city_id'] : 0,
             $branchRows
         ))));
 
+        $regionIds = array_values(array_unique(array_merge($fullRegionIds, $branchRegionIds)));
+        $cityIds = $branchCityIds;
+        if ($fullRegionIds) {
+            $placeholders = implode(',', array_fill(0, count($fullRegionIds), '?'));
+            $fullRegionCities = fetch_all(
+                "SELECT id FROM cities WHERE is_active=1 AND region_id IN ({$placeholders})",
+                $fullRegionIds
+            ) ?: [];
+            $cityIds = array_merge(
+                $cityIds,
+                array_map('intval', array_column($fullRegionCities, 'id'))
+            );
+        }
+
         return [
-            'has_region_scope' => false,
+            'full_region_ids' => $fullRegionIds,
+            'branch_region_ids' => $branchRegionIds,
+            'branch_city_ids' => $branchCityIds,
             'region_ids' => $regionIds,
-            'city_ids' => $cityIds,
+            'city_ids' => array_values(array_unique($cityIds)),
         ];
     }
 
     /**
-     * شرط دسترسی گروه‌ها؛ در حالت شعبه‌ای گروه‌های شهری فقط برای شهرهای مجازند.
+     * استان‌های دارای دسترسی استانی: تمام گروه‌ها.
+     * سایر استان‌های شعب: گروه کل استان و فقط گروه شهرهای شعب مجاز.
      */
     private function organizationScopeWhere(array $scope, string $alias = 'o'): array
     {
-        $regionIds = $scope['region_ids'] ?? [];
-        if (!$regionIds) return ['1=0', []];
+        $fullRegionIds = $scope['full_region_ids'] ?? [];
+        $branchRegionIds = $scope['branch_region_ids'] ?? [];
+        $branchCityIds = $scope['branch_city_ids'] ?? [];
 
-        $regionPlaceholders = implode(',', array_fill(0, count($regionIds), '?'));
-        $sql = "{$alias}.region_id IN ({$regionPlaceholders})";
-        $params = $regionIds;
+        $conditions = [];
+        $params = [];
 
-        if (empty($scope['has_region_scope'])) {
-            $cityIds = $scope['city_ids'] ?? [];
-            if ($cityIds) {
-                $cityPlaceholders = implode(',', array_fill(0, count($cityIds), '?'));
-                $sql .= " AND ({$alias}.city_id IS NULL OR {$alias}.city_id IN ({$cityPlaceholders}))";
-                $params = array_merge($params, $cityIds);
-            } else {
-                $sql .= " AND {$alias}.city_id IS NULL";
-            }
+        if ($fullRegionIds) {
+            $placeholders = implode(',', array_fill(0, count($fullRegionIds), '?'));
+            $conditions[] = "{$alias}.region_id IN ({$placeholders})";
+            $params = array_merge($params, $fullRegionIds);
         }
 
-        return [$sql, $params];
+        $branchOnlyRegionIds = array_values(array_diff($branchRegionIds, $fullRegionIds));
+        if ($branchOnlyRegionIds) {
+            $regionPlaceholders = implode(',', array_fill(0, count($branchOnlyRegionIds), '?'));
+            $branchCondition = "{$alias}.region_id IN ({$regionPlaceholders})";
+            $params = array_merge($params, $branchOnlyRegionIds);
+
+            if ($branchCityIds) {
+                $cityPlaceholders = implode(',', array_fill(0, count($branchCityIds), '?'));
+                $branchCondition .= " AND ({$alias}.city_id IS NULL OR {$alias}.city_id IN ({$cityPlaceholders}))";
+                $params = array_merge($params, $branchCityIds);
+            } else {
+                $branchCondition .= " AND {$alias}.city_id IS NULL";
+            }
+            $conditions[] = "({$branchCondition})";
+        }
+
+        return $conditions
+            ? ['(' . implode(' OR ', $conditions) . ')', $params]
+            : ['1=0', []];
     }
 
     private function groupsForScope(array $scope, int $regionId, int $cityId): array
