@@ -197,6 +197,10 @@ final class ContactBankController
      */
     private function contactBankScope(int $userId): array
     {
+        $hasRegionAssignments = (bool)fetch_one(
+            "SELECT 1 FROM user_regions WHERE user_id=? LIMIT 1",
+            [$userId]
+        );
         $assignedRegions = fetch_all(
             "SELECT DISTINCT r.id
              FROM user_regions ur
@@ -206,7 +210,7 @@ final class ContactBankController
         ) ?: [];
         $regionIds = array_values(array_unique(array_map('intval', array_column($assignedRegions, 'id'))));
 
-        if ($regionIds) {
+        if ($hasRegionAssignments) {
             $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
             $cityRows = fetch_all(
                 "SELECT id FROM cities WHERE is_active=1 AND region_id IN ({$placeholders})",
