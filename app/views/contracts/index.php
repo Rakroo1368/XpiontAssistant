@@ -310,15 +310,14 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                             <?php endif; ?>
                         </div>
 
-                        <div id="contractRegionWrapper"
-                            style="<?= ($formData['contract_type'] ?? 'national') === 'provincial' ? '' : 'display:none' ?>">
-                            <label>استان</label>
+                        <div id="contractRegionWrapper">
+                            <label>استان <span class="text-danger">*</span></label>
                             <?php if ($renewing): ?>
                                 <input value="<?= contract_h($formData['region_name'] ?? 'استان ثبت‌شده') ?>" disabled>
                             <?php else: ?>
-                                <select name="region_id" id="contractRegion">
+                                <select name="region_id" id="contractRegion" required>
                                     <option value="">انتخاب استان</option>
-                                    <?php foreach (($regions ?? []) as $region): ?>
+                                    <?php foreach (($contractRegions ?? $regions ?? []) as $region): ?>
                                         <option value="<?= (int)$region['id'] ?>"
                                             <?= (int)($formData['region_id'] ?? 0) === (int)$region['id'] ? 'selected' : '' ?>>
                                             <?= contract_h($region['name']) ?>
@@ -400,6 +399,58 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                 class="contract-btn warning" href="/contracts?id=<?= $contractId ?>&mode=renew">تمدید
                                 قرارداد</a><?php endif; ?></div><?php endif; ?>
             </div>
+            <?php if (!empty($canGrantThisContract)): ?>
+                <div class="contract-card" style="margin-top:16px">
+                    <h4>مدیریت دسترسی اختصاصی قرارداد</h4>
+                    <p class="contract-meta">این واگذاری فقط برای همین قرارداد است. دریافت‌کننده باید مجوز مدیریت قراردادها و محدوده جغرافیایی لازم را داشته باشد. دریافت‌کننده صرفاً به دلیل دریافت این واگذاری، حق واگذاری مجدد ندارد.</p>
+                    <form method="post" action="/contracts/grant-user" class="contract-filter-form">
+                        <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                        <input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                        <div>
+                            <label for="contractGrantUser">کاربر دریافت‌کننده</label>
+                            <select name="user_id" id="contractGrantUser" required>
+                                <option value="">انتخاب کاربر واجد شرایط</option>
+                                <?php foreach (($delegationCandidates ?? []) as $candidate): ?>
+                                    <option value="<?= (int)$candidate['id'] ?>">
+                                        <?= contract_h($candidate['full_name']) ?> ·
+                                        <?= contract_h($candidate['role_name'] ?? 'بدون نقش') ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="contract-filter-actions">
+                            <button type="submit" class="contract-btn success" <?= empty($delegationCandidates) ? 'disabled' : '' ?>>واگذاری دسترسی</button>
+                        </div>
+                    </form>
+                    <h5 style="margin-top:18px">واگذاری‌های مستقیم فعلی</h5>
+                    <?php if (empty($delegatedUsers)): ?>
+                        <p>هنوز دسترسی مستقیمی به کاربر دیگری واگذار نشده است.</p>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="contract-table">
+                                <thead><tr><th>کاربر</th><th>نقش</th><th>واگذارکننده</th><th>عملیات</th></tr></thead>
+                                <tbody>
+                                    <?php foreach ($delegatedUsers as $delegated): ?>
+                                        <tr>
+                                            <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)</td>
+                                            <td><?= contract_h($delegated['role_name'] ?? '—') ?></td>
+                                            <td><?= (int)($delegated['granted_by'] ?? 0) ?></td>
+                                            <td>
+                                                <form method="post" action="/contracts/revoke-user" onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
+                                                    <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
+                                                    <input type="hidden" name="contract_id" value="<?= $contractId ?>">
+                                                    <input type="hidden" name="user_id" value="<?= (int)$delegated['user_id'] ?>">
+                                                    <button type="submit" class="contract-btn danger">لغو دسترسی</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
             <div class="contract-grid" style="margin-top:14px">
                 <div><b>تعداد پرسنل:</b> <?= contract_h($contract['staff_count'] ?? 'ثبت نشده') ?></div>
                 <div><b>فضای نمایشگاه:</b> <?= !empty($contract['has_showroom']) ? 'دارد' : 'ندارد' ?></div>
@@ -682,30 +733,11 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                 });
             }
         }
-        const contractType = document.getElementById('contractType');
+        // استان برای هر دو نوع قرارداد اجباری است و با تغییر نوع پاک یا مخفی نمی‌شود.
         const regionWrapper = document.getElementById('contractRegionWrapper');
         const contractRegion = document.getElementById('contractRegion');
-
-        function updateContractRegion() {
-            if (!contractType || !regionWrapper) return;
-
-            const isProvincial = contractType.value === 'provincial';
-
-            regionWrapper.style.display = isProvincial ? '' : 'none';
-
-            if (contractRegion) {
-                contractRegion.required = isProvincial;
-
-                if (!isProvincial) {
-                    contractRegion.value = '';
-                }
-            }
-        }
-
-        if (contractType) {
-            contractType.addEventListener('change', updateContractRegion);
-            updateContractRegion();
-        }
+        if (regionWrapper) regionWrapper.style.display = '';
+        if (contractRegion) contractRegion.required = true;
     })();
 </script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
