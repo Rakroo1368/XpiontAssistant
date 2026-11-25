@@ -434,7 +434,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                         <tr>
                                             <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)</td>
                                             <td><?= contract_h($delegated['role_name'] ?? '—') ?></td>
-                                            <td><?= (int)($delegated['granted_by'] ?? 0) ?></td>
+                                            <td><?= contract_h($delegated['grantor_name'] ?? '—') ?></td>
                                             <td>
                                                 <form method="post" action="/contracts/revoke-user" onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
                                                     <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
