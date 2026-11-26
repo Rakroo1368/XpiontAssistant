@@ -161,9 +161,13 @@ final class EventService
     public function visibleEvents(): array
     {
         $rows = $this->fetchAll(
-            "SELECT DISTINCT e.*, creator.full_name AS creator_name
+            "SELECT DISTINCT e.*, creator.full_name AS creator_name,
+                    r.name AS region_name, b.branch_name, un.name AS unit_name
              FROM events e
              INNER JOIN users creator ON creator.id = e.creator_user_id
+             LEFT JOIN regions r ON r.id = e.region_id
+             LEFT JOIN branches b ON b.id = e.branch_id
+             LEFT JOIN units un ON un.id = e.unit_id
              LEFT JOIN event_participants ep ON ep.event_id = e.id
              LEFT JOIN event_tasks et ON et.event_id = e.id
              LEFT JOIN tasks t ON t.id = et.task_id AND t.deleted_at IS NULL
@@ -177,6 +181,7 @@ final class EventService
         $seen = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $rows), true);
         $linked = $this->fetchAll(
             "SELECT DISTINCT e.*, creator.full_name AS creator_name,
+                    r.name AS region_name, b.branch_name, un.name AS unit_name,
                     t.id AS linked_task_id, t.creator_user_id AS linked_task_creator_id,
                     t.hierarchy_visibility, t.task_kind, t.delivery_type, t.title AS linked_task_title,
                     t.status AS linked_task_status, t.deleted_at AS linked_task_deleted_at
@@ -184,6 +189,9 @@ final class EventService
              INNER JOIN event_tasks et ON et.event_id = e.id
              INNER JOIN tasks t ON t.id = et.task_id
              INNER JOIN users creator ON creator.id = e.creator_user_id
+             LEFT JOIN regions r ON r.id = e.region_id
+             LEFT JOIN branches b ON b.id = e.branch_id
+             LEFT JOIN units un ON un.id = e.unit_id
              WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
                ORDER BY e.occurred_at DESC LIMIT 500",
             []
@@ -212,9 +220,13 @@ final class EventService
     public function eventDetail(int $eventId): array
     {
         $event = $this->fetchOne(
-            "SELECT e.*, creator.full_name AS creator_name
+            "SELECT e.*, creator.full_name AS creator_name,
+                    r.name AS region_name, b.branch_name, un.name AS unit_name
              FROM events e
              INNER JOIN users creator ON creator.id = e.creator_user_id
+             LEFT JOIN regions r ON r.id = e.region_id
+             LEFT JOIN branches b ON b.id = e.branch_id
+             LEFT JOIN units un ON un.id = e.unit_id
              WHERE e.id = ? AND e.deleted_at IS NULL LIMIT 1",
             [$eventId]
         );
