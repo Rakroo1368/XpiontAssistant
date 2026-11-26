@@ -27,6 +27,9 @@ final class TaskDeadlineSnapshotService
                AND status IN ('active', 'awaiting_review')
                AND due_at IS NOT NULL
                AND due_at <= NOW()
+               AND NOT EXISTS (
+                    SELECT 1 FROM task_unanswered_snapshots s WHERE s.task_id = tasks.id
+               )
              ORDER BY due_at, id
              LIMIT ?
              FOR UPDATE"
