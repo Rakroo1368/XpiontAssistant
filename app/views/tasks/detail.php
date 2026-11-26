@@ -112,6 +112,59 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
+    <?php if ($detail['is_creator'] && $detail['snapshot'] && $detail['snapshot_items']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>ایجاد تسک پیگیری از فهرست نهایی پاسخ‌نداده‌ها</strong></div>
+        <div class="card-body">
+            <p class="text-muted">این فهرست در زمان <?= task_detail_h($detail['snapshot']['snapshot_at']) ?> تثبیت شده است و با پاسخ‌های دیرهنگام تغییر نمی‌کند.</p>
+            <form id="taskFollowUpForm">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="followUpTitle">عنوان تسک پیگیری</label>
+                        <input class="form-control" id="followUpTitle" name="title" maxlength="200" value="<?= task_detail_h('پیگیری: ' . $task['title']) ?>" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="followUpPriority">اولویت</label>
+                        <select class="form-select" id="followUpPriority" name="priority">
+                            <option value="important" selected>مهم</option>
+                            <option value="urgent">فوری</option>
+                            <option value="normal">عادی</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="followUpDue">مهلت جدید</label>
+                        <input class="form-control" type="datetime-local" id="followUpDue" name="due_at">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="followUpDescription">شرح پیگیری</label>
+                        <textarea class="form-control" id="followUpDescription" name="description" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>انتخاب</th><th>مخاطب نهایی</th><th>نوع</th><th>سمت</th><th>شعبه</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($detail['snapshot_items'] as $item): ?>
+                            <tr>
+                                <td><input class="form-check-input" type="checkbox" name="snapshot_item_ids[]" value="<?= (int)$item['id'] ?>" checked></td>
+                                <td><?= task_detail_h($item['recipient_name_snapshot'] ?: $item['recipient_branch_snapshot']) ?></td>
+                                <td><?= $item['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
+                                <td><?= task_detail_h($item['recipient_role_snapshot'] ?: '—') ?></td>
+                                <td><?= task_detail_h($item['recipient_branch_snapshot'] ?: '—') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <button class="btn btn-primary" type="submit">ساخت تسک پیگیری برای موارد انتخاب‌شده</button>
+                <span id="taskFollowUpMessage" class="text-muted ms-2" role="status"></span>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <?php if ($detail['can_close'] || $detail['can_delete']): ?>
     <div class="card shadow-sm">
         <div class="card-header bg-white"><strong>مدیریت تسک</strong></div>
@@ -165,6 +218,15 @@ foreach ($detail['recipients'] as $recipient) {
         responseForm.addEventListener('submit', event => {
             event.preventDefault();
             sendForm(responseForm, 'submit_response', document.getElementById('taskResponseMessage'));
+        });
+    }
+
+
+    const followUpForm = document.getElementById('taskFollowUpForm');
+    if (followUpForm) {
+        followUpForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(followUpForm, 'create_follow_up', document.getElementById('taskFollowUpMessage'), 'برای مخاطبان انتخاب‌شده یک تسک جدید ایجاد شود؟');
         });
     }
 
