@@ -158,6 +158,9 @@ final class EventService
 
     public function softDeleteEvent(int $eventId, string $reason): void
     {
+        if (!$this->scope->userRow($this->actorId)) {
+            throw new RuntimeException('حساب کاربری فعال برای حذف ایونت پیدا نشد.');
+        }
         $reason = trim($reason);
         if ($reason === '') {
             throw new InvalidArgumentException('برای حذف نرم ایونت، ثبت دلیل الزامی است.');
