@@ -109,7 +109,9 @@ foreach ($detail['recipients'] as $recipient) {
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                 <label for="taskResponseText" class="form-label">متن پاسخ</label>
-                <textarea class="form-control mb-3" id="taskResponseText" name="response_text" rows="5" maxlength="50000" required></textarea>
+                <textarea class="form-control mb-3" id="taskResponseText" name="response_text" rows="5" maxlength="50000"></textarea>
+                <label class="form-label" for="taskResponseFiles">فایل‌های گزارش (اختیاری)</label>
+                <input class="form-control mb-3" type="file" id="taskResponseFiles" name="attachments[]" multiple>
                 <button class="btn btn-primary" type="submit" id="taskResponseSubmit">ثبت پاسخ</button>
                 <span id="taskResponseMessage" class="text-muted ms-2" role="status"></span>
             </form>
