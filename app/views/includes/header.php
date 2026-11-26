@@ -228,6 +228,9 @@
                     <?php if (can(['view_contracts', 'manage_contracts'])): ?>
                     <li><a href="<?= BASE_URL ?>contracts"><i class="fa fa-file-signature"></i> <span>مدیریت قراردادها</span></a></li>
                     <?php endif ?>
+                    <?php if (can('view_tasks')): ?>
+                    <li><a href="<?= BASE_URL ?>tasks"><i class="fa fa-tasks"></i> <span>تسک‌ها و یادآوری‌ها</span></a></li>
+                    <?php endif ?>
                     <?php if (can(['voip_management', 'View_Calls_List'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-headset"></i> <span>مراکز تماس</span> <i
