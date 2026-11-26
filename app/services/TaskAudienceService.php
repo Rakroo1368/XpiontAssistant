@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/TaskScopeService.php';
+
+/**
+ * Resolves and validates task audiences on the server.
+ *
+ * Organizational tasks follow role ancestry, directional cross-unit grants,
+ * and the actor's geographic scope. Reminders deliberately use separate
+ * eligibility rules: self-only or colleagues sharing at least one branch.
+ */
+final class TaskAudienceService
+{
+    private mysqli $db;
+    private TaskScopeService $scope;
+    private int $actorId;
+
+    public function __construct(mysqli $db, ?int $actorId = null)
+    {
+        $this->db = $db;
+        $this->scope = new TaskScopeService($db, $actorId);
+        $this->actorId = $this->scope->actorId();
+    }
+
+    /**
+     * Active users who may be selected for the requested audience.
+     *
+     * $filters: role_ids, branch_ids, search.
+     */
+    public function eligibleUsers(string $taskKind = 'organizational', array $filters = []): array
+    {
+        $this->assertTaskKind($taskKind);
+
+        $roleIds = $this->normalizeIds($filters['role_ids'] ?? []);
+        $branchIds = $this->normalizeIds($filters['branch_ids'] ?? []);
+        $search = trim((string)($filters['search'] ?? ''));
+
+        $rows = fetch_all(
+            "SELECT u.id, u.full_name, u.role_id,
+                    r.role_name, r.role_slug, r.unit_id, r.parent_role_id,
+                    COALESCE(NULLIF(branch_list.branch_names, ''), 'بدون شعبه') AS branch_name
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id AND r.is_active = 1
+             LEFT JOIN (
+                 SELECT assigned.user_id,
+                        GROUP_CONCAT(DISTINCT b.branch_name ORDER BY b.branch_name SEPARATOR '، ') AS branch_names
+                 FROM (
+                     SELECT user_id, branch_id FROM user_branches
+                     UNION ALL
+                     SELECT id AS user_id, user_branch_id AS branch_id
+                     FROM users WHERE user_branch_id IS NOT NULL
+                 ) assigned
+                 INNER JOIN branches b ON b.id = assigned.branch_id AND b.is_active = 1
+                 GROUP BY assigned.user_id
+             ) branch_list ON branch_list.user_id = u.id
+             WHERE u.status = 1 AND u.deleted_at IS NULL
+             ORDER BY u.full_name, u.id"
+        ) ?: [];
+
+        $actor = $this->scope->userRow($this->actorId);
+        if (!$actor) {
+            return [];
+        }
+
+        $eligible = [];
+        foreach ($rows as $row) {
+            $userId = (int)$row['id'];
+            $candidateRoleId = (int)$row['role_id'];
+
+            if (!$this->isUserEligibleForKind($userId, $taskKind, $actor, $row)) {
+                continue;
+            }
+            if ($roleIds && !in_array($candidateRoleId, $roleIds, true)) {
+                continue;
+            }
+
+            if ($branchIds) {
+                $userBranchIds = $this->scope->branchIdsForUser($userId);
+                if (!array_intersect($branchIds, $userBranchIds)) {
+                    continue;
+                }
+            }
+
+            if ($search !== '') {
+                $haystack = mb_strtolower(
+                    (string)$row['full_name'] . ' ' .
+                    (string)$row['role_name'] . ' ' .
+                    (string)$row['branch_name'],
+                    'UTF-8'
+                );
+                if (mb_strpos($haystack, mb_strtolower($search, 'UTF-8')) === false) {
+                    continue;
+                }
+            }
+
+            $eligible[] = [
+                'id' => $userId,
+                'full_name' => (string)$row['full_name'],
+                'role_id' => $candidateRoleId,
+                'role_name' => (string)$row['role_name'],
+                'role_slug' => (string)$row['role_slug'],
+                'unit_id' => $row['unit_id'] === null ? null : (int)$row['unit_id'],
+                'branch_name' => (string)$row['branch_name'],
+                'branch_ids' => $this->scope->branchIdsForUser($userId),
+            ];
+        }
+
+        return $eligible;
+    }
+
+    /**
+     * Roles represented by at least one currently eligible person.
+     */
+    public function eligibleRoles(string $taskKind = 'organizational'): array
+    {
+        $users = $this->eligibleUsers($taskKind);
+        $roleIds = $this->normalizeIds(array_column($users, 'role_id'));
+        if (!$roleIds) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($roleIds), '?'));
+        return fetch_all(
+            "SELECT id, role_name, role_slug, unit_id, parent_role_id
+             FROM roles
+             WHERE is_active = 1 AND id IN ({$placeholders})
+             ORDER BY role_name",
+            $roleIds
+        ) ?: [];
+    }
+
+    /**
+     * Branches that contain at least one eligible organizational recipient.
+     * Branch recipients remain one shared recipient row per branch.
+     */
+    public function eligibleBranches(): array
+    {
+        $users = $this->eligibleUsers('organizational');
+        $branchIds = [];
+        foreach ($users as $user) {
+            $branchIds = array_merge($branchIds, $user['branch_ids']);
+        }
+        $branchIds = $this->normalizeIds($branchIds);
+        if (!$branchIds) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
+        return fetch_all(
+            "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
+             FROM branches b
+             LEFT JOIN regions r ON r.id = b.region_id
+             WHERE b.is_active = 1 AND b.id IN ({$placeholders})
+             ORDER BY r.name, b.branch_name",
+            $branchIds
+        ) ?: [];
+    }
+
+    /**
+     * Validate and expand a submitted audience.
+     *
+     * Supported selection modes:
+     * - all_people: all eligible individuals (optionally narrowed by role_ids)
+     * - individuals: explicitly selected user_ids
+     * - roles: all eligible people in role_ids when user_ids is empty;
+     *          otherwise only the selected user_ids in those roles
+     * - branches: explicitly selected branch_ids
+     * - reminders: self-only or same-branch colleagues
+     *
+     * Returns normalized individual_user_ids and branch_ids.
+     */
+    public function validateAudience(string $taskKind, array $selection): array
+    {
+        $this->assertTaskKind($taskKind);
+
+        $mode = (string)($selection['mode'] ?? '');
+        $roleIds = $this->normalizeIds($selection['role_ids'] ?? []);
+        $userIds = $this->normalizeIds($selection['user_ids'] ?? []);
+        $branchIds = $this->normalizeIds($selection['branch_ids'] ?? []);
+
+        if ($taskKind === 'personal_reminder') {
+            if ($branchIds || ($userIds && $userIds !== [$this->actorId]) || $roleIds) {
+                throw new InvalidArgumentException('یادآوری شخصی فقط برای خودتان قابل ثبت است.');
+            }
+            return [
+                'individual_user_ids' => [$this->actorId],
+                'branch_ids' => [],
+            ];
+        }
+
+        if ($taskKind === 'branch_reminder') {
+            if ($branchIds || $roleIds || !in_array($mode, ['reminders', 'individuals', 'all_people'], true)) {
+                throw new InvalidArgumentException('مخاطبان یادآوری هم‌شعبه‌ای باید از میان افراد همان شعبه انتخاب شوند.');
+            }
+
+            $eligible = $this->eligibleUsers('branch_reminder');
+            $eligibleIds = array_column($eligible, 'id');
+            if ($mode === 'all_people' || !$userIds) {
+                $userIds = $eligibleIds;
+            }
+            $this->assertIdsAllowed($userIds, $eligibleIds, 'یک یا چند نفر از مخاطبان انتخاب‌شده هم‌شعبه‌ای شما نیستند.');
+
+            return [
+                'individual_user_ids' => $userIds,
+                'branch_ids' => [],
+            ];
+        }
+
+        if ($mode === 'branches') {
+            if ($userIds || $roleIds) {
+                throw new InvalidArgumentException('در حالت انتخاب شعبه، انتخاب هم‌زمان افراد یا سمت‌ها مجاز نیست.');
+            }
+            $eligibleBranches = $this->eligibleBranches();
+            $eligibleBranchIds = array_map('intval', array_column($eligibleBranches, 'id'));
+            if (!$branchIds) {
+                throw new InvalidArgumentException('حداقل یک شعبه را انتخاب کنید.');
+            }
+            $this->assertIdsAllowed($branchIds, $eligibleBranchIds, 'یک یا چند شعبه خارج از محدوده مجاز شماست.');
+            return [
+                'individual_user_ids' => [],
+                'branch_ids' => $branchIds,
+            ];
+        }
+
+        if (!in_array($mode, ['all_people', 'individuals', 'roles'], true)) {
+            throw new InvalidArgumentException('روش انتخاب مخاطبان معتبر نیست.');
+        }
+        if ($branchIds) {
+            throw new InvalidArgumentException('برای تسک فردی، شناسه شعبه را در بخش مخاطبان شعبه‌ای ارسال کنید.');
+        }
+
+        $eligibleUsers = $this->eligibleUsers('organizational', [
+            'role_ids' => $roleIds,
+        ]);
+        $eligibleUserIds = array_map('intval', array_column($eligibleUsers, 'id'));
+
+        if ($mode === 'all_people') {
+            $userIds = $eligibleUserIds;
+        } elseif ($mode === 'roles' && !$userIds) {
+            if (!$roleIds) {
+                throw new InvalidArgumentException('برای انتخاب بر اساس سمت، حداقل یک سمت را انتخاب کنید.');
+            }
+            $userIds = $eligibleUserIds;
+        } else {
+            if (!$userIds) {
+                throw new InvalidArgumentException('حداقل یک مخاطب را انتخاب کنید.');
+            }
+            $this->assertIdsAllowed($userIds, $eligibleUserIds, 'یک یا چند مخاطب خارج از محدوده مجاز شماست.');
+        }
+
+        if (!$userIds) {
+            throw new InvalidArgumentException('برای این انتخاب، مخاطب واجد شرایطی پیدا نشد.');
+        }
+
+        return [
+            'individual_user_ids' => $userIds,
+            'branch_ids' => [],
+        ];
+    }
+
+    private function isUserEligibleForKind(int $userId, string $taskKind, array $actor, array $candidate): bool
+    {
+        if ($taskKind === 'personal_reminder') {
+            return $userId === $this->actorId;
+        }
+
+        if ($taskKind === 'branch_reminder') {
+            return $userId === $this->actorId || $this->scope->shareBranch($this->actorId, $userId);
+        }
+
+        if ($userId === $this->actorId) {
+            return false;
+        }
+
+        if ($this->scope->hasFullSystemScope()) {
+            return true;
+        }
+
+        if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) {
+            return false;
+        }
+
+        $sourceUnitId = (int)($actor['unit_id'] ?? 0);
+        $targetUnitId = (int)($candidate['unit_id'] ?? 0);
+        if ($sourceUnitId !== $targetUnitId) {
+            if ($sourceUnitId <= 0 || $targetUnitId <= 0 ||
+                !$this->scope->hasDirectedUnitGrant($sourceUnitId, $targetUnitId)) {
+                return false;
+            }
+        }
+
+        if ($this->scope->isBranchScopedUser($this->actorId)) {
+            return $this->scope->shareBranch($this->actorId, $userId);
+        }
+
+        return $this->scope->shareRegion($this->actorId, $userId);
+    }
+
+    private function assertIdsAllowed(array $requested, array $allowed, string $message): void
+    {
+        $allowed = $this->normalizeIds($allowed);
+        $invalid = array_diff($requested, $allowed);
+        if ($invalid) {
+            throw new InvalidArgumentException($message);
+        }
+    }
+
+    private function normalizeIds($values): array
+    {
+        if (!is_array($values)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($values as $value) {
+            if (filter_var($value, FILTER_VALIDATE_INT) === false) {
+                continue;
+            }
+            $id = (int)$value;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    private function assertTaskKind(string $taskKind): void
+    {
+        if (!in_array($taskKind, ['organizational', 'personal_reminder', 'branch_reminder'], true)) {
+            throw new InvalidArgumentException('نوع تسک معتبر نیست.');
+        }
+    }
+}
