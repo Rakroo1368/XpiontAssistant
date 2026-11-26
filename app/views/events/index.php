@@ -120,7 +120,7 @@ function event_h($value): string
                         <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
                         <td><?= event_h($event['event_type'] ?: '—') ?></td>
                         <td><?= event_h($event['occurred_at']) ?></td>
-                        <td><?= event_h($event['location_text'] ?: '—') ?></td>
+                        <td><?= event_h($event['branch_name'] ?: ($event['region_name'] ?: ($event['location_text'] ?: '—'))) ?></td>
                         <td><?= event_h($event['creator_name']) ?></td>
                     </tr>
                     <?php endforeach; ?>
