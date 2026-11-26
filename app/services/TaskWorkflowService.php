@@ -576,6 +576,14 @@ final class TaskWorkflowService
             "SELECT * FROM task_unanswered_snapshot_items WHERE snapshot_id = ? ORDER BY id",
             [(int)$snapshot['id']]
         ) : [];
+        $followups = $isCreator ? $this->fetchAll(
+            "SELECT t.id, t.title, t.status, t.created_at
+             FROM task_followups f
+             INNER JOIN tasks t ON t.id = f.followup_task_id
+             WHERE f.original_task_id = ? AND t.deleted_at IS NULL
+             ORDER BY f.created_at DESC",
+            [$taskId]
+        ) : [];
         $myRecipientIds = [];
         foreach ($recipients as $recipient) {
             if (empty($recipient['is_active'])) continue;
@@ -608,7 +616,9 @@ final class TaskWorkflowService
             'is_recipient' => $isRecipient,
             'can_respond' => $isRecipient && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_close' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
+            'can_edit' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_delete' => $isCreator,
+            'followups' => $followups,
             'snapshot' => $snapshot,
             'snapshot_items' => $snapshotItems,
             'read_only_observer' => !$isCreator && !$isRecipient,
