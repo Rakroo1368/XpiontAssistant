@@ -97,6 +97,13 @@ final class TaskController
         });
         $tasks = array_slice($tasks, 0, 300);
 
+        foreach ($tasks as &$visibleTask) {
+            if ((int)$visibleTask['creator_user_id'] !== $userId) {
+                $visibleTask['recipient_count'] = null;
+            }
+        }
+        unset($visibleTask);
+
         $canCreate = can('create_tasks');
         $csrf = csrf_token();
         $NAV = 'مدیریت تسک‌ها';
