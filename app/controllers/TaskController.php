@@ -268,7 +268,15 @@ final class TaskController
                     (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
                     (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
                 );
-                $responseId = $workflow->submitResponse((int)$taskId, (string)($_POST['response_text'] ?? ''), $hasFiles);
+                $recipientId = isset($_POST['recipient_id']) && $_POST['recipient_id'] !== ''
+                    ? (int)$_POST['recipient_id']
+                    : null;
+                $responseId = $workflow->submitResponse(
+                    (int)$taskId,
+                    (string)($_POST['response_text'] ?? ''),
+                    $hasFiles,
+                    $recipientId
+                );
                 $message = 'پاسخ شما ثبت شد.';
                 if ($hasFiles) {
                     require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
