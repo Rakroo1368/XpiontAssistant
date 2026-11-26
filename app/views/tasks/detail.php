@@ -349,6 +349,15 @@ foreach ($detail['recipients'] as $recipient) {
     <div class="card shadow-sm">
         <div class="card-header bg-white"><strong>مدیریت تسک</strong></div>
         <div class="card-body">
+            <?php if ($detail['can_reopen']): ?>
+            <form id="taskReopenForm" class="mb-3">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <label for="taskReopenReason" class="form-label">دلیل بازگشایی تسک (الزامی)</label>
+                <textarea class="form-control mb-2" id="taskReopenReason" name="reason" rows="2" maxlength="2000" required></textarea>
+                <button class="btn btn-warning" type="submit">بازگشایی تسک</button>
+            </form>
+            <?php endif; ?>
             <?php if ($detail['can_close']): ?>
             <form id="taskCloseForm" class="mb-3">
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
@@ -465,6 +474,14 @@ foreach ($detail['recipients'] as $recipient) {
         followUpForm.addEventListener('submit', event => {
             event.preventDefault();
             sendForm(followUpForm, 'create_follow_up', document.getElementById('taskFollowUpMessage'), 'برای مخاطبان انتخاب‌شده یک تسک جدید ایجاد شود؟');
+        });
+    }
+
+    const reopenForm = document.getElementById('taskReopenForm');
+    if (reopenForm) {
+        reopenForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(reopenForm, 'reopen_task', document.getElementById('taskManageMessage'), 'تسک بازگشایی شود؟ فهرست نهایی پاسخ‌نداده‌ها تغییر نخواهد کرد.');
         });
     }
 
