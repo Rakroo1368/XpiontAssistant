@@ -107,6 +107,14 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->reports();
         break;
+    case 'tasks/unit-permissions':
+        require_once BASE_PATH . '/app/controllers/TaskUnitPermissionController.php';
+        (new TaskUnitPermissionController($mysqli))->index();
+        break;
+    case 'tasks/unit-permissions/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/TaskUnitPermissionController.php';
+        (new TaskUnitPermissionController($mysqli))->ajaxHandler();
+        break;
     case 'tasks/ajax-handler':
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->ajaxHandler();
