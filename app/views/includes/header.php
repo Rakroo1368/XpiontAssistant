@@ -234,6 +234,9 @@
                     <?php if (can('view_task_reports')): ?>
                     <li><a href="<?= BASE_URL ?>tasks/reports"><i class="fa fa-chart-bar"></i> <span>گزارش تسک‌ها</span></a></li>
                     <?php endif ?>
+                    <?php if (can('manage_task_unit_permissions')): ?>
+                    <li><a href="<?= BASE_URL ?>tasks/unit-permissions"><i class="fa fa-exchange-alt"></i> <span>مجوزهای بین‌واحدی تسک</span></a></li>
+                    <?php endif ?>
                     <?php if (can('view_events')): ?>
                     <li><a href="<?= BASE_URL ?>events"><i class="fa fa-calendar-check"></i> <span>ایونت‌های کاری</span></a></li>
                     <?php endif ?>
