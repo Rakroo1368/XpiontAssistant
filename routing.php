@@ -94,6 +94,15 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContactBankController.php';
         (new ContactBankController($mysqli))->ajaxHandler();
         break;
+
+    case 'tasks':
+        require_once BASE_PATH . '/app/controllers/TaskController.php';
+        (new TaskController($mysqli))->index();
+        break;
+    case 'tasks/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/TaskController.php';
+        (new TaskController($mysqli))->ajaxHandler();
+        break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->index('send');
