@@ -115,6 +115,13 @@ final class TaskController
         try {
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
+            require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+            $attachmentService = new WorkAttachmentService($this->db);
+            $taskAttachments = $attachmentService->listForOwner('task', (int)$taskId);
+            $responseAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
+            }
             $user_info = current_user();
             $csrf = csrf_token();
             $NAV = 'جزئیات تسک';
@@ -197,8 +204,22 @@ final class TaskController
             }
 
             if ($operation === 'submit_response') {
-                $responseId = $workflow->submitResponse((int)$taskId, (string)($_POST['response_text'] ?? ''));
-                json_response(['success' => true, 'response_id' => $responseId, 'message' => 'پاسخ شما ثبت شد.']);
+                $hasFiles = isset($_FILES['attachments']) && (
+                    (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
+                    (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
+                );
+                $responseId = $workflow->submitResponse((int)$taskId, (string)($_POST['response_text'] ?? ''), $hasFiles);
+                $message = 'پاسخ شما ثبت شد.';
+                if ($hasFiles) {
+                    require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+                    try {
+                        (new WorkAttachmentService($this->db))->uploadMany('task_response', $responseId, $_FILES['attachments']);
+                    } catch (Throwable $uploadError) {
+                        error_log('[TaskController attachment] ' . $uploadError->getMessage());
+                        $message = 'پاسخ ثبت شد، اما بارگذاری یک یا چند فایل ناموفق بود: ' . $uploadError->getMessage();
+                    }
+                }
+                json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
             }
 
             if ($operation === 'create_follow_up') {
