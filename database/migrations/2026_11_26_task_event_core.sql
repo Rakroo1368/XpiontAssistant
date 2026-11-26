@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS task_recipients (
     KEY idx_task_recipient_user_status (recipient_user_id, response_status, execution_status),
     KEY idx_task_recipient_branch_status (recipient_branch_id, response_status, execution_status),
     KEY idx_task_recipient_task_status (task_id, response_status, execution_status),
+    CONSTRAINT chk_task_recipient_target CHECK (
+        (recipient_type = 'individual' AND recipient_user_id IS NOT NULL AND recipient_branch_id IS NULL)
+        OR
+        (recipient_type = 'branch' AND recipient_branch_id IS NOT NULL AND recipient_user_id IS NULL)
+    ),
     CONSTRAINT fk_task_recipients_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_recipients_user FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_recipients_branch FOREIGN KEY (recipient_branch_id) REFERENCES branches(id) ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -243,6 +248,13 @@ CREATE TABLE IF NOT EXISTS task_unanswered_snapshot_items (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_task_unanswered_items_snapshot (snapshot_id),
+    UNIQUE KEY uq_task_unanswered_item_user (snapshot_id, recipient_user_id),
+    UNIQUE KEY uq_task_unanswered_item_branch (snapshot_id, recipient_branch_id),
+    CONSTRAINT chk_task_unanswered_item_target CHECK (
+        (recipient_type = 'individual' AND recipient_user_id IS NOT NULL AND recipient_branch_id IS NULL)
+        OR
+        (recipient_type = 'branch' AND recipient_branch_id IS NOT NULL AND recipient_user_id IS NULL)
+    ),
     CONSTRAINT fk_task_unanswered_items_snapshot FOREIGN KEY (snapshot_id) REFERENCES task_unanswered_snapshots(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_unanswered_items_user FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_unanswered_items_branch FOREIGN KEY (recipient_branch_id) REFERENCES branches(id) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -268,6 +280,7 @@ CREATE TABLE IF NOT EXISTS task_notifications (
     KEY idx_task_notifications_user_read (recipient_user_id, read_at, created_at),
     KEY idx_task_notifications_task (task_id),
     KEY idx_task_notifications_event (event_id),
+    CONSTRAINT chk_task_notification_parent CHECK (task_id IS NOT NULL OR event_id IS NOT NULL),
     CONSTRAINT fk_task_notifications_user FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_notifications_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_notifications_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE RESTRICT ON UPDATE CASCADE
