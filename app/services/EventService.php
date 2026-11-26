@@ -198,7 +198,7 @@ final class EventService
         );
 
         $seen = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $rows), true);
-        $linked = $this->fetchAll(
+        $linked = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT DISTINCT e.*, creator.full_name AS creator_name,
                     r.name AS region_name, b.branch_name, un.name AS unit_name,
                     t.id AS linked_task_id, t.creator_user_id AS linked_task_creator_id,
@@ -259,7 +259,7 @@ final class EventService
             [$eventId, $this->actorId]
         );
 
-        $linkedTasks = $this->fetchAll(
+        $linkedTasks = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT t.id, t.title, t.status, t.creator_user_id, t.hierarchy_visibility
              FROM event_tasks et
              INNER JOIN tasks t ON t.id = et.task_id
@@ -424,6 +424,7 @@ final class EventService
 
     public function eligibleTasks(): array
     {
+        if (!function_exists('can') || !can('view_tasks')) return [];
         $rows = $this->fetchAll(
             "SELECT id, title, status, creator_user_id, hierarchy_visibility
              FROM tasks
@@ -548,6 +549,9 @@ final class EventService
             $allowedParticipants[] = $participantId;
         }
 
+        if ($taskIds && (!function_exists('can') || !can('view_tasks'))) {
+            throw new InvalidArgumentException('برای اتصال ایونت به تسک، مجوز مشاهده تسک‌ها لازم است.');
+        }
         foreach ($taskIds as $taskId) {
             $this->taskWorkflow->taskForActor($taskId);
         }
