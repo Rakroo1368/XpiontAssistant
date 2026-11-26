@@ -97,13 +97,14 @@ final class TaskEditService
                     array_map('intval', array_column($this->audience->eligibleBranches(), 'id')),
                     true
                 );
+                $requestedMode = (string)($selection['mode'] ?? 'individuals');
                 foreach ($currentRecipients as $existingRecipient) {
-                    if ($existingRecipient['recipient_type'] === 'individual') {
-                        $existingUserId = (int)$existingRecipient['recipient_user_id'];
-                        if (!isset($eligibleUsers[$existingUserId])) $desiredUsers[] = $existingUserId;
-                    } else {
+                    if ($requestedMode === 'branches' && $existingRecipient['recipient_type'] === 'branch') {
                         $existingBranchId = (int)$existingRecipient['recipient_branch_id'];
                         if (!isset($eligibleBranches[$existingBranchId])) $desiredBranches[] = $existingBranchId;
+                    } elseif ($requestedMode !== 'branches' && $existingRecipient['recipient_type'] === 'individual') {
+                        $existingUserId = (int)$existingRecipient['recipient_user_id'];
+                        if (!isset($eligibleUsers[$existingUserId])) $desiredUsers[] = $existingUserId;
                     }
                 }
                 $desiredUsers = array_values(array_unique($desiredUsers));
