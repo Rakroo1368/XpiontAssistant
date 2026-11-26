@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-23 19:32:14
+-- Generated: 2026-11-26 17:16:23
 -- No data rows are exported.
 
 
@@ -536,6 +536,268 @@ CREATE TABLE `clicks` (
 
 
 -- ========================================
+-- Object: contracts
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contracts` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `organization_name` varchar(190) NOT NULL,
+  `contract_type` varchar(20) NOT NULL DEFAULT 'national',
+  `region_id` int(11) DEFAULT NULL,
+  `visit_address` text DEFAULT NULL,
+  `staff_count` int(10) unsigned DEFAULT NULL,
+  `has_showroom` tinyint(1) NOT NULL DEFAULT 0,
+  `status` varchar(50) NOT NULL DEFAULT 'no_action',
+  `contract_terms` longtext DEFAULT NULL,
+  `purchase_process` longtext DEFAULT NULL,
+  `start_date` date DEFAULT NULL,
+  `end_date` date DEFAULT NULL,
+  `created_by` int(11) DEFAULT NULL,
+  `updated_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_contracts_organization_name` (`organization_name`),
+  KEY `idx_contracts_status` (`status`),
+  KEY `idx_contracts_end_date` (`end_date`),
+  KEY `fk_contracts_created_by` (`created_by`),
+  KEY `fk_contracts_updated_by` (`updated_by`),
+  KEY `idx_contracts_type_region` (`contract_type`,`region_id`),
+  KEY `fk_contracts_region` (`region_id`),
+  CONSTRAINT `fk_contracts_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_contracts_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_contracts_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- organization_name | varchar(190) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
+-- contract_type | varchar(20) | Nullable=NO | Key=MUL | Default='\'national\'' | Extra= | Comment=
+-- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- visit_address | text | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- staff_count | int(10) unsigned | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- has_showroom | tinyint(1) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- status | varchar(50) | Nullable=NO | Key=MUL | Default='\'no_action\'' | Extra= | Comment=
+-- contract_terms | longtext | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- purchase_process | longtext | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- start_date | date | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- end_date | date | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- created_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- updated_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+-- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+
+-- Indexes:
+-- fk_contracts_created_by | created_by | Unique=NO | Sequence=1
+-- fk_contracts_region | region_id | Unique=NO | Sequence=1
+-- fk_contracts_updated_by | updated_by | Unique=NO | Sequence=1
+-- idx_contracts_end_date | end_date | Unique=NO | Sequence=1
+-- idx_contracts_status | status | Unique=NO | Sequence=1
+-- idx_contracts_type_region | contract_type | Unique=NO | Sequence=1
+-- idx_contracts_type_region | region_id | Unique=NO | Sequence=2
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_contracts_organization_name | organization_name | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- created_by -> users -> id | Constraint=fk_contracts_created_by
+-- region_id -> regions -> id | Constraint=fk_contracts_region
+-- updated_by -> users -> id | Constraint=fk_contracts_updated_by
+
+
+-- ========================================
+-- Object: contract_comments
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_comments` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `comment_text` text NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_contract_comments_contract` (`contract_id`),
+  KEY `fk_contract_comments_user` (`user_id`),
+  CONSTRAINT `fk_contract_comments_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_contract_comments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- user_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- comment_text | text | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- fk_contract_comments_user | user_id | Unique=NO | Sequence=1
+-- idx_contract_comments_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_comments_contract
+-- user_id -> users -> id | Constraint=fk_contract_comments_user
+
+
+-- ========================================
+-- Object: contract_contacts
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_contacts` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `contact_role` varchar(120) NOT NULL,
+  `full_name` varchar(150) DEFAULT NULL,
+  `phone` varchar(50) DEFAULT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_contract_contacts_contract` (`contract_id`),
+  CONSTRAINT `fk_contract_contacts_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- contact_role | varchar(120) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- full_name | varchar(150) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- phone | varchar(50) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- sort_order | int(11) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_contract_contacts_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_contacts_contract
+
+
+-- ========================================
+-- Object: contract_followups
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_followups` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `visit_date` date DEFAULT NULL,
+  `report` text NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_contract_followups_contract` (`contract_id`),
+  KEY `fk_contract_followups_user` (`user_id`),
+  CONSTRAINT `fk_contract_followups_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_contract_followups_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- user_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- visit_date | date | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- report | text | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- fk_contract_followups_user | user_id | Unique=NO | Sequence=1
+-- idx_contract_followups_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_followups_contract
+-- user_id -> users -> id | Constraint=fk_contract_followups_user
+
+
+-- ========================================
+-- Object: contract_photos
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_photos` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `file_path` varchar(500) NOT NULL,
+  `original_name` varchar(255) DEFAULT NULL,
+  `mime_type` varchar(100) NOT NULL,
+  `file_size` int(10) unsigned NOT NULL DEFAULT 0,
+  `uploaded_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_contract_photos_contract` (`contract_id`),
+  KEY `fk_contract_photos_user` (`uploaded_by`),
+  CONSTRAINT `fk_contract_photos_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_contract_photos_user` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- file_path | varchar(500) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- original_name | varchar(255) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- mime_type | varchar(100) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- file_size | int(10) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- uploaded_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- fk_contract_photos_user | uploaded_by | Unique=NO | Sequence=1
+-- idx_contract_photos_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_photos_contract
+-- uploaded_by -> users -> id | Constraint=fk_contract_photos_user
+
+
+-- ========================================
+-- Object: contract_renewals
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_renewals` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `renewal_no` int(10) unsigned NOT NULL,
+  `snapshot_json` longtext NOT NULL,
+  `old_start_date` date DEFAULT NULL,
+  `old_end_date` date DEFAULT NULL,
+  `new_start_date` date NOT NULL,
+  `new_end_date` date NOT NULL,
+  `change_summary` text DEFAULT NULL,
+  `renewed_by` int(11) DEFAULT NULL,
+  `renewed_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_contract_renewal_no` (`contract_id`,`renewal_no`),
+  KEY `idx_contract_renewals_contract` (`contract_id`),
+  KEY `fk_contract_renewals_user` (`renewed_by`),
+  CONSTRAINT `fk_contract_renewals_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_contract_renewals_user` FOREIGN KEY (`renewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- renewal_no | int(10) unsigned | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- snapshot_json | longtext | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- old_start_date | date | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- old_end_date | date | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- new_start_date | date | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- new_end_date | date | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- change_summary | text | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- renewed_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- renewed_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- fk_contract_renewals_user | renewed_by | Unique=NO | Sequence=1
+-- idx_contract_renewals_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_contract_renewal_no | contract_id | Unique=YES | Sequence=1
+-- uq_contract_renewal_no | renewal_no | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_renewals_contract
+-- renewed_by -> users -> id | Constraint=fk_contract_renewals_user
+
+
+-- ========================================
 -- Object: customers_tb
 -- Type: BASE TABLE
 -- ========================================
@@ -687,7 +949,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1288 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1393 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -878,7 +1140,7 @@ CREATE TABLE `permissions` (
   `permissions_module` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `permissions_slug` (`permissions_slug`)
-) ENGINE=InnoDB AUTO_INCREMENT=64 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=68 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1134,7 +1396,7 @@ CREATE TABLE `roles` (
   KEY `fk_role_parent` (`parent_role_id`),
   CONSTRAINT `fk_role_parent` FOREIGN KEY (`parent_role_id`) REFERENCES `roles` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_role_unit` FOREIGN KEY (`unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=45 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=48 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1428,7 +1690,7 @@ CREATE TABLE `sms_bulk_numbers` (
   CONSTRAINT `fk_sms_bulk_numbers_master_org` FOREIGN KEY (`master_organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_organization` FOREIGN KEY (`organization_id`) REFERENCES `sms_bulk_organizations` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=332 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=333 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2068,7 +2330,7 @@ CREATE TABLE `users` (
   UNIQUE KEY `username` (`username`),
   KEY `fk_user_branch` (`user_branch_id`),
   KEY `fk_user_role` (`role_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=86 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=89 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2111,6 +2373,41 @@ CREATE TABLE `user_branches` (
 -- PRIMARY | branch_id | Unique=YES | Sequence=2
 
 -- Foreign Keys:
+
+
+-- ========================================
+-- Object: user_contracts
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `user_contracts` (
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `granted_by` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`contract_id`,`user_id`),
+  KEY `idx_user_contracts_user` (`user_id`),
+  KEY `idx_user_contracts_granted_by` (`granted_by`),
+  CONSTRAINT `fk_user_contracts_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_user_contracts_granted_by` FOREIGN KEY (`granted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_user_contracts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- user_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- granted_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- created_at | timestamp | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_user_contracts_granted_by | granted_by | Unique=NO | Sequence=1
+-- idx_user_contracts_user | user_id | Unique=NO | Sequence=1
+-- PRIMARY | contract_id | Unique=YES | Sequence=1
+-- PRIMARY | user_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_user_contracts_contract
+-- granted_by -> users -> id | Constraint=fk_user_contracts_granted_by
+-- user_id -> users -> id | Constraint=fk_user_contracts_user
 
 
 -- ========================================
