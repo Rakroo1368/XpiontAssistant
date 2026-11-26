@@ -63,6 +63,31 @@ if (!empty($event['occurred_at'])) {
         </div>
     </div>
 
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>پیوست‌های ایونت</strong></div>
+        <div class="card-body">
+            <?php if ($eventAttachments): ?>
+                <ul>
+                    <?php foreach ($eventAttachments as $attachment): ?>
+                        <li><a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$attachment['id'] ?>"><?= event_detail_h($attachment['original_name']) ?></a> <small class="text-muted">(<?= number_format((int)$attachment['file_size']) ?> بایت)</small></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <div class="text-muted mb-2">فایلی به ایونت پیوست نشده است.</div>
+            <?php endif; ?>
+            <?php if ($detail['is_creator']): ?>
+            <form class="eventAttachmentUpload" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf_token" value="<?= event_detail_h($csrf) ?>">
+                <input type="hidden" name="owner_type" value="event">
+                <input type="hidden" name="owner_id" value="<?= (int)$event['id'] ?>">
+                <input class="form-control mb-2" type="file" name="attachments[]" multiple>
+                <button class="btn btn-outline-primary btn-sm" type="submit">بارگذاری فایل</button>
+                <span class="text-muted ms-2 uploadMessage" role="status"></span>
+            </form>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <?php if ($detail['can_edit']): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>ویرایش ایونت</strong></div>
@@ -180,6 +205,28 @@ if (!empty($event['occurred_at'])) {
             button.disabled = false;
         }
     }
+
+
+    document.querySelectorAll('.eventAttachmentUpload').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const message = form.querySelector('.uploadMessage');
+            button.disabled = true;
+            try {
+                const response = await fetch('/work-attachments/upload', {
+                    method: 'POST', body: new FormData(form), credentials: 'same-origin'
+                });
+                const result = await response.json();
+                if (!result.success) throw new Error(result.message || 'بارگذاری فایل انجام نشد.');
+                message.textContent = result.message;
+                window.location.reload();
+            } catch (error) {
+                message.textContent = error.message;
+                button.disabled = false;
+            }
+        });
+    });
 
     const edit = document.getElementById('eventEditForm');
     if (edit) edit.addEventListener('submit', event => {
