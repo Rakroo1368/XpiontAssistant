@@ -96,6 +96,12 @@ $statusLabels = [
                         <label class="form-label" for="taskBranches">شعبه‌ها</label>
                         <select class="form-select" id="taskBranches" name="audience[branch_ids][]" multiple size="6"></select>
                     </div>
+                    <div class="col-md-4 d-none" id="reminderAllWrap">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" value="1" id="reminderAllPeople">
+                            <label class="form-check-label" for="reminderAllPeople">ارسال یادآوری به همه هم‌شعبه‌ای‌های واجد شرایط</label>
+                        </div>
+                    </div>
                     <div class="col-md-4 d-none" id="taskBranchPolicyWrap">
                         <label class="form-label" for="taskBranchPolicy">چه کسی از طرف شعبه پاسخ دهد؟</label>
                         <select class="form-select" id="taskBranchPolicy" name="branch_response_policy">
@@ -172,6 +178,8 @@ $statusLabels = [
     const usersWrap = document.getElementById('taskUsersWrap');
     const branchesWrap = document.getElementById('taskBranchesWrap');
     const branchPolicyWrap = document.getElementById('taskBranchPolicyWrap');
+    const reminderAllWrap = document.getElementById('reminderAllWrap');
+    const reminderAllPeople = document.getElementById('reminderAllPeople');
     const hierarchyWrap = document.getElementById('taskHierarchyWrap');
     const modeWrap = document.getElementById('taskAudienceModeWrap');
     const roles = document.getElementById('taskRoles');
@@ -200,6 +208,9 @@ $statusLabels = [
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
+        const branchReminder = taskKind === 'branch_reminder';
+        reminderAllWrap.classList.toggle('d-none', !branchReminder);
+        if (!branchReminder) reminderAllPeople.checked = false;
         modeWrap.classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
         branchPolicyWrap.classList.toggle('d-none', mode.value !== 'branches' || reminder);
@@ -211,7 +222,7 @@ $statusLabels = [
 
         const currentMode = mode.value;
         rolesWrap.classList.toggle('d-none', currentMode !== 'roles');
-        usersWrap.classList.toggle('d-none', currentMode === 'all_people' || currentMode === 'branches');
+        usersWrap.classList.toggle('d-none', currentMode === 'all_people' || currentMode === 'branches' || (branchReminder && reminderAllPeople.checked));
         branchesWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchPolicyWrap.classList.toggle('d-none', currentMode !== 'branches');
 
@@ -245,6 +256,7 @@ $statusLabels = [
 
     kind.addEventListener('change', loadAudience);
     mode.addEventListener('change', loadAudience);
+    reminderAllPeople.addEventListener('change', loadAudience);
     roles.addEventListener('change', async () => {
         if (mode.value !== 'roles') return;
         users.innerHTML = '';
@@ -261,8 +273,8 @@ $statusLabels = [
         submit.disabled = true;
         const body = new FormData(form);
         body.append('operation', 'create_task');
-        body.set('audience[mode]', mode.value);
-        if (mode.value === 'all_people' || mode.value === 'roles') {
+        body.set('audience[mode]', kind.value === 'branch_reminder' && reminderAllPeople.checked ? 'all_people' : mode.value);
+        if (mode.value === 'all_people' || mode.value === 'roles' || (kind.value === 'branch_reminder' && reminderAllPeople.checked)) {
             body.delete('audience[user_ids][]');
         }
         if (mode.value !== 'roles') body.delete('audience[role_ids][]');
