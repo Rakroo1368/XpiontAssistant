@@ -143,17 +143,26 @@ final class TaskEditService
                                 ) branch_members
                              )
                                AND recipient_user_id NOT IN (
-                                   SELECT active_individual.recipient_user_id
+                                   SELECT remaining.user_id
                                    FROM (
-                                       SELECT recipient_user_id
+                                       SELECT recipient_user_id AS user_id
                                        FROM task_recipients
                                        WHERE task_id = ? AND is_active = 1
                                          AND recipient_type = 'individual'
-                                   ) active_individual
+                                       UNION
+                                       SELECT DISTINCT u2.id AS user_id
+                                       FROM task_recipients tr2
+                                       INNER JOIN users u2 ON u2.status = 1 AND u2.deleted_at IS NULL
+                                       LEFT JOIN user_branches ub2 ON ub2.user_id = u2.id
+                                       WHERE tr2.task_id = ? AND tr2.is_active = 1
+                                         AND tr2.recipient_type = 'branch'
+                                         AND (u2.user_branch_id = tr2.recipient_branch_id
+                                              OR ub2.branch_id = tr2.recipient_branch_id)
+                                   ) remaining
                                )
                                AND status = 'pending'",
-                            'iiii',
-                            [$taskId, (int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id'], $taskId]
+                            'iiiii',
+                            [$taskId, (int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id'], $taskId, $taskId]
                         );
                     }
                 }
