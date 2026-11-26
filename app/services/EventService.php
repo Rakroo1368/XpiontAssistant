@@ -109,8 +109,27 @@ final class EventService
                 $this->fetchAll("SELECT task_id FROM event_tasks WHERE event_id = ?", [$eventId]),
                 'task_id'
             ));
+            $removedParticipants = array_diff($before['participant_user_ids'], $data['participant_user_ids']);
+            $addedParticipants = array_diff($data['participant_user_ids'], $before['participant_user_ids']);
+            foreach ($removedParticipants as $removedUserId) {
+                $this->execute(
+                    "UPDATE task_notifications SET status = 'cancelled'
+                     WHERE event_id = ? AND recipient_user_id = ? AND status = 'pending'",
+                    'ii',
+                    [$eventId, (int)$removedUserId]
+                );
+            }
             $this->syncParticipants($eventId, $data['participant_user_ids']);
             $this->syncTasks($eventId, $data['task_ids']);
+            foreach ($addedParticipants as $addedUserId) {
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, event_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, 'event_updated', ?, 'شما به‌عنوان فرد مرتبط با یک ایونت کاری اضافه شده‌اید.', NOW(), 'pending')",
+                    'iis',
+                    [(int)$addedUserId, $eventId, $data['title']]
+                );
+            }
             $this->writeHistory($eventId, 'updated', $before, $data);
             $this->db->commit();
         } catch (Throwable $e) {
