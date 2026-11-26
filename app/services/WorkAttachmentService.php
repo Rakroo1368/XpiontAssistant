@@ -217,6 +217,7 @@ final class WorkAttachmentService
 
     private function assertUploadAccess(string $ownerType, int $ownerId): void
     {
+        $this->assertOwnerPermission($ownerType);
         if ($ownerId <= 0) throw new InvalidArgumentException('شناسه مالک فایل معتبر نیست.');
         if ($ownerType === 'task') {
             $task = $this->tasks->taskForActor($ownerId);
@@ -251,6 +252,7 @@ final class WorkAttachmentService
 
     private function assertViewAccess(string $ownerType, int $ownerId): void
     {
+        $this->assertOwnerPermission($ownerType);
         if ($ownerType === 'task') {
             $detail = $this->tasks->taskDetail($ownerId);
             if (!empty($detail['read_only_observer'])) {
@@ -293,6 +295,23 @@ final class WorkAttachmentService
                 && in_array((int)$recipient['recipient_branch_id'], (new TaskScopeService($this->db, $this->actorId))->branchIdsForUser($this->actorId), true)) return;
 
             throw new RuntimeException('شما اجازه مشاهده پیوست این پاسخ را ندارید.');
+        }
+        throw new InvalidArgumentException('نوع مالک فایل معتبر نیست.');
+    }
+
+    private function assertOwnerPermission(string $ownerType): void
+    {
+        if (in_array($ownerType, ['task', 'task_response'], true)) {
+            if (!function_exists('can') || !can('view_tasks')) {
+                throw new RuntimeException('مجوز مشاهده تسک‌ها برای دسترسی به پیوست لازم است.');
+            }
+            return;
+        }
+        if ($ownerType === 'event') {
+            if (!function_exists('can') || !can('view_events')) {
+                throw new RuntimeException('مجوز مشاهده ایونت‌ها برای دسترسی به پیوست لازم است.');
+            }
+            return;
         }
         throw new InvalidArgumentException('نوع مالک فایل معتبر نیست.');
     }
