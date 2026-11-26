@@ -55,13 +55,6 @@ final class TaskEditService
             }
 
             $selection = is_array($input['audience'] ?? null) ? $input['audience'] : [];
-            $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
-            $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
-            $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
-            $desiredKeys = [];
-            foreach ($desiredUsers as $id) $desiredKeys['individual:' . $id] = ['type' => 'individual', 'id' => $id];
-            foreach ($desiredBranches as $id) $desiredKeys['branch:' . $id] = ['type' => 'branch', 'id' => $id];
-
             $snapshot = $this->fetchOne(
                 "SELECT id FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
                 [$taskId]
@@ -77,6 +70,24 @@ final class TaskEditService
                     : 'branch:' . (int)$recipient['recipient_branch_id'];
                 $currentKeys[$key] = true;
             }
+
+            if ($snapshot) {
+                // A finalized snapshot freezes audience membership. Compare the
+                // submitted IDs to the exact current assignment without re-running
+                // eligibility rules that may have changed since the snapshot.
+                $rawUsers = is_array($selection['user_ids'] ?? null) ? $selection['user_ids'] : [];
+                $rawBranches = is_array($selection['branch_ids'] ?? null) ? $selection['branch_ids'] : [];
+                $desiredUsers = array_values(array_unique(array_filter(array_map('intval', $rawUsers), static fn($id) => $id > 0)));
+                $desiredBranches = array_values(array_unique(array_filter(array_map('intval', $rawBranches), static fn($id) => $id > 0)));
+            } else {
+                $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
+                $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
+                $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
+            }
+
+            $desiredKeys = [];
+            foreach ($desiredUsers as $id) $desiredKeys['individual:' . $id] = ['type' => 'individual', 'id' => $id];
+            foreach ($desiredBranches as $id) $desiredKeys['branch:' . $id] = ['type' => 'branch', 'id' => $id];
 
             $audienceChanged = array_diff_key($desiredKeys, $currentKeys) || array_diff_key($currentKeys, $desiredKeys);
             $dueChanged = (string)($task['due_at'] ?? '') !== (string)($dueAt ?? '');
