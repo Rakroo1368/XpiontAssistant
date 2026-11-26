@@ -39,7 +39,7 @@ final class TaskAudienceService
 
         $rows = fetch_all(
             "SELECT u.id, u.full_name, u.role_id,
-                    r.role_name, r.role_slug, r.unit_id, r.parent_role_id,
+                    r.unit_id, r.parent_role_id,
                     COALESCE(NULLIF(branch_list.branch_names, ''), 'بدون شعبه') AS branch_name,
                     COALESCE(r.role_name, 'بدون سمت') AS role_name,
                     COALESCE(r.role_slug, '') AS role_slug
