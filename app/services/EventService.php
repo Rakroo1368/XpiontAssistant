@@ -467,7 +467,7 @@ final class EventService
         }
 
         if ($regionId !== null) {
-            if ($branchScoped && $branchId === null) {
+            if ($branchScoped && !$fullScope && $branchId === null) {
                 throw new InvalidArgumentException('کاربر با محدوده شعبه‌ای باید شعبه را انتخاب کند؛ انتخاب منطقه به‌تنهایی مجاز نیست.');
             }
             $region = $this->fetchOne(
