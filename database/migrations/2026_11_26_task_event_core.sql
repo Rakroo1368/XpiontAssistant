@@ -340,3 +340,18 @@ CREATE TABLE IF NOT EXISTS task_followups (
     CONSTRAINT fk_task_followups_snapshot FOREIGN KEY (snapshot_id) REFERENCES task_unanswered_snapshots(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_followups_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS task_unit_permission_history (
+    id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    task_unit_permission_id INT(11) NOT NULL,
+    actor_user_id INT(11) NOT NULL,
+    action ENUM('granted','reactivated','revoked') NOT NULL,
+    before_data LONGTEXT DEFAULT NULL,
+    after_data LONGTEXT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_task_unit_permission_history_permission (task_unit_permission_id, created_at),
+    KEY idx_task_unit_permission_history_actor (actor_user_id, created_at),
+    CONSTRAINT fk_task_unit_permission_history_permission FOREIGN KEY (task_unit_permission_id) REFERENCES task_unit_permissions(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_unit_permission_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
