@@ -152,7 +152,7 @@ $statusLabels = [
                 <?php else: ?>
                     <?php foreach ($tasks as $task): ?>
                     <tr>
-                        <td><?= task_h($task['title']) ?></td>
+                        <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_h($task['title']) ?></a></td>
                         <td><?= task_h($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_h($task['creator_name']) ?></td>
                         <td><?= task_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></td>
