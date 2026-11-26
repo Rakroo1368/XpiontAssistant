@@ -121,6 +121,19 @@ final class EventService
             }
             $this->syncParticipants($eventId, $data['participant_user_ids']);
             if (function_exists('can') && can('view_tasks')) {
+                $preservedHiddenTaskIds = [];
+                foreach ($before['task_ids'] as $oldTaskId) {
+                    try {
+                        $this->taskWorkflow->taskForActor((int)$oldTaskId);
+                    } catch (Throwable $ignored) {
+                        $preservedHiddenTaskIds[] = (int)$oldTaskId;
+                    }
+                }
+                // Do not silently unlink old tasks whose access has since been revoked.
+                $data['task_ids'] = array_values(array_unique(array_merge(
+                    $data['task_ids'],
+                    $preservedHiddenTaskIds
+                )));
                 $this->syncTasks($eventId, $data['task_ids']);
             } else {
                 // Preserve hidden task links when the editor lacks task-view permission.
