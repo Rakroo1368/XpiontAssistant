@@ -21,6 +21,8 @@ jobs:
           find app/services -maxdepth 1 -type f \( -name 'Task*.php' -o -name 'Event*.php' \) -print0 | xargs -0 -n1 php -l
           php -l app/controllers/TaskController.php
           php -l app/controllers/EventController.php
+          php -l app/controllers/WorkAttachmentController.php
+          php -l app/services/WorkAttachmentService.php
           php -l app/views/tasks/index.php
           php -l app/views/tasks/detail.php
           php -l app/views/events/index.php
