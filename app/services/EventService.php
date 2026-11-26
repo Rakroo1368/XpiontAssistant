@@ -202,7 +202,7 @@ final class EventService
                 'creator_user_id' => $row['linked_task_creator_id'],
                 'hierarchy_visibility' => $row['hierarchy_visibility'],
             ];
-            if (!isset($seen[(int)$row['id']]) && $this->scope->canObserveTask($task)) {
+            if (!isset($seen[(int)$row['id']]) && $this->taskWorkflow->canAccessTask($task)) {
                 unset(
                     $row['linked_task_id'], $row['linked_task_creator_id'],
                     $row['hierarchy_visibility'], $row['task_kind'],
