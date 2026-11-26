@@ -22,11 +22,13 @@ jobs:
           php -l app/controllers/TaskController.php
           php -l app/controllers/EventController.php
           php -l app/controllers/WorkAttachmentController.php
+          php -l app/controllers/TaskNotificationController.php
           php -l app/services/WorkAttachmentService.php
           php -l app/views/tasks/index.php
           php -l app/views/tasks/detail.php
           php -l app/views/events/index.php
           php -l app/views/events/detail.php
+          php -l app/views/notifications/tasks.php
           php -l cron/task_deadline_snapshots.php
           php -l routing.php
           php -l app/views/includes/header.php
