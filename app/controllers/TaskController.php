@@ -49,7 +49,7 @@ final class TaskController
             "SELECT t.id, t.task_kind, t.delivery_type, t.title, t.priority,
                     t.due_at, t.status, t.created_at, t.creator_user_id,
                     creator.full_name AS creator_name,
-                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id) AS recipient_count
+                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id AND trc.is_active=1) AS recipient_count
              FROM tasks t
              INNER JOIN users creator ON creator.id=t.creator_user_id
              WHERE t.deleted_at IS NULL
