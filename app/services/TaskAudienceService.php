@@ -199,8 +199,10 @@ final class TaskAudienceService
 
             $eligible = $this->eligibleUsers('branch_reminder');
             $eligibleIds = array_column($eligible, 'id');
-            if ($mode === 'all_people' || !$userIds) {
+            if ($mode === 'all_people') {
                 $userIds = $eligibleIds;
+            } elseif (!$userIds) {
+                throw new InvalidArgumentException('حداقل یک هم‌شعبه‌ای را انتخاب کنید یا گزینه انتخاب همه را بزنید.');
             }
             $this->assertIdsAllowed($userIds, $eligibleIds, 'یک یا چند نفر از مخاطبان انتخاب‌شده هم‌شعبه‌ای شما نیستند.');
 
