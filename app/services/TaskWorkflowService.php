@@ -70,11 +70,11 @@ final class TaskWorkflowService
         return $this->scope->canObserveTask($task);
     }
 
-    public function submitResponse(int $taskId, string $responseText): int
+    public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false): int
     {
         $responseText = trim($responseText);
-        if ($responseText === '') {
-            throw new InvalidArgumentException('متن پاسخ را وارد کنید.');
+        if ($responseText === '' && !$hasAttachments) {
+            throw new InvalidArgumentException('متن پاسخ یا حداقل یک فایل پیوست کنید.');
         }
         if (mb_strlen($responseText, 'UTF-8') > 50000) {
             throw new InvalidArgumentException('متن پاسخ بیش از حد مجاز است.');
@@ -153,9 +153,15 @@ final class TaskWorkflowService
             $this->execute(
                 "INSERT INTO task_responses
                     (task_recipient_id, submitted_by, response_type, response_text, supersedes_response_id)
-                 VALUES (?, ?, 'text', ?, ?)",
-                'iisi',
-                [(int)$recipient['id'], $this->actorId, $responseText, $supersedesId]
+                 VALUES (?, ?, ?, ?, ?)",
+                'iissi',
+                [
+                    (int)$recipient['id'],
+                    $this->actorId,
+                    $hasAttachments ? 'mixed' : 'text',
+                    $responseText !== '' ? $responseText : null,
+                    $supersedesId,
+                ]
             );
             $responseId = (int)$this->db->insert_id;
 
