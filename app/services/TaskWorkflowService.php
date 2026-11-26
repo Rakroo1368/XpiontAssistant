@@ -466,7 +466,7 @@ final class TaskWorkflowService
                              recipient_name_snapshot, recipient_branch_snapshot,
                              response_status, execution_status)
                          VALUES (?, 'branch', ?, ?, ?, 'pending', 'new')",
-                        'isss',
+                        'iiss',
                         [
                             $followupTaskId,
                             $branchId,
