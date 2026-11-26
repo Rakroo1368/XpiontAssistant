@@ -317,3 +317,21 @@ WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permissions_slug = 'create_eve
 INSERT INTO permissions (permissions_name, permissions_slug, permissions_module)
 SELECT 'مدیریت ایونت‌ها', 'manage_events', 'events'
 WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permissions_slug = 'manage_events');
+
+-- Immutable link between a finalized unanswered snapshot and its follow-up task.
+CREATE TABLE IF NOT EXISTS task_followups (
+    id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    original_task_id BIGINT(20) UNSIGNED NOT NULL,
+    followup_task_id BIGINT(20) UNSIGNED NOT NULL,
+    snapshot_id BIGINT(20) UNSIGNED NOT NULL,
+    created_by INT(11) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_task_followups_followup (followup_task_id),
+    KEY idx_task_followups_original (original_task_id, created_at),
+    KEY idx_task_followups_snapshot (snapshot_id),
+    CONSTRAINT fk_task_followups_original FOREIGN KEY (original_task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_followups_followup FOREIGN KEY (followup_task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_followups_snapshot FOREIGN KEY (snapshot_id) REFERENCES task_unanswered_snapshots(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_followups_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
