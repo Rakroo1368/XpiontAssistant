@@ -334,6 +334,11 @@ final class TaskController
                 json_response(['success' => true, 'message' => 'تسک بسته شد.']);
             }
 
+            if ($operation === 'reopen_task') {
+                $workflow->reopenTask((int)$taskId, (string)($_POST['reason'] ?? ''));
+                json_response(['success' => true, 'message' => 'تسک بازگشایی شد؛ snapshot قبلی بدون تغییر باقی ماند.']);
+            }
+
             if ($operation === 'delete_task') {
                 $workflow->softDeleteTask((int)$taskId, (string)($_POST['reason'] ?? ''));
                 json_response(['success' => true, 'message' => 'تسک حذف نرم شد.']);
