@@ -76,6 +76,112 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
+    <?php if (!empty($detail['can_edit'])): ?>
+    <?php
+        $taskDueValue = !empty($task['due_at']) ? str_replace(' ', 'T', substr((string)$task['due_at'], 0, 16)) : '';
+        $hasBranchAudience = !empty($currentBranchIds);
+        $editMode = $task['task_kind'] === 'branch_reminder' || $task['task_kind'] === 'personal_reminder'
+            ? 'reminders'
+            : ($hasBranchAudience ? 'branches' : 'individuals');
+    ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>ویرایش تسک و مخاطبان</strong></div>
+        <div class="card-body">
+            <form id="taskEditForm">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <input type="hidden" name="task_kind" value="<?= task_detail_h($task['task_kind']) ?>">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="editTaskTitle">عنوان</label>
+                        <input class="form-control" id="editTaskTitle" name="title" maxlength="200" required value="<?= task_detail_h($task['title']) ?>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="editTaskPriority">اولویت</label>
+                        <select class="form-select" id="editTaskPriority" name="priority">
+                            <option value="normal" <?= $task['priority'] === 'normal' ? 'selected' : '' ?>>عادی</option>
+                            <option value="important" <?= $task['priority'] === 'important' ? 'selected' : '' ?>>مهم</option>
+                            <option value="urgent" <?= $task['priority'] === 'urgent' ? 'selected' : '' ?>>فوری</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="editTaskDue">مهلت</label>
+                        <input class="form-control" type="datetime-local" id="editTaskDue" name="due_at" value="<?= task_detail_h($taskDueValue) ?>" <?= $detail['snapshot'] ? 'readonly' : '' ?>>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="editTaskDescription">شرح</label>
+                        <textarea class="form-control" id="editTaskDescription" name="description" rows="3"><?= task_detail_h($task['description'] ?? '') ?></textarea>
+                    </div>
+                    <?php if ($task['task_kind'] === 'organizational'): ?>
+                    <div class="col-md-4" id="editAudienceModeWrap">
+                        <label class="form-label" for="editAudienceMode">نوع مخاطب</label>
+                        <select class="form-select" id="editAudienceMode" name="audience[mode]" <?= $detail['snapshot'] ? 'disabled' : '' ?>>
+                            <option value="individuals" <?= $editMode === 'individuals' ? 'selected' : '' ?>>افراد</option>
+                            <option value="branches" <?= $editMode === 'branches' ? 'selected' : '' ?>>شعبه‌ها</option>
+                        </select>
+                    </div>
+                    <?php else: ?>
+                        <input type="hidden" name="audience[mode]" value="reminders">
+                    <?php endif; ?>
+
+                    <?php if ($detail['snapshot']): ?>
+                        <?php foreach ($currentUserIds as $recipientId): ?>
+                            <input type="hidden" name="audience[user_ids][]" value="<?= (int)$recipientId ?>">
+                        <?php endforeach; ?>
+                        <?php foreach ($currentBranchIds as $branchId): ?>
+                            <input type="hidden" name="audience[branch_ids][]" value="<?= (int)$branchId ?>">
+                        <?php endforeach; ?>
+                        <input type="hidden" name="audience[mode]" value="<?= task_detail_h($editMode) ?>">
+                        <div class="col-12"><div class="alert alert-info mb-0">به‌دلیل تثبیت snapshot نهایی، تغییر مهلت و مخاطبان قفل شده است؛ سایر مشخصات قابل ویرایش هستند.</div></div>
+                    <?php else: ?>
+                        <?php if ($task['task_kind'] !== 'personal_reminder'): ?>
+                        <div class="col-md-6" id="editTaskUsersWrap" <?= $editMode === 'branches' ? 'hidden' : '' ?>>
+                            <label class="form-label" for="editTaskUsers">افراد</label>
+                            <select class="form-select" id="editTaskUsers" name="audience[user_ids][]" multiple size="7">
+                                <?php foreach ($editAudienceUsers as $person): ?>
+                                    <option value="<?= (int)$person['id'] ?>" <?= in_array((int)$person['id'], $currentUserIds, true) ? 'selected' : '' ?>><?= task_detail_h($person['full_name']) ?> — <?= task_detail_h($person['role_name']) ?> — <?= task_detail_h($person['branch_name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($task['task_kind'] === 'organizational'): ?>
+                        <div class="col-md-6" id="editTaskBranchesWrap" <?= $editMode !== 'branches' ? 'hidden' : '' ?>>
+                            <label class="form-label" for="editTaskBranches">شعبه‌ها</label>
+                            <select class="form-select" id="editTaskBranches" name="audience[branch_ids][]" multiple size="7">
+                                <?php foreach ($editAudienceBranches as $branch): ?>
+                                    <option value="<?= (int)$branch['id'] ?>" <?= in_array((int)$branch['id'], $currentBranchIds, true) ? 'selected' : '' ?>><?= task_detail_h($branch['branch_name']) ?><?= $branch['region_name'] ? ' (' . task_detail_h($branch['region_name']) . ')' : '' ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($task['task_kind'] === 'personal_reminder'): ?>
+                            <input type="hidden" name="audience[user_ids][]" value="<?= (int)($_SESSION['user_id'] ?? 0) ?>">
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <div class="col-md-4">
+                        <label class="form-label" for="editBranchPolicy">سیاست پاسخ شعبه</label>
+                        <select class="form-select" id="editBranchPolicy" name="branch_response_policy">
+                            <option value="any_member" <?= $task['branch_response_policy'] === 'any_member' ? 'selected' : '' ?>>هر کارمند</option>
+                            <option value="manager_only" <?= $task['branch_response_policy'] === 'manager_only' ? 'selected' : '' ?>>مدیر یا جانشین مجاز</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" id="editTaskHierarchy" name="hierarchy_visibility" value="1" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?> <?= $task['task_kind'] !== 'organizational' ? 'disabled' : '' ?>>
+                            <label class="form-check-label" for="editTaskHierarchy">نمایش فقط‌خواندنی برای مدیران بالادست</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button class="btn btn-primary" type="submit">ذخیره تغییرات تسک</button>
+                        <span id="taskEditMessage" class="text-muted ms-2" role="status"></span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <?php if ($detail['is_creator']): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>پیوست‌های تسک</strong></div>
@@ -288,6 +394,39 @@ foreach ($detail['recipients'] as $recipient) {
         });
     }
 
+
+    const editTaskForm = document.getElementById('taskEditForm');
+    if (editTaskForm) {
+        const modeSelect = document.getElementById('editAudienceMode');
+        if (modeSelect) {
+            modeSelect.addEventListener('change', () => {
+                const branchesMode = modeSelect.value === 'branches';
+                const usersWrap = document.getElementById('editTaskUsersWrap');
+                const branchesWrap = document.getElementById('editTaskBranchesWrap');
+                if (usersWrap) usersWrap.hidden = branchesMode;
+                if (branchesWrap) branchesWrap.hidden = !branchesMode;
+            });
+        }
+        editTaskForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = editTaskForm.querySelector('button[type="submit"]');
+            const message = document.getElementById('taskEditMessage');
+            button.disabled = true;
+            const body = new FormData(editTaskForm);
+            body.append('operation', 'update_task');
+            if (!body.has('hierarchy_visibility')) body.append('hierarchy_visibility', '0');
+            try {
+                const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
+                const result = await response.json();
+                if (!result.success) throw new Error(result.message || 'ویرایش تسک انجام نشد.');
+                message.textContent = result.message;
+                window.location.reload();
+            } catch (error) {
+                message.textContent = error.message;
+                button.disabled = false;
+            }
+        });
+    }
 
     const followUpForm = document.getElementById('taskFollowUpForm');
     if (followUpForm) {
