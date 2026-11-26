@@ -107,6 +107,18 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->ajaxHandler();
         break;
+    case 'events':
+        require_once BASE_PATH . '/app/controllers/EventController.php';
+        (new EventController($mysqli))->index();
+        break;
+    case 'events/detail':
+        require_once BASE_PATH . '/app/controllers/EventController.php';
+        (new EventController($mysqli))->detail();
+        break;
+    case 'events/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/EventController.php';
+        (new EventController($mysqli))->ajaxHandler();
+        break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->index('send');
