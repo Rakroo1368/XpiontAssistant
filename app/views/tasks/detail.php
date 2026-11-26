@@ -216,6 +216,19 @@ foreach ($detail['recipients'] as $recipient) {
             <form id="taskResponseForm">
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <?php if (count($detail['respondable_recipients']) === 1): ?>
+                    <input type="hidden" name="recipient_id" value="<?= (int)$detail['respondable_recipients'][0]['id'] ?>">
+                <?php elseif (count($detail['respondable_recipients']) > 1): ?>
+                    <label class="form-label" for="taskResponseRecipient">این پاسخ از طرف کدام مخاطب ثبت می‌شود؟</label>
+                    <select class="form-select mb-3" id="taskResponseRecipient" name="recipient_id" required>
+                        <?php foreach ($detail['respondable_recipients'] as $responseTarget): ?>
+                            <option value="<?= (int)$responseTarget['id'] ?>">
+                                <?= $responseTarget['recipient_type'] === 'branch' ? 'شعبه: ' : 'فرد: ' ?>
+                                <?= task_detail_h($responseTarget['recipient_name_snapshot'] ?: $responseTarget['recipient_branch_snapshot']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php endif; ?>
                 <label for="taskResponseText" class="form-label">متن پاسخ</label>
                 <textarea class="form-control mb-3" id="taskResponseText" name="response_text" rows="5" maxlength="50000"></textarea>
                 <label class="form-label" for="taskResponseFiles">فایل‌های گزارش (اختیاری)</label>
