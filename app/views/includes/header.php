@@ -234,6 +234,9 @@
                     <?php if (can('view_events')): ?>
                     <li><a href="<?= BASE_URL ?>events"><i class="fa fa-calendar-check"></i> <span>ایونت‌های کاری</span></a></li>
                     <?php endif ?>
+                    <?php if (!empty($_SESSION['user_id'])): ?>
+                    <li><a href="<?= BASE_URL ?>notifications/tasks"><i class="fa fa-bell"></i> <span>اعلان‌ها</span></a></li>
+                    <?php endif ?>
                     <?php if (can(['voip_management', 'View_Calls_List'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-headset"></i> <span>مراکز تماس</span> <i
