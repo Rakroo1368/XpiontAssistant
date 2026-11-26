@@ -1,0 +1,120 @@
+<?php
+
+declare(strict_types=1);
+
+final class TaskNotificationService
+{
+    private mysqli $db;
+    private int $userId;
+
+    public function __construct(mysqli $db, ?int $userId = null)
+    {
+        $this->db = $db;
+        $this->userId = $userId ?? (int)($_SESSION['user_id'] ?? 0);
+        if ($this->userId <= 0) throw new RuntimeException('کاربر واردشده معتبر نیست.');
+    }
+
+    public function unreadCount(): int
+    {
+        $row = $this->fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM task_notifications
+             WHERE recipient_user_id = ? AND read_at IS NULL AND status <> 'cancelled'",
+            [$this->userId]
+        );
+        return (int)($row['total'] ?? 0);
+    }
+
+    public function list(int $limit = 100): array
+    {
+        $limit = max(1, min(300, $limit));
+        return $this->fetchAll(
+            "SELECT n.id, n.task_id, n.event_id, n.notification_type,
+                    n.title, n.message, n.scheduled_at, n.sent_at, n.read_at,
+                    n.status, t.title AS task_title, e.title AS event_title
+             FROM task_notifications n
+             LEFT JOIN tasks t ON t.id = n.task_id
+             LEFT JOIN events e ON e.id = n.event_id
+             WHERE n.recipient_user_id = ? AND n.status <> 'cancelled'
+             ORDER BY (n.read_at IS NULL) DESC, n.scheduled_at DESC, n.id DESC
+             LIMIT {$limit}",
+            [$this->userId]
+        );
+    }
+
+    public function markRead(int $notificationId): void
+    {
+        $result = $this->execute(
+            "UPDATE task_notifications
+             SET read_at = COALESCE(read_at, NOW())
+             WHERE id = ? AND recipient_user_id = ? AND status <> 'cancelled'",
+            [$notificationId, $this->userId]
+        );
+        if ($result === 0) {
+            $exists = $this->fetchOne(
+                "SELECT id FROM task_notifications WHERE id = ? AND recipient_user_id = ?",
+                [$notificationId, $this->userId]
+            );
+            if (!$exists) throw new RuntimeException('اعلان موردنظر پیدا نشد یا متعلق به شما نیست.');
+        }
+    }
+
+    public function markAllRead(): int
+    {
+        return $this->execute(
+            "UPDATE task_notifications
+             SET read_at = NOW()
+             WHERE recipient_user_id = ? AND read_at IS NULL AND status <> 'cancelled'",
+            [$this->userId]
+        );
+    }
+
+    private function execute(string $sql, array $params): int
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException('آماده‌سازی دستور اعلان ناموفق بود: ' . $this->db->error);
+        if ($params) {
+            $types = '';
+            foreach ($params as $value) $types .= is_int($value) ? 'i' : 's';
+            $refs = [];
+            foreach ($params as $key => $value) $refs[$key] = &$params[$key];
+            $stmt->bind_param($types, ...$refs);
+        }
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('اجرای دستور اعلان ناموفق بود: ' . $error);
+        }
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        return $affected;
+    }
+
+    private function fetchOne(string $sql, array $params): ?array
+    {
+        $rows = $this->fetchAll($sql, $params);
+        return $rows[0] ?? null;
+    }
+
+    private function fetchAll(string $sql, array $params): array
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException('آماده‌سازی پرس‌وجوی اعلان ناموفق بود: ' . $this->db->error);
+        if ($params) {
+            $types = '';
+            foreach ($params as $value) $types .= is_int($value) ? 'i' : 's';
+            $refs = [];
+            foreach ($params as $key => $value) $refs[$key] = &$params[$key];
+            $stmt->bind_param($types, ...$refs);
+        }
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('اجرای پرس‌وجوی اعلان ناموفق بود: ' . $error);
+        }
+        $result = $stmt->get_result();
+        $rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $stmt->close();
+        return $rows;
+    }
+}
