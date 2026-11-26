@@ -265,6 +265,20 @@ final class WorkAttachmentService
             if (!$row) throw new RuntimeException('پاسخ موردنظر پیدا نشد.');
             $task = $this->tasks->taskForActor((int)$row['task_id']);
             if ((int)$task['creator_user_id'] === $this->actorId || (int)$row['submitted_by'] === $this->actorId) return;
+
+            $recipient = $this->fetchOne(
+                "SELECT recipient_type, recipient_user_id, recipient_branch_id
+                 FROM task_recipients
+                 WHERE task_id = ? AND id = (
+                    SELECT task_recipient_id FROM task_responses WHERE id = ? LIMIT 1
+                 ) LIMIT 1",
+                [(int)$row['task_id'], $ownerId]
+            );
+            if ($recipient && $recipient['recipient_type'] === 'individual'
+                && (int)$recipient['recipient_user_id'] === $this->actorId) return;
+            if ($recipient && $recipient['recipient_type'] === 'branch'
+                && in_array((int)$recipient['recipient_branch_id'], (new TaskScopeService($this->db, $this->actorId))->branchIdsForUser($this->actorId), true)) return;
+
             throw new RuntimeException('شما اجازه مشاهده پیوست این پاسخ را ندارید.');
         }
         throw new InvalidArgumentException('نوع مالک فایل معتبر نیست.');
