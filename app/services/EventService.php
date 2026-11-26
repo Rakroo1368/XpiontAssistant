@@ -144,6 +144,12 @@ final class EventService
                 'ii',
                 [$this->actorId, $eventId]
             );
+            $this->execute(
+                "UPDATE task_notifications SET status = 'cancelled'
+                 WHERE event_id = ? AND status = 'pending'",
+                'i',
+                [$eventId]
+            );
             $this->writeHistory($eventId, 'soft_deleted', $event, ['deleted' => true], $reason);
             $this->db->commit();
         } catch (Throwable $e) {
