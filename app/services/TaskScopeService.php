@@ -153,6 +153,11 @@ final class TaskScopeService
 
         $ancestorRoleId = (int)$ancestor['role_id'];
         $roleId = (int)$descendant['role_id'];
+        // A user in the same role is a peer, not a manager/ancestor.
+        if ($roleId === $ancestorRoleId) {
+            return false;
+        }
+
         $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
         $parentById = [];
         foreach ($roles as $role) {
@@ -162,10 +167,11 @@ final class TaskScopeService
         }
 
         $visited = [];
+        $roleId = (int)($parentById[$roleId] ?? 0);
         while ($roleId > 0 && !isset($visited[$roleId])) {
             $visited[$roleId] = true;
             if ($roleId === $ancestorRoleId) {
-                return $ancestorUserId !== $descendantUserId;
+                return true;
             }
             $roleId = (int)($parentById[$roleId] ?? 0);
         }
