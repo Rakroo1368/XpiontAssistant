@@ -40,7 +40,7 @@ final class TaskScopeService
         }
         return fetch_one(
             "SELECT u.id, u.full_name, u.role_id, u.user_branch_id, u.status,
-                    r.role_slug, r.unit_id, r.parent_role_id
+                    r.role_slug, r.role_name, r.unit_id, r.parent_role_id
              FROM users u
              LEFT JOIN roles r ON r.id = u.role_id AND r.is_active = 1
              WHERE u.id = ? AND u.status = 1 AND u.deleted_at IS NULL
