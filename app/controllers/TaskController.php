@@ -201,6 +201,24 @@ final class TaskController
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => 'پاسخ شما ثبت شد.']);
             }
 
+            if ($operation === 'create_follow_up') {
+                $followupTaskId = $workflow->createFollowUpTask(
+                    (int)$taskId,
+                    is_array($_POST['snapshot_item_ids'] ?? null) ? $_POST['snapshot_item_ids'] : [],
+                    [
+                        'title' => $_POST['title'] ?? '',
+                        'description' => $_POST['description'] ?? '',
+                        'priority' => $_POST['priority'] ?? 'important',
+                        'due_at' => $_POST['due_at'] ?? null,
+                    ]
+                );
+                json_response([
+                    'success' => true,
+                    'task_id' => $followupTaskId,
+                    'message' => 'تسک پیگیری ثبت شد.',
+                ]);
+            }
+
             if ($operation === 'close_task') {
                 $workflow->closeTask((int)$taskId, (string)($_POST['reason'] ?? ''));
                 json_response(['success' => true, 'message' => 'تسک بسته شد.']);
