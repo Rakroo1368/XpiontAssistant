@@ -66,6 +66,9 @@ CREATE TABLE IF NOT EXISTS task_recipients (
     response_user_id INT(11) DEFAULT NULL,
     first_responded_at DATETIME DEFAULT NULL,
     completed_at DATETIME DEFAULT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    removed_at DATETIME DEFAULT NULL,
+    removed_by INT(11) DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -74,6 +77,7 @@ CREATE TABLE IF NOT EXISTS task_recipients (
     KEY idx_task_recipient_user_status (recipient_user_id, response_status, execution_status),
     KEY idx_task_recipient_branch_status (recipient_branch_id, response_status, execution_status),
     KEY idx_task_recipient_task_status (task_id, response_status, execution_status),
+    KEY idx_task_recipient_active_status (task_id, is_active, response_status),
     CONSTRAINT chk_task_recipient_target CHECK (
         (recipient_type = 'individual' AND recipient_user_id IS NOT NULL AND recipient_branch_id IS NULL)
         OR
@@ -82,7 +86,8 @@ CREATE TABLE IF NOT EXISTS task_recipients (
     CONSTRAINT fk_task_recipients_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_recipients_user FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_recipients_branch FOREIGN KEY (recipient_branch_id) REFERENCES branches(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT fk_task_recipients_responder FOREIGN KEY (response_user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
+    CONSTRAINT fk_task_recipients_responder FOREIGN KEY (response_user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_task_recipients_removed_by FOREIGN KEY (removed_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS events (
