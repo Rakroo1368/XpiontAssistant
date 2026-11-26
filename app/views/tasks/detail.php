@@ -219,12 +219,13 @@ foreach ($detail['recipients'] as $recipient) {
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                 <?php if (count($detail['updateable_recipients']) === 1): ?>
                     <input type="hidden" name="recipient_id" value="<?= (int)$detail['updateable_recipients'][0]['id'] ?>">
+                    <input type="hidden" id="singleExecutionStatus" value="<?= task_detail_h($detail['updateable_recipients'][0]['execution_status']) ?>">
                 <?php else: ?>
                     <div class="col-md-5">
                         <label class="form-label" for="executionRecipient">مخاطب</label>
                         <select class="form-select" id="executionRecipient" name="recipient_id" required>
                             <?php foreach ($detail['updateable_recipients'] as $target): ?>
-                                <option value="<?= (int)$target['id'] ?>"><?= $target['recipient_type'] === 'branch' ? 'شعبه: ' : 'فرد: ' ?><?= task_detail_h($target['recipient_name_snapshot'] ?: $target['recipient_branch_snapshot']) ?></option>
+                                <option value="<?= (int)$target['id'] ?>" data-current-status="<?= task_detail_h($target['execution_status']) ?>"><?= $target['recipient_type'] === 'branch' ? 'شعبه: ' : 'فرد: ' ?><?= task_detail_h($target['recipient_name_snapshot'] ?: $target['recipient_branch_snapshot']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -463,6 +464,19 @@ foreach ($detail['recipients'] as $recipient) {
 
     const executionForm = document.getElementById('taskExecutionStatusForm');
     if (executionForm) {
+        const executionStatus = document.getElementById('executionStatus');
+        const executionRecipient = document.getElementById('executionRecipient');
+        const singleExecutionStatus = document.getElementById('singleExecutionStatus');
+        const syncExecutionStatus = () => {
+            if (executionRecipient) {
+                const option = executionRecipient.selectedOptions[0];
+                if (option && option.dataset.currentStatus) executionStatus.value = option.dataset.currentStatus;
+            } else if (singleExecutionStatus) {
+                executionStatus.value = singleExecutionStatus.value;
+            }
+        };
+        if (executionRecipient) executionRecipient.addEventListener('change', syncExecutionStatus);
+        syncExecutionStatus();
         executionForm.addEventListener('submit', event => {
             event.preventDefault();
             sendForm(executionForm, 'update_execution_status', document.getElementById('taskExecutionMessage'));
