@@ -99,6 +99,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->index();
         break;
+    case 'tasks/detail':
+        require_once BASE_PATH . '/app/controllers/TaskController.php';
+        (new TaskController($mysqli))->detail();
+        break;
     case 'tasks/ajax-handler':
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->ajaxHandler();
