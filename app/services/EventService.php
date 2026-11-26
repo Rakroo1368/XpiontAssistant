@@ -271,6 +271,77 @@ final class EventService
         ];
     }
 
+    public function eligibleLocations(): array
+    {
+        $fullScope = $this->scope->hasFullSystemScope();
+        $branchIds = $this->scope->branchIdsForUser($this->actorId);
+        $regionIds = $this->scope->regionIdsForUser($this->actorId);
+
+        if ($fullScope) {
+            $regions = $this->fetchAll("SELECT id, name FROM regions WHERE is_active = 1 ORDER BY name", []);
+            $branches = $this->fetchAll(
+                "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
+                 FROM branches b LEFT JOIN regions r ON r.id=b.region_id
+                 WHERE b.is_active=1 ORDER BY r.name, b.branch_name",
+                []
+            );
+        } elseif ($this->scope->isBranchScopedUser($this->actorId)) {
+            if (!$branchIds) {
+                $regions = [];
+                $branches = [];
+            } else {
+                $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
+                $branches = $this->fetchAll(
+                    "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
+                     FROM branches b LEFT JOIN regions r ON r.id=b.region_id
+                     WHERE b.is_active=1 AND b.id IN ({$placeholders})
+                     ORDER BY r.name, b.branch_name",
+                    $branchIds
+                );
+                $regions = $regionIds ? $this->fetchAll(
+                    "SELECT id, name FROM regions WHERE is_active=1 AND id IN (" .
+                    implode(',', array_fill(0, count($regionIds), '?')) . ") ORDER BY name",
+                    $regionIds
+                ) : [];
+            }
+        } else {
+            if (!$regionIds) {
+                $regions = [];
+                $branches = [];
+            } else {
+                $placeholders = implode(',', array_fill(0, count($regionIds), '?'));
+                $regions = $this->fetchAll(
+                    "SELECT id, name FROM regions WHERE is_active=1 AND id IN ({$placeholders}) ORDER BY name",
+                    $regionIds
+                );
+                $branches = $this->fetchAll(
+                    "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
+                     FROM branches b LEFT JOIN regions r ON r.id=b.region_id
+                     WHERE b.is_active=1 AND b.region_id IN ({$placeholders})
+                     ORDER BY r.name, b.branch_name",
+                    $regionIds
+                );
+            }
+        }
+
+        $actor = $this->scope->userRow($this->actorId);
+        $unitId = (int)($actor['unit_id'] ?? 0);
+        $units = [];
+        if ($unitId > 0) {
+            $units = $this->fetchAll(
+                "SELECT id, name FROM units WHERE id = ? AND is_active = 1 AND deleted_at IS NULL",
+                [$unitId]
+            );
+        } elseif ($fullScope) {
+            $units = $this->fetchAll(
+                "SELECT id, name FROM units WHERE is_active = 1 AND deleted_at IS NULL ORDER BY name",
+                []
+            );
+        }
+
+        return ['regions' => $regions, 'branches' => $branches, 'units' => $units];
+    }
+
     public function eligibleParticipants(): array
     {
         $rows = $this->fetchAll(
