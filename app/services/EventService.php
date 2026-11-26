@@ -266,6 +266,7 @@ final class EventService
             'participants' => $participants,
             'tasks' => $tasks,
             'is_creator' => $isCreator,
+            'is_participant' => $isParticipant,
             'can_edit' => $isCreator,
             'can_delete' => $isCreator,
         ];
