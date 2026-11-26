@@ -127,6 +127,14 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/WorkAttachmentController.php';
         (new WorkAttachmentController($mysqli))->download();
         break;
+    case 'notifications/tasks':
+        require_once BASE_PATH . '/app/controllers/TaskNotificationController.php';
+        (new TaskNotificationController($mysqli))->index();
+        break;
+    case 'notifications/tasks/ajax-handler':
+        require_once BASE_PATH . '/app/controllers/TaskNotificationController.php';
+        (new TaskNotificationController($mysqli))->ajaxHandler();
+        break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->index('send');
