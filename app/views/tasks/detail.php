@@ -1,0 +1,189 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+
+function task_detail_h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+$task = $detail['task'];
+$kindLabels = [
+    'organizational' => 'تسک سازمانی',
+    'personal_reminder' => 'یادآوری شخصی',
+    'branch_reminder' => 'یادآوری هم‌شعبه‌ای',
+];
+$statusLabels = [
+    'draft' => 'پیش‌نویس',
+    'active' => 'در جریان',
+    'awaiting_review' => 'در انتظار بررسی ثبت‌کننده',
+    'closed' => 'بسته‌شده',
+    'cancelled' => 'لغوشده',
+];
+$myPending = false;
+foreach ($detail['recipients'] as $recipient) {
+    if ($recipient['response_status'] === 'pending') $myPending = true;
+}
+?>
+<div class="container-fluid py-4" dir="rtl">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1"><?= task_detail_h($task['title']) ?></h2>
+            <div class="text-muted">
+                <?= task_detail_h($kindLabels[$task['task_kind']] ?? $task['task_kind']) ?>
+                · ثبت‌کننده: <?= task_detail_h($task['creator_name']) ?>
+            </div>
+        </div>
+        <a href="<?= BASE_URL ?>tasks" class="btn btn-outline-secondary">بازگشت به فهرست</a>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3"><strong>وضعیت:</strong> <?= task_detail_h($statusLabels[$task['status']] ?? $task['status']) ?></div>
+                <div class="col-md-3"><strong>اولویت:</strong> <?= task_detail_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></div>
+                <div class="col-md-3"><strong>نوع ابلاغ:</strong> <?= $task['delivery_type'] === 'report' ? 'نیازمند گزارش' : 'صرفاً اطلاع‌رسانی' ?></div>
+                <div class="col-md-3"><strong>مهلت:</strong> <?= $task['due_at'] ? task_detail_h($task['due_at']) : 'بدون مهلت' ?></div>
+                <div class="col-12">
+                    <strong>شرح:</strong>
+                    <div class="mt-2" style="white-space:pre-wrap"><?= task_detail_h($task['description'] ?? '') ?></div>
+                </div>
+            </div>
+            <?php if ($detail['read_only_observer']): ?>
+                <div class="alert alert-info mt-3 mb-0">این تسک به‌دلیل جایگاه سازمانی برای شما قابل مشاهده است؛ دسترسی شما فقط‌خواندنی است.</div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($detail['is_creator']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>وضعیت مخاطبان</strong></div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle">
+                <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
+                <tbody>
+                <?php foreach ($detail['recipients'] as $recipient): ?>
+                    <tr>
+                        <td><?= task_detail_h($recipient['recipient_name_snapshot'] ?: $recipient['recipient_branch_snapshot']) ?></td>
+                        <td><?= $recipient['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
+                        <td><?= $recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده') ?></td>
+                        <td><?= task_detail_h($recipient['response_user_name'] ?? '—') ?></td>
+                        <td><?= task_detail_h($recipient['first_responded_at'] ?? '—') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($detail['can_respond']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong><?= $myPending ? 'ثبت گزارش' : 'ثبت گزارش تکمیلی' ?></strong></div>
+        <div class="card-body">
+            <form id="taskResponseForm">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <label for="taskResponseText" class="form-label">متن پاسخ</label>
+                <textarea class="form-control mb-3" id="taskResponseText" name="response_text" rows="5" maxlength="50000" required></textarea>
+                <button class="btn btn-primary" type="submit" id="taskResponseSubmit">ثبت پاسخ</button>
+                <span id="taskResponseMessage" class="text-muted ms-2" role="status"></span>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($detail['responses']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>سوابق پاسخ</strong></div>
+        <div class="card-body">
+            <?php foreach ($detail['responses'] as $response): ?>
+                <div class="border-bottom pb-3 mb-3">
+                    <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
+                        <span><?= task_detail_h($response['submitter_name']) ?></span>
+                        <span><?= task_detail_h($response['created_at']) ?></span>
+                    </div>
+                    <div style="white-space:pre-wrap"><?= task_detail_h($response['response_text']) ?></div>
+                    <?php if (!empty($response['supersedes_response_id'])): ?>
+                        <small class="text-muted">این پاسخ، نسخه اصلاح‌شده پاسخ قبلی است.</small>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($detail['can_close'] || $detail['can_delete']): ?>
+    <div class="card shadow-sm">
+        <div class="card-header bg-white"><strong>مدیریت تسک</strong></div>
+        <div class="card-body">
+            <?php if ($detail['can_close']): ?>
+            <form id="taskCloseForm" class="mb-3">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <label for="taskCloseReason" class="form-label">دلیل بستن زودهنگام (در صورت وجود مخاطب پاسخ‌نداده الزامی است)</label>
+                <textarea class="form-control mb-2" id="taskCloseReason" name="reason" rows="2" maxlength="2000"></textarea>
+                <button class="btn btn-success" type="submit">بستن و نهایی‌کردن تسک</button>
+            </form>
+            <?php endif; ?>
+            <?php if ($detail['can_delete']): ?>
+            <form id="taskDeleteForm">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <label for="taskDeleteReason" class="form-label">دلیل حذف نرم</label>
+                <textarea class="form-control mb-2" id="taskDeleteReason" name="reason" rows="2" maxlength="2000" required></textarea>
+                <button class="btn btn-outline-danger" type="submit">حذف نرم تسک</button>
+            </form>
+            <?php endif; ?>
+            <div id="taskManageMessage" class="mt-2 text-muted" role="status"></div>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+
+<script>
+(() => {
+    async function sendForm(form, operation, messageElement, confirmText) {
+        if (confirmText && !window.confirm(confirmText)) return;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        const body = new FormData(form);
+        body.append('operation', operation);
+        try {
+            const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message || 'عملیات انجام نشد.');
+            messageElement.textContent = result.message;
+            window.location.reload();
+        } catch (error) {
+            messageElement.textContent = error.message;
+            button.disabled = false;
+        }
+    }
+
+    const responseForm = document.getElementById('taskResponseForm');
+    if (responseForm) {
+        responseForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(responseForm, 'submit_response', document.getElementById('taskResponseMessage'));
+        });
+    }
+
+    const closeForm = document.getElementById('taskCloseForm');
+    if (closeForm) {
+        closeForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(closeForm, 'close_task', document.getElementById('taskManageMessage'), 'آیا از بستن نهایی تسک مطمئن هستید؟ پس از بستن، پاسخ جدید پذیرفته نمی‌شود.');
+        });
+    }
+
+    const deleteForm = document.getElementById('taskDeleteForm');
+    if (deleteForm) {
+        deleteForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(deleteForm, 'delete_task', document.getElementById('taskManageMessage'), 'تسک به‌صورت نرم حذف می‌شود و سوابق پاسخ و پیوست‌ها نگه داشته می‌شوند. ادامه می‌دهید؟');
+        });
+    }
+})();
+</script>
+
+<?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
