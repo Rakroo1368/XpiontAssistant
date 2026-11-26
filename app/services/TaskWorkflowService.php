@@ -333,6 +333,91 @@ final class TaskWorkflowService
         }
     }
 
+    public function reopenTask(int $taskId, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new InvalidArgumentException('برای بازگشایی تسک، ثبت دلیل الزامی است.');
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $task = $this->fetchOne(
+                "SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                [$taskId]
+            );
+            if (!$task) throw new RuntimeException('تسک موردنظر پیدا نشد.');
+            if ((int)$task['creator_user_id'] !== $this->actorId) {
+                throw new RuntimeException('فقط ثبت‌کننده تسک می‌تواند آن را بازگشایی کند.');
+            }
+            if ($task['status'] !== 'closed') {
+                throw new RuntimeException('فقط تسک بسته‌شده قابل بازگشایی است.');
+            }
+
+            $this->execute(
+                "UPDATE tasks
+                 SET status = 'active', closed_by = NULL, closed_at = NULL, closed_reason = NULL
+                 WHERE id = ?",
+                'i',
+                [$taskId]
+            );
+
+            $recipients = $this->fetchAll(
+                "SELECT recipient_type, recipient_user_id, recipient_branch_id
+                 FROM task_recipients
+                 WHERE task_id = ? AND is_active = 1",
+                [$taskId]
+            );
+            $notifyUsers = [];
+            foreach ($recipients as $recipient) {
+                if ($recipient['recipient_type'] === 'individual') {
+                    $notifyUsers[(int)$recipient['recipient_user_id']] = true;
+                } else {
+                    $members = $this->fetchAll(
+                        "SELECT DISTINCT u.id
+                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
+                         WHERE u.status = 1 AND u.deleted_at IS NULL
+                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
+                        [(int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
+                    );
+                    foreach ($members as $member) $notifyUsers[(int)$member['id']] = true;
+                }
+            }
+            foreach (array_keys($notifyUsers) as $userId) {
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, 'task_reopened', ?, ?, NOW(), 'pending')",
+                    'iiss',
+                    [$userId, $taskId, (string)$task['title'], 'این تسک توسط ثبت‌کننده بازگشایی شده است.']
+                );
+            }
+
+            $this->execute(
+                "INSERT INTO task_history (task_id, actor_user_id, action, before_data, after_data, reason)
+                 VALUES (?, ?, 'reopened', ?, ?, ?)",
+                'iisss',
+                [
+                    $taskId,
+                    $this->actorId,
+                    json_encode([
+                        'status' => $task['status'],
+                        'closed_by' => $task['closed_by'],
+                        'closed_at' => $task['closed_at'],
+                        'closed_reason' => $task['closed_reason'],
+                    ], JSON_UNESCAPED_UNICODE),
+                    json_encode(['status' => 'active'], JSON_UNESCAPED_UNICODE),
+                    $reason,
+                ]
+            );
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
     public function softDeleteTask(int $taskId, string $reason): void
     {
         $reason = trim($reason);
@@ -673,6 +758,7 @@ final class TaskWorkflowService
             'can_respond' => (bool)$respondableRecipientIds && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
             'respondable_recipients' => $respondableRecipients,
             'can_close' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
+            'can_reopen' => $isCreator && $task['status'] === 'closed',
             'can_edit' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_delete' => $isCreator,
             'followups' => $followups,
