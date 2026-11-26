@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/TaskScopeService.php';
+require_once __DIR__ . '/TaskAudienceService.php';
 
 final class TaskWorkflowService
 {
@@ -434,13 +435,29 @@ final class TaskWorkflowService
                 throw new InvalidArgumentException('فهرست انتخاب‌شده شامل مخاطبی خارج از snapshot نهایی است.');
             }
 
+            $audienceService = new TaskAudienceService($this->db, $this->actorId);
+            $eligibleUserIds = array_fill_keys(
+                array_map('intval', array_column($audienceService->eligibleUsers((string)$original['task_kind']), 'id')),
+                true
+            );
+            $eligibleBranchIds = array_fill_keys(
+                array_map('intval', array_column($audienceService->eligibleBranches(), 'id')),
+                true
+            );
+
             foreach ($items as $item) {
                 if ($item['recipient_type'] === 'individual') {
+                    if (!isset($eligibleUserIds[(int)$item['recipient_user_id']])) {
+                        throw new RuntimeException('یکی از افراد انتخاب‌شده دیگر در محدوده مجاز ارجاع شما نیست.');
+                    }
                     $active = $this->fetchOne(
                         "SELECT id FROM users WHERE id = ? AND status = 1 AND deleted_at IS NULL",
                         [(int)$item['recipient_user_id']]
                     );
                 } else {
+                    if (!isset($eligibleBranchIds[(int)$item['recipient_branch_id']])) {
+                        throw new RuntimeException('یکی از شعب انتخاب‌شده دیگر در محدوده مجاز ارجاع شما نیست.');
+                    }
                     $active = $this->fetchOne(
                         "SELECT id FROM branches WHERE id = ? AND is_active = 1",
                         [(int)$item['recipient_branch_id']]
