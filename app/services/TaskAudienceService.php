@@ -40,9 +40,11 @@ final class TaskAudienceService
         $rows = fetch_all(
             "SELECT u.id, u.full_name, u.role_id,
                     r.role_name, r.role_slug, r.unit_id, r.parent_role_id,
-                    COALESCE(NULLIF(branch_list.branch_names, ''), 'بدون شعبه') AS branch_name
+                    COALESCE(NULLIF(branch_list.branch_names, ''), 'بدون شعبه') AS branch_name,
+                    COALESCE(r.role_name, 'بدون سمت') AS role_name,
+                    COALESCE(r.role_slug, '') AS role_slug
              FROM users u
-             INNER JOIN roles r ON r.id = u.role_id AND r.is_active = 1
+             LEFT JOIN roles r ON r.id = u.role_id AND r.is_active = 1
              LEFT JOIN (
                  SELECT assigned.user_id,
                         GROUP_CONCAT(DISTINCT b.branch_name ORDER BY b.branch_name SEPARATOR '، ') AS branch_names
@@ -271,6 +273,9 @@ final class TaskAudienceService
         }
 
         if ($userId === $this->actorId) {
+            return false;
+        }
+        if ((int)($candidate['role_id'] ?? 0) <= 0) {
             return false;
         }
 
