@@ -141,9 +141,19 @@ final class TaskEditService
                                     WHERE u.status = 1 AND u.deleted_at IS NULL
                                       AND (u.user_branch_id = ? OR ub.branch_id = ?)
                                 ) branch_members
-                             ) AND status = 'pending'",
-                            'iii',
-                            [$taskId, (int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
+                             )
+                               AND recipient_user_id NOT IN (
+                                   SELECT active_individual.recipient_user_id
+                                   FROM (
+                                       SELECT recipient_user_id
+                                       FROM task_recipients
+                                       WHERE task_id = ? AND is_active = 1
+                                         AND recipient_type = 'individual'
+                                   ) active_individual
+                               )
+                               AND status = 'pending'",
+                            'iiii',
+                            [$taskId, (int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id'], $taskId]
                         );
                     }
                 }
