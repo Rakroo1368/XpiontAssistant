@@ -21,6 +21,9 @@ final class TaskEditService
 
     public function updateTask(int $taskId, array $input): void
     {
+        if (!$this->scope->userRow($this->actorId)) {
+            throw new RuntimeException('حساب کاربری فعال برای ویرایش تسک پیدا نشد.');
+        }
         $title = trim((string)($input['title'] ?? ''));
         $description = trim((string)($input['description'] ?? ''));
         $priority = (string)($input['priority'] ?? 'normal');
