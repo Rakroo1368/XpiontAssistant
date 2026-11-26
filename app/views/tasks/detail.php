@@ -182,7 +182,7 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
-    <?php if ($detail['is_creator']): ?>
+    <?php if ($detail['is_creator'] || $detail['is_recipient']): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>پیوست‌های تسک</strong></div>
         <div class="card-body">
@@ -195,6 +195,7 @@ foreach ($detail['recipients'] as $recipient) {
             <?php else: ?>
                 <div class="text-muted mb-2">فایلی به تسک پیوست نشده است.</div>
             <?php endif; ?>
+            <?php if ($detail['is_creator']): ?>
             <form class="workAttachmentUpload" enctype="multipart/form-data">
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="owner_type" value="task">
@@ -203,6 +204,7 @@ foreach ($detail['recipients'] as $recipient) {
                 <button class="btn btn-outline-primary btn-sm" type="submit">بارگذاری فایل</button>
                 <span class="text-muted ms-2 uploadMessage" role="status"></span>
             </form>
+            <?php endif; ?>
         </div>
     </div>
     <?php endif; ?>
@@ -313,6 +315,19 @@ foreach ($detail['recipients'] as $recipient) {
                 <button class="btn btn-primary" type="submit">ساخت تسک پیگیری برای موارد انتخاب‌شده</button>
                 <span id="taskFollowUpMessage" class="text-muted ms-2" role="status"></span>
             </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if (!empty($detail['followups'])): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>تسک‌های پیگیری ایجادشده</strong></div>
+        <div class="card-body">
+            <ul class="mb-0">
+                <?php foreach ($detail['followups'] as $followup): ?>
+                    <li><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$followup['id'] ?>"><?= task_detail_h($followup['title']) ?></a> — <?= task_detail_h($statusLabels[$followup['status']] ?? $followup['status']) ?> — <?= task_detail_h($followup['created_at']) ?></li>
+                <?php endforeach; ?>
+            </ul>
         </div>
     </div>
     <?php endif; ?>
