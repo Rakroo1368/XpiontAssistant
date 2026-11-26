@@ -22,8 +22,8 @@ final class WorkAttachmentService
         'gif' => ['image/gif'],
         'webp' => ['image/webp'],
         'pdf' => ['application/pdf'],
-        'doc' => ['application/msword', 'application/x-ole-storage', 'application/octet-stream'],
-        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'],
+        'doc' => ['application/msword', 'application/x-ole-storage'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
         'xls' => ['application/vnd.ms-excel', 'application/x-ole-storage', 'application/octet-stream'],
         'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
         'ppt' => ['application/vnd.ms-powerpoint', 'application/x-ole-storage', 'application/octet-stream'],
@@ -204,6 +204,13 @@ final class WorkAttachmentService
                 'size' => (int)($sizes[$index] ?? 0),
                 'extension' => $extension,
             ];
+        }
+        if (count($normalized) > 10) {
+            throw new InvalidArgumentException('در هر بار حداکثر ۱۰ فایل می‌توانید بارگذاری کنید.');
+        }
+        $totalSize = array_sum(array_column($normalized, 'size'));
+        if ($totalSize > 104857600) {
+            throw new InvalidArgumentException('حجم مجموع فایل‌ها در هر بار بارگذاری نباید بیشتر از ۱۰۰ مگابایت باشد.');
         }
         return $normalized;
     }
