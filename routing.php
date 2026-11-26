@@ -119,6 +119,14 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/EventController.php';
         (new EventController($mysqli))->ajaxHandler();
         break;
+    case 'work-attachments/upload':
+        require_once BASE_PATH . '/app/controllers/WorkAttachmentController.php';
+        (new WorkAttachmentController($mysqli))->upload();
+        break;
+    case 'work-attachments/download':
+        require_once BASE_PATH . '/app/controllers/WorkAttachmentController.php';
+        (new WorkAttachmentController($mysqli))->download();
+        break;
     case 'bulk-sms':
         require_once BASE_PATH . '/app/controllers/BulkSmsController.php';
         (new BulkSmsController($mysqli))->index('send');
