@@ -75,7 +75,7 @@ final class TaskDeadlineSnapshotService
                     "SELECT recipient_type, recipient_user_id, recipient_branch_id,
                             recipient_name_snapshot, recipient_role_snapshot, recipient_branch_snapshot
                      FROM task_recipients
-                     WHERE task_id = ? AND response_status = 'pending'",
+                     WHERE task_id = ? AND is_active = 1 AND response_status = 'pending'",
                     [$taskId]
                 );
 
