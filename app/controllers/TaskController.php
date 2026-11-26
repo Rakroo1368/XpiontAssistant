@@ -103,6 +103,42 @@ final class TaskController
         include BASE_PATH . '/app/views/tasks/index.php';
     }
 
+    public function reports(): void
+    {
+        require_login();
+        abort_if_cannot('view_task_reports');
+        abort_if_cannot('view_tasks');
+
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        $summary = fetch_one(
+            "SELECT COUNT(*) AS total_tasks,
+                    SUM(status = 'active') AS active_tasks,
+                    SUM(status = 'awaiting_review') AS awaiting_review_tasks,
+                    SUM(status = 'closed') AS closed_tasks
+             FROM tasks
+             WHERE creator_user_id = ? AND deleted_at IS NULL",
+            [$userId]
+        ) ?: [];
+        $tasks = fetch_all(
+            "SELECT t.id, t.title, t.task_kind, t.delivery_type, t.status,
+                    t.priority, t.due_at, t.created_at,
+                    (SELECT COUNT(*) FROM task_recipients tr
+                     WHERE tr.task_id=t.id AND tr.is_active=1) AS recipient_count,
+                    (SELECT COUNT(*) FROM task_recipients tr
+                     WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='responded') AS responded_count,
+                    (SELECT COUNT(*) FROM task_recipients tr
+                     WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='pending') AS pending_count
+             FROM tasks t
+             WHERE t.creator_user_id = ? AND t.deleted_at IS NULL
+             ORDER BY t.created_at DESC, t.id DESC
+             LIMIT 500",
+            [$userId]
+        ) ?: [];
+        $user_info = current_user();
+        $NAV = 'گزارش تسک‌ها';
+        include BASE_PATH . '/app/views/tasks/reports.php';
+    }
+
     public function detail(): void
     {
         require_login();
