@@ -147,27 +147,10 @@ final class TaskWorkflowService
                 throw new RuntimeException('این شعبه قبلاً پاسخ خود را ثبت کرده است؛ پاسخ دوم برای گیرنده مشترک مجاز نیست.');
             }
 
-            if ($recipient['recipient_type'] === 'branch' && $task['branch_response_policy'] === 'manager_only') {
-                $branchId = (int)$recipient['recipient_branch_id'];
-                $members = $this->fetchAll(
-                    "SELECT DISTINCT u.id
-                     FROM users u
-                     LEFT JOIN user_branches ub ON ub.user_id = u.id
-                     WHERE u.status = 1 AND u.deleted_at IS NULL
-                       AND (u.user_branch_id = ? OR ub.branch_id = ?)
-                       AND u.id <> ?",
-                    [$branchId, $branchId, $this->actorId]
-                );
-                $isAuthorizedManager = false;
-                foreach ($members as $member) {
-                    if ($this->scope->isRoleAncestorOfUser($this->actorId, (int)$member['id'])) {
-                        $isAuthorizedManager = true;
-                        break;
-                    }
-                }
-                if (!$isAuthorizedManager) {
-                    throw new RuntimeException('طبق سیاست این تسک، فقط مدیر یا جانشین مجاز شعبه می‌تواند پاسخ دهد.');
-                }
+            if ($recipient['recipient_type'] === 'branch'
+                && $task['branch_response_policy'] === 'manager_only'
+                && !$this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id'])) {
+                throw new RuntimeException('طبق سیاست این تسک، فقط مدیر یا جانشین مجاز شعبه می‌تواند پاسخ دهد.');
             }
 
             $latest = $this->fetchOne(
@@ -642,7 +625,10 @@ final class TaskWorkflowService
                 && in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
             if ($isMyIndividual || $isMyBranch) {
                 $myRecipientIds[] = (int)$recipient['id'];
-                if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
+                $managerAllowed = $recipient['recipient_type'] !== 'branch'
+                    || $task['branch_response_policy'] !== 'manager_only'
+                    || $this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id']);
+                if ($managerAllowed && ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending')) {
                     $respondableRecipientIds[] = (int)$recipient['id'];
                     $respondableRecipients[] = $recipient;
                 }
@@ -677,6 +663,25 @@ final class TaskWorkflowService
             'snapshot_items' => $snapshotItems,
             'read_only_observer' => !$isCreator && !$isRecipient,
         ];
+    }
+
+    private function isAuthorizedBranchManager(int $branchId): bool
+    {
+        $members = $this->fetchAll(
+            "SELECT DISTINCT u.id
+             FROM users u
+             LEFT JOIN user_branches ub ON ub.user_id = u.id
+             WHERE u.status = 1 AND u.deleted_at IS NULL
+               AND (u.user_branch_id = ? OR ub.branch_id = ?)
+               AND u.id <> ?",
+            [$branchId, $branchId, $this->actorId]
+        );
+        foreach ($members as $member) {
+            if ($this->scope->isRoleAncestorOfUser($this->actorId, (int)$member['id'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function execute(string $sql, string $types, array $params): void
