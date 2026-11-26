@@ -109,6 +109,18 @@ final class EventService
                 $this->fetchAll("SELECT task_id FROM event_tasks WHERE event_id = ?", [$eventId]),
                 'task_id'
             ));
+            $eligibleParticipantIds = array_fill_keys(
+                array_map('intval', array_column($this->eligibleParticipants(), 'id')),
+                true
+            );
+            $preservedOutOfScopeParticipants = array_values(array_filter(
+                $before['participant_user_ids'],
+                static fn($userId) => !isset($eligibleParticipantIds[(int)$userId])
+            ));
+            $data['participant_user_ids'] = array_values(array_unique(array_merge(
+                $data['participant_user_ids'],
+                $preservedOutOfScopeParticipants
+            )));
             $removedParticipants = array_diff($before['participant_user_ids'], $data['participant_user_ids']);
             $addedParticipants = array_diff($data['participant_user_ids'], $before['participant_user_ids']);
             foreach ($removedParticipants as $removedUserId) {
