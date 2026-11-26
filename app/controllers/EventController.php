@@ -22,6 +22,7 @@ final class EventController
         $canCreate = can('create_events');
         $participants = $canCreate ? $service->eligibleParticipants() : [];
         $eligibleTasks = $canCreate ? $service->eligibleTasks() : [];
+        $locations = $canCreate ? $service->eligibleLocations() : ['regions' => [], 'branches' => [], 'units' => []];
         $csrf = csrf_token();
         $user_info = current_user();
         $NAV = 'ایونت‌های کاری';
@@ -43,6 +44,9 @@ final class EventController
         try {
             $service = new EventService($this->db);
             $detail = $service->eventDetail((int)$eventId);
+            $participants = $detail['is_creator'] ? $service->eligibleParticipants() : [];
+            $eligibleTasks = $detail['is_creator'] ? $service->eligibleTasks() : [];
+            $locations = $detail['is_creator'] ? $service->eligibleLocations() : ['regions' => [], 'branches' => [], 'units' => []];
             $csrf = csrf_token();
             $user_info = current_user();
             $NAV = 'جزئیات ایونت';
