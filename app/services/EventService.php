@@ -120,7 +120,12 @@ final class EventService
                 );
             }
             $this->syncParticipants($eventId, $data['participant_user_ids']);
-            $this->syncTasks($eventId, $data['task_ids']);
+            if (function_exists('can') && can('view_tasks')) {
+                $this->syncTasks($eventId, $data['task_ids']);
+            } else {
+                // Preserve hidden task links when the editor lacks task-view permission.
+                $data['task_ids'] = $before['task_ids'];
+            }
             foreach ($addedParticipants as $addedUserId) {
                 $this->execute(
                     "INSERT INTO task_notifications
