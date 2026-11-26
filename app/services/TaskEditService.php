@@ -86,6 +86,28 @@ final class TaskEditService
                 $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
                 $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
                 $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
+
+                // Preserve existing assignments that are no longer eligible under
+                // today's scope; the editor may not add them anew or silently erase them.
+                $eligibleUsers = array_fill_keys(
+                    array_map('intval', array_column($this->audience->eligibleUsers((string)$task['task_kind']), 'id')),
+                    true
+                );
+                $eligibleBranches = array_fill_keys(
+                    array_map('intval', array_column($this->audience->eligibleBranches(), 'id')),
+                    true
+                );
+                foreach ($currentRecipients as $existingRecipient) {
+                    if ($existingRecipient['recipient_type'] === 'individual') {
+                        $existingUserId = (int)$existingRecipient['recipient_user_id'];
+                        if (!isset($eligibleUsers[$existingUserId])) $desiredUsers[] = $existingUserId;
+                    } else {
+                        $existingBranchId = (int)$existingRecipient['recipient_branch_id'];
+                        if (!isset($eligibleBranches[$existingBranchId])) $desiredBranches[] = $existingBranchId;
+                    }
+                }
+                $desiredUsers = array_values(array_unique($desiredUsers));
+                $desiredBranches = array_values(array_unique($desiredBranches));
             }
 
             $desiredKeys = [];
