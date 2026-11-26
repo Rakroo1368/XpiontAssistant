@@ -1,0 +1,198 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+
+function event_detail_h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+$event = $detail['event'];
+$selectedParticipantIds = array_map('intval', array_column($detail['participants'], 'id'));
+$selectedTaskIds = array_map('intval', array_column($detail['tasks'], 'id'));
+$occurredValue = '';
+if (!empty($event['occurred_at'])) {
+    $occurredValue = str_replace(' ', 'T', substr((string)$event['occurred_at'], 0, 16));
+}
+?>
+<div class="container-fluid py-4" dir="rtl">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1"><?= event_detail_h($event['title']) ?></h2>
+            <div class="text-muted">ثبت‌کننده: <?= event_detail_h($event['creator_name']) ?> · <?= event_detail_h($event['occurred_at']) ?></div>
+        </div>
+        <a href="<?= BASE_URL ?>events" class="btn btn-outline-secondary">بازگشت به فهرست</a>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4"><strong>نوع:</strong> <?= event_detail_h($event['event_type'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>منطقه:</strong> <?= event_detail_h($event['region_id'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>شعبه:</strong> <?= event_detail_h($event['branch_id'] ?: '—') ?></div>
+                <div class="col-md-6"><strong>واحد:</strong> <?= event_detail_h($event['unit_id'] ?: '—') ?></div>
+                <div class="col-md-6"><strong>محل:</strong> <?= event_detail_h($event['location_text'] ?: '—') ?></div>
+                <div class="col-12"><strong>شرح و نتیجه:</strong><div class="mt-2" style="white-space:pre-wrap"><?= event_detail_h($event['description'] ?? '') ?></div></div>
+            </div>
+        </div>
+    </div>
+
+    <?php if ($detail['is_creator']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>افراد مرتبط</strong></div>
+        <div class="card-body">
+            <?php if (!$detail['participants']): ?>
+                <span class="text-muted">فردی به‌عنوان مشارکت‌کننده ثبت نشده است.</span>
+            <?php else: ?>
+                <?= implode('، ', array_map(static fn($person) => event_detail_h($person['full_name']), $detail['participants'])) ?>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>تسک‌های مرتبط</strong></div>
+        <div class="card-body">
+            <?php if (!$detail['tasks']): ?>
+                <span class="text-muted">این ایونت به تسکی مرتبط نشده است.</span>
+            <?php else: ?>
+                <ul class="mb-0">
+                    <?php foreach ($detail['tasks'] as $linkedTask): ?>
+                        <li><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$linkedTask['id'] ?>"><?= event_detail_h($linkedTask['title']) ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($detail['can_edit']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>ویرایش ایونت</strong></div>
+        <div class="card-body">
+            <form id="eventEditForm">
+                <input type="hidden" name="_csrf_token" value="<?= event_detail_h($csrf) ?>">
+                <input type="hidden" name="event_id" value="<?= (int)$event['id'] ?>">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="editEventTitle">عنوان</label>
+                        <input class="form-control" id="editEventTitle" name="title" maxlength="200" required value="<?= event_detail_h($event['title']) ?>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="editEventType">نوع فعالیت</label>
+                        <input class="form-control" id="editEventType" name="event_type" maxlength="80" value="<?= event_detail_h($event['event_type']) ?>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="editEventDate">تاریخ و ساعت وقوع</label>
+                        <input class="form-control" type="datetime-local" id="editEventDate" name="occurred_at" required value="<?= event_detail_h($occurredValue) ?>">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="editEventRegion">منطقه</label>
+                        <select class="form-select" id="editEventRegion" name="region_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['regions'] as $region): ?>
+                                <option value="<?= (int)$region['id'] ?>" <?= (int)$event['region_id'] === (int)$region['id'] ? 'selected' : '' ?>><?= event_detail_h($region['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="editEventBranch">شعبه</label>
+                        <select class="form-select" id="editEventBranch" name="branch_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['branches'] as $branch): ?>
+                                <option value="<?= (int)$branch['id'] ?>" <?= (int)$event['branch_id'] === (int)$branch['id'] ? 'selected' : '' ?>><?= event_detail_h($branch['branch_name']) ?><?= $branch['region_name'] ? ' (' . event_detail_h($branch['region_name']) . ')' : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="editEventUnit">واحد</label>
+                        <select class="form-select" id="editEventUnit" name="unit_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['units'] as $unit): ?>
+                                <option value="<?= (int)$unit['id'] ?>" <?= (int)$event['unit_id'] === (int)$unit['id'] ? 'selected' : '' ?>><?= event_detail_h($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="editEventLocation">محل دقیق</label>
+                        <input class="form-control" id="editEventLocation" name="location_text" maxlength="255" value="<?= event_detail_h($event['location_text']) ?>">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="editEventDescription">شرح و نتیجه</label>
+                        <textarea class="form-control" id="editEventDescription" name="description" rows="4"><?= event_detail_h($event['description']) ?></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="editEventParticipants">افراد مرتبط</label>
+                        <select class="form-select" id="editEventParticipants" name="participant_user_ids[]" multiple size="7">
+                            <?php foreach ($participants as $person): ?>
+                                <option value="<?= (int)$person['id'] ?>" <?= in_array((int)$person['id'], $selectedParticipantIds, true) ? 'selected' : '' ?>><?= event_detail_h($person['full_name']) ?> — <?= event_detail_h($person['role_name']) ?> — <?= event_detail_h($person['branch_name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="editEventTasks">تسک‌های مرتبط</label>
+                        <select class="form-select" id="editEventTasks" name="task_ids[]" multiple size="7">
+                            <?php foreach ($eligibleTasks as $linkedTask): ?>
+                                <option value="<?= (int)$linkedTask['id'] ?>" <?= in_array((int)$linkedTask['id'], $selectedTaskIds, true) ? 'selected' : '' ?>>#<?= (int)$linkedTask['id'] ?> — <?= event_detail_h($linkedTask['title']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <button class="btn btn-primary" type="submit">ذخیره تغییرات</button>
+                        <span id="eventEditMessage" class="text-muted ms-2" role="status"></span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white"><strong>حذف نرم ایونت</strong></div>
+        <div class="card-body">
+            <form id="eventDeleteForm">
+                <input type="hidden" name="_csrf_token" value="<?= event_detail_h($csrf) ?>">
+                <input type="hidden" name="event_id" value="<?= (int)$event['id'] ?>">
+                <label class="form-label" for="eventDeleteReason">دلیل حذف</label>
+                <textarea class="form-control mb-2" id="eventDeleteReason" name="reason" rows="2" maxlength="2000" required></textarea>
+                <button class="btn btn-outline-danger" type="submit">حذف نرم ایونت</button>
+                <span id="eventDeleteMessage" class="text-muted ms-2" role="status"></span>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+
+<script>
+(() => {
+    async function submit(form, operation, messageId, confirmText) {
+        if (confirmText && !window.confirm(confirmText)) return;
+        const button = form.querySelector('button[type="submit"]');
+        const message = document.getElementById(messageId);
+        button.disabled = true;
+        const body = new FormData(form);
+        body.append('operation', operation);
+        try {
+            const response = await fetch('/events/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message || 'عملیات انجام نشد.');
+            message.textContent = result.message;
+            if (operation === 'delete_event') window.location.href = '/events';
+            else window.location.reload();
+        } catch (error) {
+            message.textContent = error.message;
+            button.disabled = false;
+        }
+    }
+
+    const edit = document.getElementById('eventEditForm');
+    if (edit) edit.addEventListener('submit', event => {
+        event.preventDefault();
+        submit(edit, 'update_event', 'eventEditMessage');
+    });
+
+    const remove = document.getElementById('eventDeleteForm');
+    if (remove) remove.addEventListener('submit', event => {
+        event.preventDefault();
+        submit(remove, 'delete_event', 'eventDeleteMessage', 'ایونت به‌صورت نرم حذف می‌شود و سوابق آن حفظ خواهد شد. ادامه می‌دهید؟');
+    });
+})();
+</script>
+
+<?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
