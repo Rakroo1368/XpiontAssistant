@@ -65,7 +65,7 @@ foreach ($detail['recipients'] as $recipient) {
                     <tr>
                         <td><?= task_detail_h($recipient['recipient_name_snapshot'] ?: $recipient['recipient_branch_snapshot']) ?></td>
                         <td><?= $recipient['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
-                        <td><?= $recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده') ?></td>
+                        <td><?= empty($recipient['is_active']) ? 'از مخاطبان حذف شده' : ($recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده')) ?></td>
                         <td><?= task_detail_h($recipient['response_user_name'] ?? '—') ?></td>
                         <td><?= task_detail_h($recipient['first_responded_at'] ?? '—') ?></td>
                     </tr>
@@ -137,7 +137,7 @@ foreach ($detail['recipients'] as $recipient) {
                         <?php if ($task['task_kind'] !== 'personal_reminder'): ?>
                         <div class="col-md-6" id="editTaskUsersWrap" <?= $editMode === 'branches' ? 'hidden' : '' ?>>
                             <label class="form-label" for="editTaskUsers">افراد</label>
-                            <select class="form-select" id="editTaskUsers" name="audience[user_ids][]" multiple size="7">
+                            <select class="form-select" id="editTaskUsers" name="audience[user_ids][]" multiple size="7" <?= $editMode === 'branches' ? 'disabled' : '' ?>>
                                 <?php foreach ($editAudienceUsers as $person): ?>
                                     <option value="<?= (int)$person['id'] ?>" <?= in_array((int)$person['id'], $currentUserIds, true) ? 'selected' : '' ?>><?= task_detail_h($person['full_name']) ?> — <?= task_detail_h($person['role_name']) ?> — <?= task_detail_h($person['branch_name']) ?></option>
                                 <?php endforeach; ?>
@@ -147,7 +147,7 @@ foreach ($detail['recipients'] as $recipient) {
                         <?php if ($task['task_kind'] === 'organizational'): ?>
                         <div class="col-md-6" id="editTaskBranchesWrap" <?= $editMode !== 'branches' ? 'hidden' : '' ?>>
                             <label class="form-label" for="editTaskBranches">شعبه‌ها</label>
-                            <select class="form-select" id="editTaskBranches" name="audience[branch_ids][]" multiple size="7">
+                            <select class="form-select" id="editTaskBranches" name="audience[branch_ids][]" multiple size="7" <?= $editMode !== 'branches' ? 'disabled' : '' ?>>
                                 <?php foreach ($editAudienceBranches as $branch): ?>
                                     <option value="<?= (int)$branch['id'] ?>" <?= in_array((int)$branch['id'], $currentBranchIds, true) ? 'selected' : '' ?>><?= task_detail_h($branch['branch_name']) ?><?= $branch['region_name'] ? ' (' . task_detail_h($branch['region_name']) . ')' : '' ?></option>
                                 <?php endforeach; ?>
@@ -405,6 +405,10 @@ foreach ($detail['recipients'] as $recipient) {
                 const branchesWrap = document.getElementById('editTaskBranchesWrap');
                 if (usersWrap) usersWrap.hidden = branchesMode;
                 if (branchesWrap) branchesWrap.hidden = !branchesMode;
+                const usersSelect = document.getElementById('editTaskUsers');
+                const branchesSelect = document.getElementById('editTaskBranches');
+                if (usersSelect) usersSelect.disabled = branchesMode;
+                if (branchesSelect) branchesSelect.disabled = !branchesMode;
             });
         }
         editTaskForm.addEventListener('submit', async event => {
