@@ -45,7 +45,7 @@ final class TaskWorkflowService
         $recipient = $this->fetchOne(
             "SELECT tr.id
              FROM task_recipients tr
-             WHERE tr.task_id = ?
+             WHERE tr.task_id = ? AND tr.is_active = 1
                AND (
                     (tr.recipient_type = 'individual' AND tr.recipient_user_id = ?)
                     OR
@@ -98,7 +98,7 @@ final class TaskWorkflowService
 
             $recipient = $this->fetchOne(
                 "SELECT * FROM task_recipients
-                 WHERE task_id = ?
+                 WHERE task_id = ? AND is_active = 1
                    AND (
                         (recipient_type = 'individual' AND recipient_user_id = ?)
                         OR
@@ -191,7 +191,7 @@ final class TaskWorkflowService
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total
                  FROM task_recipients
-                 WHERE task_id = ? AND response_status = 'pending'",
+                 WHERE task_id = ? AND is_active = 1 AND response_status = 'pending'",
                 [$taskId]
             );
             if ((int)($pending['total'] ?? 0) === 0) {
@@ -232,7 +232,7 @@ final class TaskWorkflowService
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total
                  FROM task_recipients
-                 WHERE task_id = ? AND response_status = 'pending'",
+                 WHERE task_id = ? AND is_active = 1 AND response_status = 'pending'",
                 [$taskId]
             );
             $pendingCount = (int)($pending['total'] ?? 0);
@@ -258,7 +258,7 @@ final class TaskWorkflowService
                     "SELECT recipient_type, recipient_user_id, recipient_branch_id,
                             recipient_name_snapshot, recipient_role_snapshot, recipient_branch_snapshot
                      FROM task_recipients
-                     WHERE task_id = ? AND response_status = 'pending'",
+                     WHERE task_id = ? AND is_active = 1 AND response_status = 'pending'",
                     [$taskId]
                 );
                 foreach ($unanswered as $item) {
@@ -578,6 +578,7 @@ final class TaskWorkflowService
         ) : [];
         $myRecipientIds = [];
         foreach ($recipients as $recipient) {
+            if (empty($recipient['is_active'])) continue;
             $isMyIndividual = $recipient['recipient_type'] === 'individual'
                 && (int)$recipient['recipient_user_id'] === $this->actorId;
             $isMyBranch = $recipient['recipient_type'] === 'branch'
