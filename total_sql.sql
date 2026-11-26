@@ -997,8 +997,7 @@ CREATE TABLE `normalized_calls` (
   KEY `idx_did` (`did`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1013 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Columns:
--- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- Columns:-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- linkedid | varchar(100) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
 -- disposition | varchar(20) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- calldate | datetime | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
@@ -1997,8 +1996,7 @@ CREATE TABLE `sms_panels` (
 -- created_at | datetime | Nullable=YES | Key= | Default='current_timestamp()' | Extra= | Comment=
 -- max_recipients_per_request | int(10) unsigned | Nullable=NO | Key= | Default='499' | Extra= | Comment=
 
--- Indexes:
--- PRIMARY | id | Unique=YES | Sequence=1
+-- Indexes:-- PRIMARY | id | Unique=YES | Sequence=1
 
 -- Foreign Keys:
 
