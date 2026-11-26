@@ -13,14 +13,19 @@ function event_h($value): string
             <div class="text-muted">ثبت نتیجه فعالیت‌ها و مستندسازی کارهای مرتبط با تسک‌ها</div>
         </div>
         <?php if ($canCreate): ?>
-            <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#eventCreatePanel">ثبت ایونت جدید</button>
+            <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#eventCreateModal">ثبت ایونت جدید</button>
         <?php endif; ?>
     </div>
 
     <?php if ($canCreate): ?>
-    <section class="collapse mb-4" id="eventCreatePanel">
-        <div class="card card-body shadow-sm">
-            <h5 class="mb-3">اطلاعات ایونت</h5>
+    <div class="modal fade" id="eventCreateModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">ثبت ایونت جدید</h5>
+                    <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+                </div>
+                <div class="modal-body">
             <form id="eventCreateForm">
                 <input type="hidden" name="_csrf_token" value="<?= event_h($csrf) ?>">
                 <div class="row g-3">
@@ -95,8 +100,10 @@ function event_h($value): string
                     </div>
                 </div>
             </form>
+                </div>
+            </div>
         </div>
-    </section>
+    </div>
     <?php endif; ?>
 
     <section class="card shadow-sm">
