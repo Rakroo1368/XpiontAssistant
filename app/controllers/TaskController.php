@@ -3,6 +3,7 @@
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/services/TaskService.php';
 require_once BASE_PATH . '/app/services/TaskWorkflowService.php';
+require_once BASE_PATH . '/app/services/TaskEditService.php';
 
 final class TaskController
 {
@@ -115,6 +116,25 @@ final class TaskController
         try {
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
+            $editAudienceUsers = [];
+            $editAudienceBranches = [];
+            $currentUserIds = [];
+            $currentBranchIds = [];
+            if (!empty($detail['can_edit'])) {
+                $audienceService = new TaskAudienceService($this->db);
+                $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind']);
+                $editAudienceBranches = $detail['task']['task_kind'] === 'organizational'
+                    ? $audienceService->eligibleBranches()
+                    : [];
+                foreach ($detail['recipients'] as $recipientRow) {
+                    if (empty($recipientRow['is_active'])) continue;
+                    if ($recipientRow['recipient_type'] === 'individual') {
+                        $currentUserIds[] = (int)$recipientRow['recipient_user_id'];
+                    } else {
+                        $currentBranchIds[] = (int)$recipientRow['recipient_branch_id'];
+                    }
+                }
+            }
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
             $attachmentService = new WorkAttachmentService($this->db);
             $taskAttachments = !empty($detail['read_only_observer'])
@@ -222,6 +242,19 @@ final class TaskController
                     }
                 }
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
+            }
+
+            if ($operation === 'update_task') {
+                (new TaskEditService($this->db))->updateTask((int)$taskId, [
+                    'title' => $_POST['title'] ?? '',
+                    'description' => $_POST['description'] ?? '',
+                    'priority' => $_POST['priority'] ?? 'normal',
+                    'due_at' => $_POST['due_at'] ?? null,
+                    'hierarchy_visibility' => $_POST['hierarchy_visibility'] ?? 0,
+                    'branch_response_policy' => $_POST['branch_response_policy'] ?? 'any_member',
+                    'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
+                ]);
+                json_response(['success' => true, 'message' => 'تسک و مخاطبان آن به‌روزرسانی شدند.']);
             }
 
             if ($operation === 'create_follow_up') {
