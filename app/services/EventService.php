@@ -30,7 +30,7 @@ final class EventService
                     (creator_user_id, title, event_type, occurred_at, description,
                      location_text, region_id, branch_id, unit_id)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                'issssssii',
+                'isssssiii',
                 [
                     $this->actorId,
                     $data['title'],
@@ -101,6 +101,14 @@ final class EventService
                     $eventId,
                 ]
             );
+            $before['participant_user_ids'] = array_map('intval', array_column(
+                $this->fetchAll("SELECT user_id FROM event_participants WHERE event_id = ?", [$eventId]),
+                'user_id'
+            ));
+            $before['task_ids'] = array_map('intval', array_column(
+                $this->fetchAll("SELECT task_id FROM event_tasks WHERE event_id = ?", [$eventId]),
+                'task_id'
+            ));
             $this->syncParticipants($eventId, $data['participant_user_ids']);
             $this->syncTasks($eventId, $data['task_ids']);
             $this->writeHistory($eventId, 'updated', $before, $data);
@@ -171,8 +179,7 @@ final class EventService
              INNER JOIN tasks t ON t.id = et.task_id
              INNER JOIN users creator ON creator.id = e.creator_user_id
              WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
-               AND t.hierarchy_visibility = 1
-             ORDER BY e.occurred_at DESC LIMIT 300",
+               ORDER BY e.occurred_at DESC LIMIT 500",
             []
         );
         foreach ($linked as $row) {
@@ -262,6 +269,67 @@ final class EventService
             'can_edit' => $isCreator,
             'can_delete' => $isCreator,
         ];
+    }
+
+    public function eligibleParticipants(): array
+    {
+        $rows = $this->fetchAll(
+            "SELECT u.id, u.full_name, COALESCE(r.role_name, 'بدون سمت') AS role_name,
+                    COALESCE(bl.branch_names, 'بدون شعبه') AS branch_name
+             FROM users u
+             LEFT JOIN roles r ON r.id = u.role_id AND r.is_active = 1
+             LEFT JOIN (
+                SELECT assigned.user_id,
+                       GROUP_CONCAT(DISTINCT b.branch_name ORDER BY b.branch_name SEPARATOR '، ') AS branch_names
+                FROM (
+                    SELECT user_id, branch_id FROM user_branches
+                    UNION ALL
+                    SELECT id AS user_id, user_branch_id AS branch_id
+                    FROM users WHERE user_branch_id IS NOT NULL
+                ) assigned
+                INNER JOIN branches b ON b.id = assigned.branch_id AND b.is_active = 1
+                GROUP BY assigned.user_id
+             ) bl ON bl.user_id = u.id
+             WHERE u.status = 1 AND u.deleted_at IS NULL
+             ORDER BY u.full_name LIMIT 1500",
+            []
+        );
+
+        $eligible = [];
+        foreach ($rows as $row) {
+            $userId = (int)$row['id'];
+            if ($userId === $this->actorId || $this->scope->hasFullSystemScope()) {
+                $eligible[] = $row;
+                continue;
+            }
+            $allowed = $this->scope->isBranchScopedUser($this->actorId)
+                ? $this->scope->shareBranch($this->actorId, $userId)
+                : $this->scope->shareRegion($this->actorId, $userId);
+            if ($allowed) $eligible[] = $row;
+        }
+        return $eligible;
+    }
+
+    public function eligibleTasks(): array
+    {
+        $rows = $this->fetchAll(
+            "SELECT id, title, status, creator_user_id, hierarchy_visibility
+             FROM tasks
+             WHERE deleted_at IS NULL
+             ORDER BY created_at DESC LIMIT 1000",
+            []
+        );
+        $eligible = [];
+        foreach ($rows as $row) {
+            if ($this->taskWorkflow->canAccessTask($row)) {
+                $eligible[] = [
+                    'id' => (int)$row['id'],
+                    'title' => (string)$row['title'],
+                    'status' => (string)$row['status'],
+                ];
+            }
+        }
+        return $eligible;
     }
 
     private function validateEventInput(array $input): array
@@ -439,7 +507,10 @@ final class EventService
     {
         if ($value === null || $value === '') return null;
         $id = filter_var($value, FILTER_VALIDATE_INT);
-        return $id !== false && $id > 0 ? (int)$id : null;
+        if ($id === false || (int)$id <= 0) {
+            throw new InvalidArgumentException('شناسه منطقه، شعبه یا واحد معتبر نیست.');
+        }
+        return (int)$id;
     }
 
     private function normalizeIds($values): array
