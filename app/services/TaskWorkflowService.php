@@ -346,6 +346,198 @@ final class TaskWorkflowService
         }
     }
 
+    public function createFollowUpTask(int $originalTaskId, array $snapshotItemIds, array $input): int
+    {
+        $snapshotItemIds = array_values(array_unique(array_filter(
+            array_map('intval', $snapshotItemIds),
+            static fn($id) => $id > 0
+        )));
+        if (!$snapshotItemIds) {
+            throw new InvalidArgumentException('حداقل یک مخاطب از فهرست نهایی پاسخ‌نداده‌ها را انتخاب کنید.');
+        }
+
+        $title = trim((string)($input['title'] ?? ''));
+        if ($title === '') {
+            $title = 'پیگیری: ' . trim((string)($input['original_title'] ?? ''));
+        }
+        if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
+            throw new InvalidArgumentException('عنوان تسک پیگیری الزامی و حداکثر ۲۰۰ کاراکتر است.');
+        }
+        $priority = (string)($input['priority'] ?? 'important');
+        if (!in_array($priority, ['normal', 'important', 'urgent'], true)) {
+            throw new InvalidArgumentException('اولویت تسک پیگیری معتبر نیست.');
+        }
+        $dueAt = $this->normalizeFollowUpDate($input['due_at'] ?? null);
+
+        $this->db->begin_transaction();
+        try {
+            $original = $this->fetchOne(
+                "SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                [$originalTaskId]
+            );
+            if (!$original) throw new RuntimeException('تسک اصلی پیدا نشد.');
+            if ((int)$original['creator_user_id'] !== $this->actorId) {
+                throw new RuntimeException('فقط ثبت‌کننده تسک اصلی می‌تواند تسک پیگیری بسازد.');
+            }
+            $snapshot = $this->fetchOne(
+                "SELECT * FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
+                [$originalTaskId]
+            );
+            if (!$snapshot) {
+                throw new RuntimeException('فهرست نهایی پاسخ‌نداده‌ها هنوز تثبیت نشده است.');
+            }
+
+            $placeholders = implode(',', array_fill(0, count($snapshotItemIds), '?'));
+            $items = $this->fetchAll(
+                "SELECT * FROM task_unanswered_snapshot_items
+                 WHERE snapshot_id = ? AND id IN ({$placeholders})
+                 ORDER BY id",
+                array_merge([(int)$snapshot['id']], $snapshotItemIds)
+            );
+            if (count($items) !== count($snapshotItemIds)) {
+                throw new InvalidArgumentException('فهرست انتخاب‌شده شامل مخاطبی خارج از snapshot نهایی است.');
+            }
+
+            foreach ($items as $item) {
+                if ($item['recipient_type'] === 'individual') {
+                    $active = $this->fetchOne(
+                        "SELECT id FROM users WHERE id = ? AND status = 1 AND deleted_at IS NULL",
+                        [(int)$item['recipient_user_id']]
+                    );
+                } else {
+                    $active = $this->fetchOne(
+                        "SELECT id FROM branches WHERE id = ? AND is_active = 1",
+                        [(int)$item['recipient_branch_id']]
+                    );
+                }
+                if (!$active) {
+                    throw new RuntimeException('یکی از مخاطبان snapshot دیگر فعال نیست؛ آن را از انتخاب پیگیری خارج کنید.');
+                }
+            }
+
+            $creator = $this->scope->userRow($this->actorId);
+            $creatorUnitId = (int)($creator['unit_id'] ?? 0);
+            $creatorUnitId = $creatorUnitId > 0 ? $creatorUnitId : null;
+            $this->execute(
+                "INSERT INTO tasks
+                    (creator_user_id, creator_unit_id, task_kind, delivery_type, title,
+                     description, priority, due_at, hierarchy_visibility,
+                     branch_response_policy, status)
+                 VALUES (?, ?, ?, 'report', ?, ?, ?, ?, 0, ?, 'active')",
+                'iissssss',
+                [
+                    $this->actorId,
+                    $creatorUnitId,
+                    $original['task_kind'],
+                    $title,
+                    $input['description'] ?? ('پیگیری تسک شماره ' . $originalTaskId),
+                    $priority,
+                    $dueAt,
+                    $original['branch_response_policy'],
+                ]
+            );
+            $followupTaskId = (int)$this->db->insert_id;
+
+            $notificationUsers = [];
+            foreach ($items as $item) {
+                if ($item['recipient_type'] === 'individual') {
+                    $userId = (int)$item['recipient_user_id'];
+                    $this->execute(
+                        "INSERT INTO task_recipients
+                            (task_id, recipient_type, recipient_user_id,
+                             recipient_name_snapshot, recipient_role_snapshot,
+                             recipient_branch_snapshot, response_status, execution_status)
+                         VALUES (?, 'individual', ?, ?, ?, ?, 'pending', 'new')",
+                        'iisss',
+                        [
+                            $followupTaskId,
+                            $userId,
+                            $item['recipient_name_snapshot'],
+                            $item['recipient_role_snapshot'],
+                            $item['recipient_branch_snapshot'],
+                        ]
+                    );
+                    $notificationUsers[$userId] = true;
+                } else {
+                    $branchId = (int)$item['recipient_branch_id'];
+                    $this->execute(
+                        "INSERT INTO task_recipients
+                            (task_id, recipient_type, recipient_branch_id,
+                             recipient_name_snapshot, recipient_branch_snapshot,
+                             response_status, execution_status)
+                         VALUES (?, 'branch', ?, ?, ?, 'pending', 'new')",
+                        'isss',
+                        [
+                            $followupTaskId,
+                            $branchId,
+                            $item['recipient_name_snapshot'],
+                            $item['recipient_branch_snapshot'],
+                        ]
+                    );
+                    $members = $this->fetchAll(
+                        "SELECT DISTINCT u.id
+                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
+                         WHERE u.status = 1 AND u.deleted_at IS NULL
+                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
+                        [$branchId, $branchId]
+                    );
+                    foreach ($members as $member) $notificationUsers[(int)$member['id']] = true;
+                }
+            }
+
+            foreach (array_keys($notificationUsers) as $userId) {
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, 'task_followup', ?, ?, NOW(), 'pending')",
+                    'iiss',
+                    [$userId, $followupTaskId, $title, 'یک تسک پیگیری برای شما ثبت شده است.']
+                );
+            }
+
+            $this->execute(
+                "INSERT INTO task_followups (original_task_id, followup_task_id, snapshot_id, created_by)
+                 VALUES (?, ?, ?, ?)",
+                'iiii',
+                [$originalTaskId, $followupTaskId, (int)$snapshot['id'], $this->actorId]
+            );
+            $this->execute(
+                "INSERT INTO task_history (task_id, actor_user_id, action, before_data, after_data, reason)
+                 VALUES (?, ?, 'created', NULL, ?, ?)",
+                'iiss',
+                [
+                    $followupTaskId,
+                    $this->actorId,
+                    json_encode([
+                        'follow_up_of_task_id' => $originalTaskId,
+                        'snapshot_id' => (int)$snapshot['id'],
+                        'snapshot_item_ids' => $snapshotItemIds,
+                    ], JSON_UNESCAPED_UNICODE),
+                    'پیگیری مخاطبان پاسخ‌نداده تسک شماره ' . $originalTaskId,
+                ]
+            );
+
+            $this->db->commit();
+            return $followupTaskId;
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    private function normalizeFollowUpDate($value): ?string
+    {
+        if ($value === null || trim((string)$value) === '') return null;
+        $raw = str_replace('T', ' ', trim((string)$value));
+        if (preg_match('/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/', $raw)) $raw .= ':00';
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $raw);
+        $errors = DateTimeImmutable::getLastErrors();
+        if (!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d H:i:s') !== $raw) {
+            throw new InvalidArgumentException('مهلت تسک پیگیری معتبر نیست.');
+        }
+        return $raw;
+    }
+
     public function taskDetail(int $taskId): array
     {
         $task = $this->taskForActor($taskId);
@@ -370,6 +562,14 @@ final class TaskWorkflowService
         );
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
+        $snapshot = $isCreator ? $this->fetchOne(
+            "SELECT * FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
+            [$taskId]
+        ) : null;
+        $snapshotItems = $snapshot ? $this->fetchAll(
+            "SELECT * FROM task_unanswered_snapshot_items WHERE snapshot_id = ? ORDER BY id",
+            [(int)$snapshot['id']]
+        ) : [];
         $myRecipientIds = [];
         foreach ($recipients as $recipient) {
             $isMyIndividual = $recipient['recipient_type'] === 'individual'
@@ -402,6 +602,8 @@ final class TaskWorkflowService
             'can_respond' => $isRecipient && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_close' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_delete' => $isCreator,
+            'snapshot' => $snapshot,
+            'snapshot_items' => $snapshotItems,
             'read_only_observer' => !$isCreator && !$isRecipient,
         ];
     }
