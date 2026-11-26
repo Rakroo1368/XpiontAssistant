@@ -293,13 +293,12 @@ final class EventService
                  WHERE ep.event_id = ? ORDER BY u.full_name",
                 [$eventId]
             );
-            $tasks = $linkedTasks;
-        } else {
-            // Non-creators see only the linked task titles they can access.
-            foreach ($linkedTasks as $task) {
-                if ($this->taskWorkflow->canAccessTask($task)) {
-                    $tasks[] = $task;
-                }
+        }
+        // Linked task metadata is shown only when the current actor still has
+        // task access; stale event links never become a task-data bypass.
+        foreach ($linkedTasks as $task) {
+            if ($this->taskWorkflow->canAccessTask($task)) {
+                $tasks[] = $task;
             }
         }
 
