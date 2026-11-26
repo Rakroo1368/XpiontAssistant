@@ -70,7 +70,7 @@ final class TaskWorkflowService
         return $this->scope->canObserveTask($task);
     }
 
-    public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false): int
+    public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null): int
     {
         $responseText = trim($responseText);
         if ($responseText === '' && !$hasAttachments) {
@@ -96,29 +96,57 @@ final class TaskWorkflowService
                 throw new RuntimeException('این تسک صرفاً اطلاع‌رسانی است و پاسخ نمی‌پذیرد.');
             }
 
-            $recipient = $this->fetchOne(
-                "SELECT * FROM task_recipients
-                 WHERE task_id = ? AND is_active = 1
-                   AND (
-                        (recipient_type = 'individual' AND recipient_user_id = ?)
-                        OR
-                        (recipient_type = 'branch' AND recipient_branch_id IN (
-                            SELECT assigned.branch_id
-                            FROM (
-                                SELECT user_branch_id AS branch_id
-                                FROM users
-                                WHERE id = ? AND user_branch_id IS NOT NULL
-                                UNION
-                                SELECT branch_id FROM user_branches WHERE user_id = ?
-                            ) assigned
-                        ))
-                   )
-                 LIMIT 1 FOR UPDATE",
-                [$taskId, $this->actorId, $this->actorId, $this->actorId]
-            );
+            if ($recipientId !== null && $recipientId > 0) {
+                $recipient = $this->fetchOne(
+                    "SELECT * FROM task_recipients
+                     WHERE id = ? AND task_id = ? AND is_active = 1
+                       AND (
+                            (recipient_type = 'individual' AND recipient_user_id = ?)
+                            OR
+                            (recipient_type = 'branch' AND recipient_branch_id IN (
+                                SELECT assigned.branch_id
+                                FROM (
+                                    SELECT user_branch_id AS branch_id
+                                    FROM users
+                                    WHERE id = ? AND user_branch_id IS NOT NULL
+                                    UNION
+                                    SELECT branch_id FROM user_branches WHERE user_id = ?
+                                ) assigned
+                            ))
+                       )
+                     LIMIT 1 FOR UPDATE",
+                    [$recipientId, $taskId, $this->actorId, $this->actorId, $this->actorId]
+                );
+            } else {
+                $recipient = $this->fetchOne(
+                    "SELECT * FROM task_recipients
+                     WHERE task_id = ? AND is_active = 1
+                       AND (
+                            (recipient_type = 'individual' AND recipient_user_id = ?)
+                            OR
+                            (recipient_type = 'branch' AND recipient_branch_id IN (
+                                SELECT assigned.branch_id
+                                FROM (
+                                    SELECT user_branch_id AS branch_id
+                                    FROM users
+                                    WHERE id = ? AND user_branch_id IS NOT NULL
+                                    UNION
+                                    SELECT branch_id FROM user_branches WHERE user_id = ?
+                                ) assigned
+                            ))
+                       )
+                     ORDER BY CASE WHEN recipient_type = 'individual' THEN 0 ELSE 1 END, id
+                     LIMIT 1 FOR UPDATE",
+                    [$taskId, $this->actorId, $this->actorId, $this->actorId]
+                );
+            }
             if (!$recipient) {
                 throw new RuntimeException('شما مخاطب این تسک نیستید و امکان ثبت پاسخ ندارید.');
             }
+            if ($recipient['recipient_type'] === 'branch' && $recipient['response_status'] === 'responded') {
+                throw new RuntimeException('این شعبه قبلاً پاسخ خود را ثبت کرده است؛ پاسخ دوم برای گیرنده مشترک مجاز نیست.');
+            }
+
             if ($recipient['recipient_type'] === 'branch' && $task['branch_response_policy'] === 'manager_only') {
                 $branchId = (int)$recipient['recipient_branch_id'];
                 $members = $this->fetchAll(
