@@ -561,8 +561,8 @@ final class TaskWorkflowService
                     (creator_user_id, creator_unit_id, task_kind, delivery_type, title,
                      description, priority, due_at, hierarchy_visibility,
                      branch_response_policy, status)
-                 VALUES (?, ?, ?, 'report', ?, ?, ?, ?, 0, ?, 'active')",
-                'iissssss',
+                 VALUES (?, ?, ?, 'report', ?, ?, ?, ?, ?, ?, 'active')",
+                'iisssssis',
                 [
                     $this->actorId,
                     $creatorUnitId,
@@ -571,6 +571,7 @@ final class TaskWorkflowService
                     $input['description'] ?? ('پیگیری تسک شماره ' . $originalTaskId),
                     $priority,
                     $dueAt,
+                    (int)$original['hierarchy_visibility'],
                     $original['branch_response_policy'],
                 ]
             );
