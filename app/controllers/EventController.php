@@ -58,7 +58,7 @@ final class EventController
             include BASE_PATH . '/app/views/events/detail.php';
         } catch (Throwable $e) {
             http_response_code(403);
-            echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+            echo 'ایونت پیدا نشد یا دسترسی لازم برای مشاهده آن را ندارید.';
         }
     }
 
@@ -108,7 +108,7 @@ final class EventController
             json_response(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Throwable $e) {
             error_log('[EventController] ' . $e->getMessage());
-            json_response(['success' => false, 'message' => $e->getMessage()], 403);
+            json_response(['success' => false, 'message' => 'در انجام عملیات خطایی رخ داد. گزارش خطا ثبت شد.'], 500);
         }
     }
 
