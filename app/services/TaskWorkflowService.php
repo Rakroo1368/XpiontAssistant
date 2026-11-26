@@ -235,6 +235,93 @@ final class TaskWorkflowService
         }
     }
 
+    public function updateExecutionStatus(int $taskId, int $recipientId, string $status): void
+    {
+        if (!in_array($status, ['new', 'tracking', 'in_progress', 'done'], true)) {
+            throw new InvalidArgumentException('وضعیت اجرای انتخاب‌شده معتبر نیست.');
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $task = $this->fetchOne(
+                "SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                [$taskId]
+            );
+            if (!$task) throw new RuntimeException('تسک موردنظر پیدا نشد.');
+            if (!in_array($task['status'], ['active', 'awaiting_review'], true)) {
+                throw new RuntimeException('وضعیت اجرای تسک بسته‌شده قابل تغییر نیست.');
+            }
+
+            $recipient = $this->fetchOne(
+                "SELECT * FROM task_recipients
+                 WHERE id = ? AND task_id = ? AND is_active = 1
+                 LIMIT 1 FOR UPDATE",
+                [$recipientId, $taskId]
+            );
+            if (!$recipient) throw new RuntimeException('گیرنده فعال این تسک پیدا نشد.');
+
+            $isAssigned = false;
+            if ($recipient['recipient_type'] === 'individual') {
+                $isAssigned = (int)$recipient['recipient_user_id'] === $this->actorId;
+            } else {
+                $isAssigned = in_array(
+                    (int)$recipient['recipient_branch_id'],
+                    $this->scope->branchIdsForUser($this->actorId),
+                    true
+                );
+                if ($isAssigned && $task['branch_response_policy'] === 'manager_only'
+                    && !$this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id'])) {
+                    $isAssigned = false;
+                }
+            }
+            if (!$isAssigned) {
+                throw new RuntimeException('شما اجازه تغییر وضعیت اجرای این مخاطب را ندارید.');
+            }
+
+            $before = [
+                'execution_status' => $recipient['execution_status'],
+                'completed_at' => $recipient['completed_at'],
+            ];
+            $this->execute(
+                "UPDATE task_recipients
+                 SET execution_status = ?,
+                     completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END
+                 WHERE id = ?",
+                'ssi',
+                [$status, $status, $recipientId]
+            );
+            $this->execute(
+                "INSERT INTO task_recipient_history
+                    (task_recipient_id, actor_user_id, action, before_data, after_data)
+                 VALUES (?, ?, 'execution_status_changed', ?, ?)",
+                'iiss',
+                [
+                    $recipientId,
+                    $this->actorId,
+                    json_encode($before, JSON_UNESCAPED_UNICODE),
+                    json_encode(['execution_status' => $status], JSON_UNESCAPED_UNICODE),
+                ]
+            );
+            $this->execute(
+                "INSERT INTO task_notifications
+                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                 VALUES (?, ?, 'task_progress_updated', ?, ?, NOW(), 'pending')",
+                'iiss',
+                [
+                    (int)$task['creator_user_id'],
+                    $taskId,
+                    (string)$task['title'],
+                    (string)$recipient['recipient_name_snapshot'] . ' وضعیت اجرای تسک را تغییر داد.',
+                ]
+            );
+
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
     public function closeTask(int $taskId, string $reason = ''): void
     {
         $reason = trim($reason);
@@ -720,6 +807,7 @@ final class TaskWorkflowService
         $myRecipientIds = [];
         $respondableRecipientIds = [];
         $respondableRecipients = [];
+        $updateableRecipients = [];
         foreach ($recipients as $recipient) {
             if (empty($recipient['is_active'])) continue;
             $isMyIndividual = $recipient['recipient_type'] === 'individual'
@@ -731,9 +819,12 @@ final class TaskWorkflowService
                 $managerAllowed = $recipient['recipient_type'] !== 'branch'
                     || $task['branch_response_policy'] !== 'manager_only'
                     || $this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id']);
-                if ($managerAllowed && ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending')) {
-                    $respondableRecipientIds[] = (int)$recipient['id'];
-                    $respondableRecipients[] = $recipient;
+                if ($managerAllowed) {
+                    $updateableRecipients[] = $recipient;
+                    if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
+                        $respondableRecipientIds[] = (int)$recipient['id'];
+                        $respondableRecipients[] = $recipient;
+                    }
                 }
             }
         }
@@ -758,6 +849,8 @@ final class TaskWorkflowService
             'is_recipient' => $isRecipient,
             'can_respond' => (bool)$respondableRecipientIds && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
             'respondable_recipients' => $respondableRecipients,
+            'updateable_recipients' => $updateableRecipients,
+            'can_update_execution' => (bool)$updateableRecipients && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_close' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_reopen' => $isCreator && $task['status'] === 'closed',
             'can_edit' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
