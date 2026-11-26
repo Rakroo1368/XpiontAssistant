@@ -26,6 +26,7 @@ jobs:
           php -l app/services/WorkAttachmentService.php
           php -l app/views/tasks/index.php
           php -l app/views/tasks/detail.php
+          php -l app/views/tasks/reports.php
           php -l app/views/events/index.php
           php -l app/views/events/detail.php
           php -l app/views/notifications/tasks.php
