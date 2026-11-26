@@ -149,6 +149,30 @@ final class TaskAudienceService
             return [];
         }
 
+        // A user may be assigned to several branches. Do not let a colleague's
+        // additional branch assignment expand the creator's own geographic scope.
+        if (!$this->scope->hasFullSystemScope()) {
+            if ($this->scope->isBranchScopedUser($this->actorId)) {
+                $allowedBranchIds = $this->scope->branchIdsForUser($this->actorId);
+            } else {
+                $regionIds = $this->scope->regionIdsForUser($this->actorId);
+                if (!$regionIds) {
+                    return [];
+                }
+                $regionPlaceholders = implode(',', array_fill(0, count($regionIds), '?'));
+                $allowedRows = fetch_all(
+                    "SELECT id FROM branches
+                     WHERE is_active = 1 AND region_id IN ({$regionPlaceholders})",
+                    $regionIds
+                ) ?: [];
+                $allowedBranchIds = array_map('intval', array_column($allowedRows, 'id'));
+            }
+            $branchIds = array_values(array_intersect($branchIds, $allowedBranchIds));
+        }
+        if (!$branchIds) {
+            return [];
+        }
+
         $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
         return fetch_all(
             "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
@@ -284,10 +308,7 @@ final class TaskAudienceService
             return false;
         }
 
-        if ($this->scope->hasFullSystemScope()) {
-            return true;
-        }
-
+        // Global geographic scope never bypasses the organizational role tree.
         if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) {
             return false;
         }
@@ -299,6 +320,10 @@ final class TaskAudienceService
                 !$this->scope->hasDirectedUnitGrant($sourceUnitId, $targetUnitId)) {
                 return false;
             }
+        }
+
+        if ($this->scope->hasFullSystemScope()) {
+            return true;
         }
 
         if ($this->scope->isBranchScopedUser($this->actorId)) {
