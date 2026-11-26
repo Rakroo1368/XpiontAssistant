@@ -1,0 +1,153 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+
+function event_h($value): string
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+?>
+<div class="container-fluid py-4" dir="rtl">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">ایونت‌های کاری</h2>
+            <div class="text-muted">ثبت نتیجه فعالیت‌ها و مستندسازی کارهای مرتبط با تسک‌ها</div>
+        </div>
+        <?php if ($canCreate): ?>
+            <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#eventCreatePanel">ثبت ایونت جدید</button>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($canCreate): ?>
+    <section class="collapse mb-4" id="eventCreatePanel">
+        <div class="card card-body shadow-sm">
+            <h5 class="mb-3">اطلاعات ایونت</h5>
+            <form id="eventCreateForm">
+                <input type="hidden" name="_csrf_token" value="<?= event_h($csrf) ?>">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="eventTitle">عنوان</label>
+                        <input class="form-control" id="eventTitle" name="title" maxlength="200" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="eventType">نوع فعالیت</label>
+                        <input class="form-control" id="eventType" name="event_type" maxlength="80" placeholder="جلسه، بازدید، پیگیری...">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="eventDate">تاریخ و ساعت وقوع</label>
+                        <input class="form-control" type="datetime-local" id="eventDate" name="occurred_at" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="eventRegion">منطقه</label>
+                        <select class="form-select" id="eventRegion" name="region_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['regions'] as $region): ?>
+                                <option value="<?= (int)$region['id'] ?>"><?= event_h($region['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="eventBranch">شعبه</label>
+                        <select class="form-select" id="eventBranch" name="branch_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['branches'] as $branch): ?>
+                                <option value="<?= (int)$branch['id'] ?>"><?= event_h($branch['branch_name']) ?><?= $branch['region_name'] ? ' (' . event_h($branch['region_name']) . ')' : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="eventUnit">واحد</label>
+                        <select class="form-select" id="eventUnit" name="unit_id">
+                            <option value="">انتخاب نشده</option>
+                            <?php foreach ($locations['units'] as $unit): ?>
+                                <option value="<?= (int)$unit['id'] ?>"><?= event_h($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="eventLocation">محل دقیق / توضیح مکان</label>
+                        <input class="form-control" id="eventLocation" name="location_text" maxlength="255">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="eventDescription">شرح و نتیجه فعالیت</label>
+                        <textarea class="form-control" id="eventDescription" name="description" rows="4"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="eventParticipants">افراد مرتبط</label>
+                        <select class="form-select" id="eventParticipants" name="participant_user_ids[]" multiple size="7">
+                            <?php foreach ($participants as $person): ?>
+                                <option value="<?= (int)$person['id'] ?>"><?= event_h($person['full_name']) ?> — <?= event_h($person['role_name']) ?> — <?= event_h($person['branch_name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="text-muted">فقط افراد داخل محدوده جغرافیایی مجاز شما نمایش داده می‌شوند.</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="eventTasks">تسک‌های مرتبط (اختیاری)</label>
+                        <select class="form-select" id="eventTasks" name="task_ids[]" multiple size="7">
+                            <?php foreach ($eligibleTasks as $linkedTask): ?>
+                                <option value="<?= (int)$linkedTask['id'] ?>">#<?= (int)$linkedTask['id'] ?> — <?= event_h($linkedTask['title']) ?> (<?= event_h($linkedTask['status']) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="text-muted">ایونت می‌تواند مستقل باشد یا به چند تسک مرتبط شود.</small>
+                    </div>
+                    <div class="col-12 d-flex gap-2 align-items-center">
+                        <button class="btn btn-primary" type="submit">ثبت ایونت</button>
+                        <span id="eventCreateMessage" class="text-muted" role="status"></span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <section class="card shadow-sm">
+        <div class="card-header bg-white"><strong>فهرست ایونت‌های قابل مشاهده</strong></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>عنوان</th><th>نوع</th><th>تاریخ وقوع</th><th>محل</th><th>ثبت‌کننده</th></tr></thead>
+                <tbody>
+                <?php if (!$events): ?>
+                    <tr><td colspan="5" class="text-center text-muted py-4">ایونتی برای نمایش وجود ندارد.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($events as $event): ?>
+                    <tr>
+                        <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
+                        <td><?= event_h($event['event_type'] ?: '—') ?></td>
+                        <td><?= event_h($event['occurred_at']) ?></td>
+                        <td><?= event_h($event['location_text'] ?: '—') ?></td>
+                        <td><?= event_h($event['creator_name']) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<?php if ($canCreate): ?>
+<script>
+(() => {
+    const form = document.getElementById('eventCreateForm');
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        const message = document.getElementById('eventCreateMessage');
+        button.disabled = true;
+        const body = new FormData(form);
+        body.append('operation', 'create_event');
+        try {
+            const response = await fetch('/events/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message || 'ثبت ایونت انجام نشد.');
+            message.textContent = result.message;
+            window.location.href = '/events/detail?id=' + encodeURIComponent(result.event_id);
+        } catch (error) {
+            message.textContent = error.message;
+            button.disabled = false;
+        }
+    });
+})();
+</script>
+<?php endif; ?>
+
+<?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
