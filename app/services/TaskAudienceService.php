@@ -231,6 +231,9 @@ final class TaskAudienceService
         if (!in_array($mode, ['all_people', 'individuals', 'roles'], true)) {
             throw new InvalidArgumentException('روش انتخاب مخاطبان معتبر نیست.');
         }
+        if ($mode === 'roles' && !$roleIds) {
+            throw new InvalidArgumentException('برای انتخاب بر اساس سمت، حداقل یک سمت را انتخاب کنید.');
+        }
         if ($branchIds) {
             throw new InvalidArgumentException('برای تسک فردی، شناسه شعبه را در بخش مخاطبان شعبه‌ای ارسال کنید.');
         }
