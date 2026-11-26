@@ -124,6 +124,28 @@ final class TaskEditService
                         [$this->actorId, (int)$recipient['id']]
                     );
                     $this->recipientHistory((int)$recipient['id'], 'removed', $recipient, ['is_active' => 0]);
+                    if ($recipient['recipient_type'] === 'individual') {
+                        $this->execute(
+                            "UPDATE task_notifications SET status = 'cancelled'
+                             WHERE task_id = ? AND recipient_user_id = ? AND status = 'pending'",
+                            'ii',
+                            [$taskId, (int)$recipient['recipient_user_id']]
+                        );
+                    } else {
+                        $this->execute(
+                            "UPDATE task_notifications SET status = 'cancelled'
+                             WHERE task_id = ? AND recipient_user_id IN (
+                                SELECT member_id FROM (
+                                    SELECT u.id AS member_id
+                                    FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
+                                    WHERE u.status = 1 AND u.deleted_at IS NULL
+                                      AND (u.user_branch_id = ? OR ub.branch_id = ?)
+                                ) branch_members
+                             ) AND status = 'pending'",
+                            'iii',
+                            [$taskId, (int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
+                        );
+                    }
                 }
             }
 
