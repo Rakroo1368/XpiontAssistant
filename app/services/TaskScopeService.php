@@ -10,6 +10,12 @@ final class TaskScopeService
 {
     private mysqli $db;
     private int $actorId;
+    private array $userRowCache = [];
+    private array $branchIdsCache = [];
+    private array $regionIdsCache = [];
+    private array $branchScopeCache = [];
+    private array $roleAncestorCache = [];
+    private ?array $roleParentCache = null;
 
     public function __construct(mysqli $db, ?int $actorId = null)
     {
@@ -38,7 +44,10 @@ final class TaskScopeService
         if ($userId <= 0) {
             return null;
         }
-        return fetch_one(
+        if (array_key_exists($userId, $this->userRowCache)) {
+            return $this->userRowCache[$userId];
+        }
+        return $this->userRowCache[$userId] = (fetch_one(
             "SELECT u.id, u.full_name, u.role_id, u.user_branch_id, u.status,
                     r.role_slug, r.role_name, r.unit_id, r.parent_role_id
              FROM users u
@@ -46,7 +55,7 @@ final class TaskScopeService
              WHERE u.id = ? AND u.status = 1 AND u.deleted_at IS NULL
              LIMIT 1",
             [$userId]
-        ) ?: null;
+        ) ?: null);
     }
 
     /**
@@ -56,6 +65,9 @@ final class TaskScopeService
     {
         if ($userId <= 0) {
             return [];
+        }
+        if (array_key_exists($userId, $this->branchIdsCache)) {
+            return $this->branchIdsCache[$userId];
         }
         $rows = fetch_all(
             "SELECT b.id AS branch_id
@@ -71,7 +83,7 @@ final class TaskScopeService
             [$userId, $userId]
         ) ?: [];
 
-        return array_values(array_unique(array_filter(
+        return $this->branchIdsCache[$userId] = array_values(array_unique(array_filter(
             array_map(static fn($row) => (int)$row['branch_id'], $rows),
             static fn($id) => $id > 0
         )));
@@ -84,6 +96,9 @@ final class TaskScopeService
     {
         if ($userId <= 0) {
             return [];
+        }
+        if (array_key_exists($userId, $this->regionIdsCache)) {
+            return $this->regionIdsCache[$userId];
         }
         $rows = fetch_all(
             "SELECT ur.region_id
@@ -110,7 +125,7 @@ final class TaskScopeService
             [$userId, $userId, $userId]
         ) ?: [];
 
-        return array_values(array_unique(array_filter(
+        return $this->regionIdsCache[$userId] = array_values(array_unique(array_filter(
             array_map(static fn($row) => (int)$row['region_id'], $rows),
             static fn($id) => $id > 0
         )));
@@ -118,6 +133,9 @@ final class TaskScopeService
 
     public function isBranchScopedUser(int $userId): bool
     {
+        if (array_key_exists($userId, $this->branchScopeCache)) {
+            return $this->branchScopeCache[$userId];
+        }
         $directRegions = fetch_one(
             "SELECT 1 AS found
              FROM user_regions ur
@@ -126,7 +144,7 @@ final class TaskScopeService
              LIMIT 1",
             [$userId]
         );
-        return !$directRegions && count($this->branchIdsForUser($userId)) > 0;
+        return $this->branchScopeCache[$userId] = (!$directRegions && count($this->branchIdsForUser($userId)) > 0);
     }
 
     public function shareBranch(int $firstUserId, int $secondUserId): bool
@@ -145,37 +163,44 @@ final class TaskScopeService
 
     public function isRoleAncestorOfUser(int $ancestorUserId, int $descendantUserId): bool
     {
+        $cacheKey = $ancestorUserId . ':' . $descendantUserId;
+        if (array_key_exists($cacheKey, $this->roleAncestorCache)) {
+            return $this->roleAncestorCache[$cacheKey];
+        }
         $ancestor = $this->userRow($ancestorUserId);
         $descendant = $this->userRow($descendantUserId);
         if (!$ancestor || !$descendant || empty($ancestor['role_id']) || empty($descendant['role_id'])) {
-            return false;
+            return $this->roleAncestorCache[$cacheKey] = false;
         }
 
         $ancestorRoleId = (int)$ancestor['role_id'];
         $roleId = (int)$descendant['role_id'];
         // A user in the same role is a peer, not a manager/ancestor.
         if ($roleId === $ancestorRoleId) {
-            return false;
+            return $this->roleAncestorCache[$cacheKey] = false;
         }
 
-        $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
-        $parentById = [];
-        foreach ($roles as $role) {
-            $parentById[(int)$role['id']] = $role['parent_role_id'] === null
-                ? null
-                : (int)$role['parent_role_id'];
+        if ($this->roleParentCache === null) {
+            $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
+            $this->roleParentCache = [];
+            foreach ($roles as $role) {
+                $this->roleParentCache[(int)$role['id']] = $role['parent_role_id'] === null
+                    ? null
+                    : (int)$role['parent_role_id'];
+            }
         }
+        $parentById = $this->roleParentCache;
 
         $visited = [];
         $roleId = (int)($parentById[$roleId] ?? 0);
         while ($roleId > 0 && !isset($visited[$roleId])) {
             $visited[$roleId] = true;
             if ($roleId === $ancestorRoleId) {
-                return true;
+                return $this->roleAncestorCache[$cacheKey] = true;
             }
             $roleId = (int)($parentById[$roleId] ?? 0);
         }
-        return false;
+        return $this->roleAncestorCache[$cacheKey] = false;
     }
 
     /**
