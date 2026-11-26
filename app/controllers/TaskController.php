@@ -271,6 +271,19 @@ final class TaskController
                 throw new InvalidArgumentException('شناسه تسک معتبر نیست.');
             }
 
+            if ($operation === 'update_execution_status') {
+                $recipientId = filter_var($_POST['recipient_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$recipientId || $recipientId <= 0) {
+                    throw new InvalidArgumentException('شناسه مخاطب معتبر نیست.');
+                }
+                $workflow->updateExecutionStatus(
+                    (int)$taskId,
+                    (int)$recipientId,
+                    (string)($_POST['execution_status'] ?? '')
+                );
+                json_response(['success' => true, 'message' => 'وضعیت اجرای مخاطب به‌روزرسانی شد.']);
+            }
+
             if ($operation === 'submit_response') {
                 $hasFiles = isset($_FILES['attachments']) && (
                     (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
