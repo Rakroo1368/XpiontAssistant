@@ -28,7 +28,7 @@ final class TaskController
             't.creator_user_id = ?',
             "EXISTS (
                 SELECT 1 FROM task_recipients tr
-                WHERE tr.task_id = t.id
+                WHERE tr.task_id = t.id AND tr.is_active = 1
                   AND tr.recipient_type = 'individual'
                   AND tr.recipient_user_id = ?
             )",
@@ -39,7 +39,7 @@ final class TaskController
             $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
             $conditions[] = "EXISTS (
                 SELECT 1 FROM task_recipients tr
-                WHERE tr.task_id = t.id
+                WHERE tr.task_id = t.id AND tr.is_active = 1
                   AND tr.recipient_type = 'branch'
                   AND tr.recipient_branch_id IN ({$placeholders})
             )";
