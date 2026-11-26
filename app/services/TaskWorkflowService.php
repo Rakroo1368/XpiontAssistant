@@ -39,6 +39,9 @@ final class TaskWorkflowService
 
     public function canAccessTask(array $task): bool
     {
+        if (!$this->scope->userRow($this->actorId)) {
+            return false;
+        }
         if ((int)$task['creator_user_id'] === $this->actorId) {
             return true;
         }
@@ -73,6 +76,7 @@ final class TaskWorkflowService
 
     public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null): int
     {
+        $this->assertActiveActor();
         $responseText = trim($responseText);
         if ($responseText === '' && !$hasAttachments) {
             throw new InvalidArgumentException('متن پاسخ یا حداقل یک فایل پیوست کنید.');
@@ -237,6 +241,7 @@ final class TaskWorkflowService
 
     public function updateExecutionStatus(int $taskId, int $recipientId, string $status): void
     {
+        $this->assertActiveActor();
         if (!in_array($status, ['new', 'tracking', 'in_progress', 'done'], true)) {
             throw new InvalidArgumentException('وضعیت اجرای انتخاب‌شده معتبر نیست.');
         }
@@ -320,6 +325,7 @@ final class TaskWorkflowService
 
     public function closeTask(int $taskId, string $reason = ''): void
     {
+        $this->assertActiveActor();
         $reason = trim($reason);
         $this->db->begin_transaction();
         try {
@@ -418,6 +424,7 @@ final class TaskWorkflowService
 
     public function reopenTask(int $taskId, string $reason): void
     {
+        $this->assertActiveActor();
         $reason = trim($reason);
         if ($reason === '') {
             throw new InvalidArgumentException('برای بازگشایی تسک، ثبت دلیل الزامی است.');
@@ -503,6 +510,7 @@ final class TaskWorkflowService
 
     public function softDeleteTask(int $taskId, string $reason): void
     {
+        $this->assertActiveActor();
         $reason = trim($reason);
         if ($reason === '') {
             throw new InvalidArgumentException('برای حذف نرم تسک، ثبت دلیل الزامی است.');
@@ -553,6 +561,7 @@ final class TaskWorkflowService
 
     public function createFollowUpTask(int $originalTaskId, array $snapshotItemIds, array $input): int
     {
+        $this->assertActiveActor();
         $snapshotItemIds = array_values(array_unique(array_filter(
             array_map('intval', $snapshotItemIds),
             static fn($id) => $id > 0
@@ -856,6 +865,13 @@ final class TaskWorkflowService
             'snapshot_items' => $snapshotItems,
             'read_only_observer' => !$isCreator && !$isRecipient,
         ];
+    }
+
+    private function assertActiveActor(): void
+    {
+        if (!$this->scope->userRow($this->actorId)) {
+            throw new RuntimeException('حساب کاربری فعال برای انجام این عملیات پیدا نشد.');
+        }
     }
 
     private function isAuthorizedBranchManager(int $branchId): bool
