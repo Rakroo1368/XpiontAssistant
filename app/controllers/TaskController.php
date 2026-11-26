@@ -82,6 +82,8 @@ final class TaskController
                 continue;
             }
             if ($scope->canObserveTask($candidate)) {
+                // Observer projections must not reveal recipient counts.
+                $candidate['recipient_count'] = null;
                 $tasks[] = $candidate;
                 $knownTaskIds[(int)$candidate['id']] = true;
             }
