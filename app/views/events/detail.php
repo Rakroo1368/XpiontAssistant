@@ -26,9 +26,9 @@ if (!empty($event['occurred_at'])) {
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-4"><strong>نوع:</strong> <?= event_detail_h($event['event_type'] ?: '—') ?></div>
-                <div class="col-md-4"><strong>منطقه:</strong> <?= event_detail_h($event['region_id'] ?: '—') ?></div>
-                <div class="col-md-4"><strong>شعبه:</strong> <?= event_detail_h($event['branch_id'] ?: '—') ?></div>
-                <div class="col-md-6"><strong>واحد:</strong> <?= event_detail_h($event['unit_id'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>منطقه:</strong> <?= event_detail_h($event['region_name'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>شعبه:</strong> <?= event_detail_h($event['branch_name'] ?: '—') ?></div>
+                <div class="col-md-6"><strong>واحد:</strong> <?= event_detail_h($event['unit_name'] ?: '—') ?></div>
                 <div class="col-md-6"><strong>محل:</strong> <?= event_detail_h($event['location_text'] ?: '—') ?></div>
                 <div class="col-12"><strong>شرح و نتیجه:</strong><div class="mt-2" style="white-space:pre-wrap"><?= event_detail_h($event['description'] ?? '') ?></div></div>
             </div>
