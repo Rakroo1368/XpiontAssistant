@@ -59,13 +59,14 @@ foreach ($detail['recipients'] as $recipient) {
         <div class="card-header bg-white"><strong>وضعیت مخاطبان</strong></div>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
-                <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
+                <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
                 <tbody>
                 <?php foreach ($detail['recipients'] as $recipient): ?>
                     <tr>
                         <td><?= task_detail_h($recipient['recipient_name_snapshot'] ?: $recipient['recipient_branch_snapshot']) ?></td>
                         <td><?= $recipient['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
                         <td><?= empty($recipient['is_active']) ? 'از مخاطبان حذف شده' : ($recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده')) ?></td>
+                        <td><?= task_detail_h(['new'=>'جدید','tracking'=>'در حال پیگیری','in_progress'=>'در حال انجام','done'=>'انجام‌شده'][$recipient['execution_status']] ?? $recipient['execution_status']) ?></td>
                         <td><?= task_detail_h($recipient['response_user_name'] ?? '—') ?></td>
                         <td><?= task_detail_h($recipient['first_responded_at'] ?? '—') ?></td>
                     </tr>
@@ -205,6 +206,43 @@ foreach ($detail['recipients'] as $recipient) {
                 <span class="text-muted ms-2 uploadMessage" role="status"></span>
             </form>
             <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($detail['can_update_execution']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>به‌روزرسانی وضعیت اجرای کار</strong></div>
+        <div class="card-body">
+            <form id="taskExecutionStatusForm" class="row g-3 align-items-end">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <?php if (count($detail['updateable_recipients']) === 1): ?>
+                    <input type="hidden" name="recipient_id" value="<?= (int)$detail['updateable_recipients'][0]['id'] ?>">
+                <?php else: ?>
+                    <div class="col-md-5">
+                        <label class="form-label" for="executionRecipient">مخاطب</label>
+                        <select class="form-select" id="executionRecipient" name="recipient_id" required>
+                            <?php foreach ($detail['updateable_recipients'] as $target): ?>
+                                <option value="<?= (int)$target['id'] ?>"><?= $target['recipient_type'] === 'branch' ? 'شعبه: ' : 'فرد: ' ?><?= task_detail_h($target['recipient_name_snapshot'] ?: $target['recipient_branch_snapshot']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+                <div class="col-md-4">
+                    <label class="form-label" for="executionStatus">وضعیت اجرا</label>
+                    <select class="form-select" id="executionStatus" name="execution_status" required>
+                        <option value="new">جدید</option>
+                        <option value="tracking">در حال پیگیری</option>
+                        <option value="in_progress">در حال انجام</option>
+                        <option value="done">انجام‌شده</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-outline-primary" type="submit">ثبت وضعیت اجرا</button>
+                </div>
+                <div class="col-12"><span id="taskExecutionMessage" class="text-muted" role="status"></span></div>
+            </form>
         </div>
     </div>
     <?php endif; ?>
@@ -422,6 +460,14 @@ foreach ($detail['recipients'] as $recipient) {
             }
         });
     });
+
+    const executionForm = document.getElementById('taskExecutionStatusForm');
+    if (executionForm) {
+        executionForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendForm(executionForm, 'update_execution_status', document.getElementById('taskExecutionMessage'));
+        });
+    }
 
     const responseForm = document.getElementById('taskResponseForm');
     if (responseForm) {
