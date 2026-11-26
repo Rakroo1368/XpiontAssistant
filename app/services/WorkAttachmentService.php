@@ -275,7 +275,7 @@ final class WorkAttachmentService
             $recipient = $this->fetchOne(
                 "SELECT recipient_type, recipient_user_id, recipient_branch_id
                  FROM task_recipients
-                 WHERE task_id = ? AND id = (
+                 WHERE task_id = ? AND is_active = 1 AND id = (
                     SELECT task_recipient_id FROM task_responses WHERE id = ? LIMIT 1
                  ) LIMIT 1",
                 [(int)$row['task_id'], $ownerId]
