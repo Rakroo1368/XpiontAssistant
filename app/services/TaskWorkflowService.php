@@ -370,18 +370,28 @@ final class TaskWorkflowService
         );
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
-        $isRecipient = (bool)$this->fetchOne(
-            "SELECT 1 AS found FROM task_recipients
-             WHERE task_id = ? AND (
-                (recipient_type='individual' AND recipient_user_id = ?)
-                OR recipient_branch_id IN (
-                    SELECT branch_id FROM user_branches WHERE user_id = ?
-                    UNION
-                    SELECT user_branch_id FROM users WHERE id = ? AND user_branch_id IS NOT NULL
-                )
-             ) LIMIT 1",
-            [$taskId, $this->actorId, $this->actorId, $this->actorId]
-        );
+        $myRecipientIds = [];
+        foreach ($recipients as $recipient) {
+            $isMyIndividual = $recipient['recipient_type'] === 'individual'
+                && (int)$recipient['recipient_user_id'] === $this->actorId;
+            $isMyBranch = $recipient['recipient_type'] === 'branch'
+                && in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
+            if ($isMyIndividual || $isMyBranch) {
+                $myRecipientIds[] = (int)$recipient['id'];
+            }
+        }
+        $isRecipient = (bool)$myRecipientIds;
+
+        if (!$isCreator) {
+            $recipients = array_values(array_filter(
+                $recipients,
+                static fn($recipient) => in_array((int)$recipient['id'], $myRecipientIds, true)
+            ));
+            $responses = array_values(array_filter(
+                $responses,
+                static fn($response) => in_array((int)$response['task_recipient_id'], $myRecipientIds, true)
+            ));
+        }
 
         return [
             'task' => $task,
