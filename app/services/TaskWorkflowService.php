@@ -334,6 +334,12 @@ final class TaskWorkflowService
                 [$this->actorId, $taskId]
             );
             $this->execute(
+                "UPDATE task_notifications SET status = 'cancelled'
+                 WHERE task_id = ? AND status = 'pending'",
+                'i',
+                [$taskId]
+            );
+            $this->execute(
                 "INSERT INTO task_history (task_id, actor_user_id, action, before_data, after_data, reason)
                  VALUES (?, ?, 'soft_deleted', ?, ?, ?)",
                 'iisss',
