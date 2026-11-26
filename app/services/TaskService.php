@@ -143,7 +143,7 @@ final class TaskService
                         $taskId,
                         $userId,
                         (string)$recipient['full_name'],
-                        (string)($recipient['role_slug'] ?? ''),
+                        (string)($recipient['role_name'] ?? ''),
                         implode('، ', $branchNames),
                         $recipientStatus,
                     ]
