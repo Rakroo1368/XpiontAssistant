@@ -89,9 +89,15 @@ if (!empty($event['occurred_at'])) {
     </div>
 
     <?php if ($detail['can_edit']): ?>
-    <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong>ویرایش ایونت</strong></div>
-        <div class="card-body">
+    <button class="btn btn-primary mb-3" type="button" data-bs-toggle="modal" data-bs-target="#eventEditModal">ویرایش ایونت</button>
+    <div class="modal fade" id="eventEditModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">ویرایش ایونت</h5>
+                    <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="بستن"></button>
+                </div>
+                <div class="modal-body">
             <form id="eventEditForm">
                 <input type="hidden" name="_csrf_token" value="<?= event_detail_h($csrf) ?>">
                 <input type="hidden" name="event_id" value="<?= (int)$event['id'] ?>">
@@ -165,6 +171,8 @@ if (!empty($event['occurred_at'])) {
                     </div>
                 </div>
             </form>
+                </div>
+            </div>
         </div>
     </div>
 
