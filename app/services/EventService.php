@@ -1,0 +1,504 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/TaskScopeService.php';
+require_once __DIR__ . '/TaskWorkflowService.php';
+
+final class EventService
+{
+    private mysqli $db;
+    private int $actorId;
+    private TaskScopeService $scope;
+    private TaskWorkflowService $taskWorkflow;
+
+    public function __construct(mysqli $db, ?int $actorId = null)
+    {
+        $this->db = $db;
+        $this->scope = new TaskScopeService($db, $actorId);
+        $this->actorId = $this->scope->actorId();
+        $this->taskWorkflow = new TaskWorkflowService($db, $this->actorId);
+    }
+
+    public function createEvent(array $input): int
+    {
+        $data = $this->validateEventInput($input);
+        $this->db->begin_transaction();
+        try {
+            $this->execute(
+                "INSERT INTO events
+                    (creator_user_id, title, event_type, occurred_at, description,
+                     location_text, region_id, branch_id, unit_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                'issssssii',
+                [
+                    $this->actorId,
+                    $data['title'],
+                    $data['event_type'],
+                    $data['occurred_at'],
+                    $data['description'],
+                    $data['location_text'],
+                    $data['region_id'],
+                    $data['branch_id'],
+                    $data['unit_id'],
+                ]
+            );
+            $eventId = (int)$this->db->insert_id;
+
+            $this->syncParticipants($eventId, $data['participant_user_ids']);
+            $this->syncTasks($eventId, $data['task_ids']);
+
+            foreach ($data['participant_user_ids'] as $userId) {
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, event_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, 'event_created', ?, ?, NOW(), 'pending')",
+                    'iiss',
+                    [$userId, $eventId, $data['title'], 'یک ایونت کاری جدید برای شما ثبت شده است.']
+                );
+            }
+
+            $this->writeHistory($eventId, 'created', null, $data);
+            $this->db->commit();
+            return $eventId;
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function updateEvent(int $eventId, array $input): void
+    {
+        $data = $this->validateEventInput($input);
+        $this->db->begin_transaction();
+        try {
+            $before = $this->fetchOne(
+                "SELECT * FROM events WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                [$eventId]
+            );
+            if (!$before) {
+                throw new RuntimeException('ایونت موردنظر پیدا نشد.');
+            }
+            if ((int)$before['creator_user_id'] !== $this->actorId) {
+                throw new RuntimeException('فقط ثبت‌کننده ایونت می‌تواند آن را ویرایش کند.');
+            }
+
+            $this->execute(
+                "UPDATE events
+                 SET title = ?, event_type = ?, occurred_at = ?, description = ?,
+                     location_text = ?, region_id = ?, branch_id = ?, unit_id = ?
+                 WHERE id = ?",
+                'sssssiiii',
+                [
+                    $data['title'],
+                    $data['event_type'],
+                    $data['occurred_at'],
+                    $data['description'],
+                    $data['location_text'],
+                    $data['region_id'],
+                    $data['branch_id'],
+                    $data['unit_id'],
+                    $eventId,
+                ]
+            );
+            $this->syncParticipants($eventId, $data['participant_user_ids']);
+            $this->syncTasks($eventId, $data['task_ids']);
+            $this->writeHistory($eventId, 'updated', $before, $data);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function softDeleteEvent(int $eventId, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new InvalidArgumentException('برای حذف نرم ایونت، ثبت دلیل الزامی است.');
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $event = $this->fetchOne(
+                "SELECT * FROM events WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                [$eventId]
+            );
+            if (!$event) {
+                throw new RuntimeException('ایونت موردنظر پیدا نشد.');
+            }
+            if ((int)$event['creator_user_id'] !== $this->actorId) {
+                throw new RuntimeException('فقط ثبت‌کننده ایونت می‌تواند آن را حذف کند.');
+            }
+
+            $this->execute(
+                "UPDATE events SET deleted_by = ?, deleted_at = NOW() WHERE id = ?",
+                'ii',
+                [$this->actorId, $eventId]
+            );
+            $this->writeHistory($eventId, 'soft_deleted', $event, ['deleted' => true], $reason);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function visibleEvents(): array
+    {
+        $rows = $this->fetchAll(
+            "SELECT DISTINCT e.*, creator.full_name AS creator_name
+             FROM events e
+             INNER JOIN users creator ON creator.id = e.creator_user_id
+             LEFT JOIN event_participants ep ON ep.event_id = e.id
+             LEFT JOIN event_tasks et ON et.event_id = e.id
+             LEFT JOIN tasks t ON t.id = et.task_id AND t.deleted_at IS NULL
+             WHERE e.deleted_at IS NULL
+               AND (e.creator_user_id = ? OR ep.user_id = ?)
+             ORDER BY e.occurred_at DESC, e.id DESC
+             LIMIT 300",
+            [$this->actorId, $this->actorId]
+        );
+
+        $seen = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $rows), true);
+        $linked = $this->fetchAll(
+            "SELECT DISTINCT e.*, creator.full_name AS creator_name,
+                    t.id AS linked_task_id, t.creator_user_id AS linked_task_creator_id,
+                    t.hierarchy_visibility, t.task_kind, t.delivery_type, t.title AS linked_task_title,
+                    t.status AS linked_task_status, t.deleted_at AS linked_task_deleted_at
+             FROM events e
+             INNER JOIN event_tasks et ON et.event_id = e.id
+             INNER JOIN tasks t ON t.id = et.task_id
+             INNER JOIN users creator ON creator.id = e.creator_user_id
+             WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
+               AND t.hierarchy_visibility = 1
+             ORDER BY e.occurred_at DESC LIMIT 300",
+            []
+        );
+        foreach ($linked as $row) {
+            $task = [
+                'id' => $row['linked_task_id'],
+                'creator_user_id' => $row['linked_task_creator_id'],
+                'hierarchy_visibility' => $row['hierarchy_visibility'],
+            ];
+            if (!isset($seen[(int)$row['id']]) && $this->scope->canObserveTask($task)) {
+                unset(
+                    $row['linked_task_id'], $row['linked_task_creator_id'],
+                    $row['hierarchy_visibility'], $row['task_kind'],
+                    $row['delivery_type'], $row['linked_task_title'],
+                    $row['linked_task_status'], $row['linked_task_deleted_at']
+                );
+                $rows[] = $row;
+                $seen[(int)$row['id']] = true;
+            }
+        }
+
+        return $rows;
+    }
+
+    public function eventDetail(int $eventId): array
+    {
+        $event = $this->fetchOne(
+            "SELECT e.*, creator.full_name AS creator_name
+             FROM events e
+             INNER JOIN users creator ON creator.id = e.creator_user_id
+             WHERE e.id = ? AND e.deleted_at IS NULL LIMIT 1",
+            [$eventId]
+        );
+        if (!$event) {
+            throw new RuntimeException('ایونت موردنظر پیدا نشد.');
+        }
+
+        $isCreator = (int)$event['creator_user_id'] === $this->actorId;
+        $isParticipant = (bool)$this->fetchOne(
+            "SELECT 1 AS found FROM event_participants WHERE event_id = ? AND user_id = ? LIMIT 1",
+            [$eventId, $this->actorId]
+        );
+
+        $linkedTasks = $this->fetchAll(
+            "SELECT t.id, t.title, t.status, t.creator_user_id, t.hierarchy_visibility
+             FROM event_tasks et
+             INNER JOIN tasks t ON t.id = et.task_id
+             WHERE et.event_id = ? AND t.deleted_at IS NULL",
+            [$eventId]
+        );
+
+        $canSeeThroughTask = false;
+        foreach ($linkedTasks as $task) {
+            if ($this->taskWorkflow->canAccessTask($task)) {
+                $canSeeThroughTask = true;
+                break;
+            }
+        }
+        if (!$isCreator && !$isParticipant && !$canSeeThroughTask) {
+            throw new RuntimeException('شما به این ایونت دسترسی ندارید.');
+        }
+
+        $participants = [];
+        $tasks = [];
+        if ($isCreator) {
+            $participants = $this->fetchAll(
+                "SELECT u.id, u.full_name
+                 FROM event_participants ep
+                 INNER JOIN users u ON u.id = ep.user_id
+                 WHERE ep.event_id = ? ORDER BY u.full_name",
+                [$eventId]
+            );
+            $tasks = $linkedTasks;
+        } else {
+            // Non-creators see only the linked task titles they can access.
+            foreach ($linkedTasks as $task) {
+                if ($this->taskWorkflow->canAccessTask($task)) {
+                    $tasks[] = $task;
+                }
+            }
+        }
+
+        return [
+            'event' => $event,
+            'participants' => $participants,
+            'tasks' => $tasks,
+            'is_creator' => $isCreator,
+            'can_edit' => $isCreator,
+            'can_delete' => $isCreator,
+        ];
+    }
+
+    private function validateEventInput(array $input): array
+    {
+        $title = trim((string)($input['title'] ?? ''));
+        $eventType = trim((string)($input['event_type'] ?? ''));
+        $description = trim((string)($input['description'] ?? ''));
+        $location = trim((string)($input['location_text'] ?? ''));
+        $occurredAt = $this->normalizeDateTime($input['occurred_at'] ?? null);
+        $regionId = $this->positiveIntOrNull($input['region_id'] ?? null);
+        $branchId = $this->positiveIntOrNull($input['branch_id'] ?? null);
+        $unitId = $this->positiveIntOrNull($input['unit_id'] ?? null);
+        $participantIds = $this->normalizeIds($input['participant_user_ids'] ?? []);
+        $taskIds = $this->normalizeIds($input['task_ids'] ?? []);
+
+        if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
+            throw new InvalidArgumentException('عنوان ایونت الزامی است و حداکثر ۲۰۰ کاراکتر باشد.');
+        }
+        if ($eventType !== '' && mb_strlen($eventType, 'UTF-8') > 80) {
+            throw new InvalidArgumentException('نوع ایونت بیش از حد مجاز است.');
+        }
+        if ($occurredAt === null) {
+            throw new InvalidArgumentException('تاریخ و ساعت وقوع ایونت الزامی است.');
+        }
+        if (mb_strlen($location, 'UTF-8') > 255) {
+            throw new InvalidArgumentException('محل وقوع بیش از حد مجاز است.');
+        }
+
+        $actor = $this->scope->userRow($this->actorId);
+        if (!$actor) {
+            throw new RuntimeException('کاربر فعال برای ثبت ایونت پیدا نشد.');
+        }
+
+        $actorBranches = $this->scope->branchIdsForUser($this->actorId);
+        $actorRegions = $this->scope->regionIdsForUser($this->actorId);
+        $fullScope = $this->scope->hasFullSystemScope();
+
+        if ($branchId !== null) {
+            $branch = $this->fetchOne(
+                "SELECT id, region_id FROM branches WHERE id = ? AND is_active = 1 LIMIT 1",
+                [$branchId]
+            );
+            if (!$branch) {
+                throw new InvalidArgumentException('شعبه انتخاب‌شده معتبر یا فعال نیست.');
+            }
+            $branchRegionId = $branch['region_id'] === null ? null : (int)$branch['region_id'];
+            $allowedBranch = $fullScope
+                || in_array($branchId, $actorBranches, true)
+                || ($branchRegionId !== null && in_array($branchRegionId, $actorRegions, true));
+            if (!$allowedBranch) {
+                throw new InvalidArgumentException('شعبه انتخاب‌شده خارج از محدوده جغرافیایی شماست.');
+            }
+            if ($regionId !== null && $branchRegionId !== $regionId) {
+                throw new InvalidArgumentException('منطقه انتخاب‌شده با منطقه شعبه مطابقت ندارد.');
+            }
+            if ($regionId === null) {
+                $regionId = $branchRegionId;
+            }
+        }
+
+        if ($regionId !== null) {
+            $region = $this->fetchOne(
+                "SELECT id FROM regions WHERE id = ? AND is_active = 1 LIMIT 1",
+                [$regionId]
+            );
+            if (!$region || (!$fullScope && !in_array($regionId, $actorRegions, true))) {
+                throw new InvalidArgumentException('منطقه انتخاب‌شده خارج از محدوده مجاز شماست.');
+            }
+        }
+
+        if ($unitId !== null) {
+            $actorUnitId = (int)($actor['unit_id'] ?? 0);
+            if ($unitId !== $actorUnitId && !$fullScope) {
+                throw new InvalidArgumentException('ثبت ایونت برای واحد انتخاب‌شده مجاز نیست.');
+            }
+            $unit = $this->fetchOne("SELECT id FROM units WHERE id = ? LIMIT 1", [$unitId]);
+            if (!$unit) {
+                throw new InvalidArgumentException('واحد انتخاب‌شده معتبر نیست.');
+            }
+        }
+
+        $allowedParticipants = [];
+        foreach ($participantIds as $participantId) {
+            if ($participantId === $this->actorId) {
+                $allowedParticipants[] = $participantId;
+                continue;
+            }
+            $candidate = $this->scope->userRow($participantId);
+            if (!$candidate) {
+                throw new InvalidArgumentException('یکی از افراد انتخاب‌شده فعال نیست.');
+            }
+            $allowed = $fullScope
+                || ($this->scope->isBranchScopedUser($this->actorId)
+                    ? $this->scope->shareBranch($this->actorId, $participantId)
+                    : $this->scope->shareRegion($this->actorId, $participantId));
+            if (!$allowed) {
+                throw new InvalidArgumentException('یکی از افراد انتخاب‌شده خارج از محدوده مجاز شماست.');
+            }
+            $allowedParticipants[] = $participantId;
+        }
+
+        foreach ($taskIds as $taskId) {
+            $this->taskWorkflow->taskForActor($taskId);
+        }
+
+        return [
+            'title' => $title,
+            'event_type' => $eventType !== '' ? $eventType : null,
+            'occurred_at' => $occurredAt,
+            'description' => $description !== '' ? $description : null,
+            'location_text' => $location !== '' ? $location : null,
+            'region_id' => $regionId,
+            'branch_id' => $branchId,
+            'unit_id' => $unitId,
+            'participant_user_ids' => $allowedParticipants,
+            'task_ids' => $taskIds,
+        ];
+    }
+
+    private function syncParticipants(int $eventId, array $participantIds): void
+    {
+        $this->execute("DELETE FROM event_participants WHERE event_id = ?", 'i', [$eventId]);
+        foreach ($participantIds as $userId) {
+            $this->execute(
+                "INSERT INTO event_participants (event_id, user_id, added_by) VALUES (?, ?, ?)",
+                'iii',
+                [$eventId, $userId, $this->actorId]
+            );
+        }
+    }
+
+    private function syncTasks(int $eventId, array $taskIds): void
+    {
+        $this->execute("DELETE FROM event_tasks WHERE event_id = ?", 'i', [$eventId]);
+        foreach ($taskIds as $taskId) {
+            $this->execute(
+                "INSERT INTO event_tasks (event_id, task_id, linked_by) VALUES (?, ?, ?)",
+                'iii',
+                [$eventId, $taskId, $this->actorId]
+            );
+        }
+    }
+
+    private function writeHistory(int $eventId, string $action, ?array $before, array $after, ?string $reason = null): void
+    {
+        $this->execute(
+            "INSERT INTO event_history (event_id, actor_user_id, action, before_data, after_data, reason)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            'iissss',
+            [
+                $eventId,
+                $this->actorId,
+                $action,
+                $before === null ? null : json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $reason,
+            ]
+        );
+    }
+
+    private function normalizeDateTime($value): ?string
+    {
+        if ($value === null || trim((string)$value) === '') return null;
+        $raw = str_replace('T', ' ', trim((string)$value));
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $raw)) $raw .= ':00';
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $raw);
+        $errors = DateTimeImmutable::getLastErrors();
+        if (!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d H:i:s') !== $raw) {
+            throw new InvalidArgumentException('تاریخ و ساعت وقوع ایونت معتبر نیست.');
+        }
+        return $raw;
+    }
+
+    private function positiveIntOrNull($value): ?int
+    {
+        if ($value === null || $value === '') return null;
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+        return $id !== false && $id > 0 ? (int)$id : null;
+    }
+
+    private function normalizeIds($values): array
+    {
+        if (!is_array($values)) return [];
+        $ids = [];
+        foreach ($values as $value) {
+            $id = filter_var($value, FILTER_VALIDATE_INT);
+            if ($id !== false && (int)$id > 0) $ids[] = (int)$id;
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private function execute(string $sql, string $types, array $params): void
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException('آماده‌سازی دستور دیتابیس ناموفق بود: ' . $this->db->error);
+        if ($params) {
+            $refs = [];
+            foreach ($params as $key => $value) $refs[$key] = &$params[$key];
+            if (!$stmt->bind_param($types, ...$refs)) {
+                $error = $stmt->error;
+                $stmt->close();
+                throw new RuntimeException('اتصال پارامترها ناموفق بود: ' . $error);
+            }
+        }
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('اجرای دستور دیتابیس ناموفق بود: ' . $error);
+        }
+        $stmt->close();
+    }
+
+    private function fetchOne(string $sql, array $params): ?array
+    {
+        $rows = $this->fetchAll($sql, $params);
+        return $rows[0] ?? null;
+    }
+
+    private function fetchAll(string $sql, array $params): array
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) throw new RuntimeException('آماده‌سازی پرس‌وجو ناموفق بود: ' . $this->db->error);
+        if ($params) {
+            $types = '';
+            foreach ($params as $value) $types .= is_int($value) ? 'i' : 's';
+            $refs = [];
+            foreach ($params as $key => $value) $refs[$key] = &$params[$key];
+            $stmt->bind_param($types, ...$refs);
+        }
+        if (!$stmt->execute()) {
+            $error = $stmt->error;
+            $stmt->close();
+            throw new RuntimeException('اجرای پرس‌وجو ناموفق بود: ' . $error);
+        }
+        $result = $stmt->get_result();
+        $rows = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+        $stmt->close();
+        return $rows;
+    }
+}
