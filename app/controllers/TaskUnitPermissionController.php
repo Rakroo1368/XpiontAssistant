@@ -63,7 +63,7 @@ final class TaskUnitPermissionController
             json_response(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Throwable $e) {
             error_log('[TaskUnitPermissionController] ' . $e->getMessage());
-            json_response(['success' => false, 'message' => $e->getMessage()], 403);
+            json_response(['success' => false, 'message' => 'در انجام عملیات خطایی رخ داد. گزارش خطا ثبت شد.'], 500);
         }
     }
 }
