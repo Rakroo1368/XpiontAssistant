@@ -245,11 +245,17 @@ final class WorkAttachmentService
     private function assertViewAccess(string $ownerType, int $ownerId): void
     {
         if ($ownerType === 'task') {
-            $this->tasks->taskForActor($ownerId);
+            $detail = $this->tasks->taskDetail($ownerId);
+            if (!empty($detail['read_only_observer'])) {
+                throw new RuntimeException('ناظر سلسله‌مراتبی اجازه مشاهده پیوست‌های تسک را ندارد.');
+            }
             return;
         }
         if ($ownerType === 'event') {
-            $this->events->eventDetail($ownerId);
+            $detail = $this->events->eventDetail($ownerId);
+            if (empty($detail['is_creator']) && empty($detail['is_participant'])) {
+                throw new RuntimeException('ناظر فقط‌خواندنی اجازه مشاهده پیوست‌های ایونت را ندارد.');
+            }
             return;
         }
         if ($ownerType === 'task_response') {
