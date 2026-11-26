@@ -2,6 +2,7 @@
 
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/services/TaskService.php';
+require_once BASE_PATH . '/app/services/TaskWorkflowService.php';
 
 final class TaskController
 {
@@ -57,14 +58,71 @@ final class TaskController
                CASE WHEN t.status IN ('active','awaiting_review') THEN 0 ELSE 1 END,
                COALESCE(t.due_at, t.created_at) ASC,
                t.id DESC
-             LIMIT 200",
+             LIMIT 300",
             $params
         ) ?: [];
+
+        // Hierarchy observers are read-only and must pass the same geographic scope check.
+        $observerCandidates = fetch_all(
+            "SELECT t.id, t.task_kind, t.delivery_type, t.title, t.priority,
+                    t.due_at, t.status, t.created_at, t.creator_user_id,
+                    creator.full_name AS creator_name,
+                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id) AS recipient_count
+             FROM tasks t
+             INNER JOIN users creator ON creator.id=t.creator_user_id
+             WHERE t.deleted_at IS NULL AND t.hierarchy_visibility = 1
+               AND t.creator_user_id <> ?
+             ORDER BY t.id DESC LIMIT 500",
+            [$userId]
+        ) ?: [];
+        $knownTaskIds = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $tasks), true);
+        foreach ($observerCandidates as $candidate) {
+            if (isset($knownTaskIds[(int)$candidate['id']])) {
+                continue;
+            }
+            if ($scope->canObserveTask($candidate)) {
+                $tasks[] = $candidate;
+                $knownTaskIds[(int)$candidate['id']] = true;
+            }
+        }
+
+        usort($tasks, static function ($a, $b) {
+            $aOpen = in_array($a['status'], ['active', 'awaiting_review'], true) ? 0 : 1;
+            $bOpen = in_array($b['status'], ['active', 'awaiting_review'], true) ? 0 : 1;
+            if ($aOpen !== $bOpen) return $aOpen <=> $bOpen;
+            return strcmp((string)($a['due_at'] ?: $a['created_at']), (string)($b['due_at'] ?: $b['created_at']));
+        });
+        $tasks = array_slice($tasks, 0, 300);
 
         $canCreate = can('create_tasks');
         $csrf = csrf_token();
         $NAV = 'مدیریت تسک‌ها';
         include BASE_PATH . '/app/views/tasks/index.php';
+    }
+
+    public function detail(): void
+    {
+        require_login();
+        abort_if_cannot('view_tasks');
+
+        $taskId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+        if (!$taskId || $taskId <= 0) {
+            http_response_code(400);
+            echo 'شناسه تسک معتبر نیست.';
+            return;
+        }
+
+        try {
+            $workflow = new TaskWorkflowService($this->db);
+            $detail = $workflow->taskDetail((int)$taskId);
+            $user_info = current_user();
+            $csrf = csrf_token();
+            $NAV = 'جزئیات تسک';
+            include BASE_PATH . '/app/views/tasks/detail.php';
+        } catch (Throwable $e) {
+            http_response_code(403);
+            echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+        }
     }
 
     public function ajaxHandler(): void
@@ -132,12 +190,33 @@ final class TaskController
                 json_response(['success' => true, 'task_id' => $taskId, 'message' => 'تسک با موفقیت ثبت شد.']);
             }
 
+            $workflow = new TaskWorkflowService($this->db);
+            $taskId = filter_var($_POST['task_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$taskId || $taskId <= 0) {
+                throw new InvalidArgumentException('شناسه تسک معتبر نیست.');
+            }
+
+            if ($operation === 'submit_response') {
+                $responseId = $workflow->submitResponse((int)$taskId, (string)($_POST['response_text'] ?? ''));
+                json_response(['success' => true, 'response_id' => $responseId, 'message' => 'پاسخ شما ثبت شد.']);
+            }
+
+            if ($operation === 'close_task') {
+                $workflow->closeTask((int)$taskId, (string)($_POST['reason'] ?? ''));
+                json_response(['success' => true, 'message' => 'تسک بسته شد.']);
+            }
+
+            if ($operation === 'delete_task') {
+                $workflow->softDeleteTask((int)$taskId, (string)($_POST['reason'] ?? ''));
+                json_response(['success' => true, 'message' => 'تسک حذف نرم شد.']);
+            }
+
             json_response(['success' => false, 'message' => 'عملیات درخواستی معتبر نیست.'], 400);
         } catch (InvalidArgumentException $e) {
             json_response(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Throwable $e) {
             error_log('[TaskController] ' . $e->getMessage());
-            json_response(['success' => false, 'message' => 'در انجام عملیات خطایی رخ داد. گزارش خطا ثبت شد.'], 500);
+            json_response(['success' => false, 'message' => $e->getMessage()], 403);
         }
     }
 }
