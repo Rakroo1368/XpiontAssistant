@@ -269,10 +269,6 @@ final class TaskWorkflowService
                     $this->scope->branchIdsForUser($this->actorId),
                     true
                 );
-                if ($isAssigned && $task['branch_response_policy'] === 'manager_only'
-                    && !$this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id'])) {
-                    $isAssigned = false;
-                }
             }
             if (!$isAssigned) {
                 throw new RuntimeException('شما اجازه تغییر وضعیت اجرای این مخاطب را ندارید.');
@@ -819,8 +815,8 @@ final class TaskWorkflowService
                 $managerAllowed = $recipient['recipient_type'] !== 'branch'
                     || $task['branch_response_policy'] !== 'manager_only'
                     || $this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id']);
+                $updateableRecipients[] = $recipient;
                 if ($managerAllowed) {
-                    $updateableRecipients[] = $recipient;
                     if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
                         $respondableRecipientIds[] = (int)$recipient['id'];
                         $respondableRecipients[] = $recipient;
