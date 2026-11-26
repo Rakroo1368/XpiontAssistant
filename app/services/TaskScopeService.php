@@ -1,0 +1,214 @@
+<?php
+/**
+ * Shared organizational scope helpers for Tasks and Events.
+ *
+ * This service deliberately does not grant permissions based on the
+ * super-admin role. Full-system scope is recognized only by the existing
+ * has_full_system_access() guard (user #1 + direct user_permissions record).
+ */
+final class TaskScopeService
+{
+    private mysqli $db;
+    private int $actorId;
+
+    public function __construct(mysqli $db, ?int $actorId = null)
+    {
+        $this->db = $db;
+        $this->actorId = $actorId ?? (int)($_SESSION['user_id'] ?? 0);
+        if ($this->actorId <= 0) {
+            throw new RuntimeException('برای بررسی محدوده دسترسی، کاربر واردشده لازم است.');
+        }
+    }
+
+    public function actorId(): int
+    {
+        return $this->actorId;
+    }
+
+    public function hasFullSystemScope(): bool
+    {
+        if ($this->actorId !== (int)($_SESSION['user_id'] ?? 0)) {
+            return false;
+        }
+        return function_exists('has_full_system_access') && has_full_system_access();
+    }
+
+    public function userRow(int $userId): ?array
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+        return fetch_one(
+            "SELECT u.id, u.full_name, u.role_id, u.user_branch_id, u.status,
+                    r.role_slug, r.unit_id, r.parent_role_id
+             FROM users u
+             LEFT JOIN roles r ON r.id = u.role_id
+             WHERE u.id = ? AND u.deleted_at IS NULL
+             LIMIT 1",
+            [$userId]
+        ) ?: null;
+    }
+
+    /**
+     * Returns the union of the primary branch and extra user_branches.
+     */
+    public function branchIdsForUser(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        $rows = fetch_all(
+            "SELECT user_branch_id AS branch_id
+             FROM users
+             WHERE id = ? AND deleted_at IS NULL AND user_branch_id IS NOT NULL
+             UNION
+             SELECT ub.branch_id
+             FROM user_branches ub
+             INNER JOIN users u ON u.id = ub.user_id
+             WHERE ub.user_id = ? AND u.deleted_at IS NULL",
+            [$userId, $userId]
+        ) ?: [];
+
+        return array_values(array_unique(array_filter(
+            array_map(static fn($row) => (int)$row['branch_id'], $rows),
+            static fn($id) => $id > 0
+        )));
+    }
+
+    /**
+     * Returns direct user_regions plus regions containing any assigned branch.
+     */
+    public function regionIdsForUser(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        $rows = fetch_all(
+            "SELECT ur.region_id
+             FROM user_regions ur
+             INNER JOIN users u ON u.id = ur.user_id
+             WHERE ur.user_id = ? AND u.deleted_at IS NULL
+             UNION
+             SELECT b.region_id
+             FROM branches b
+             WHERE b.is_active = 1
+               AND b.region_id IS NOT NULL
+               AND b.id IN (
+                    SELECT u.user_branch_id FROM users u
+                    WHERE u.id = ? AND u.deleted_at IS NULL AND u.user_branch_id IS NOT NULL
+                    UNION
+                    SELECT ub.branch_id FROM user_branches ub
+                    INNER JOIN users u2 ON u2.id = ub.user_id
+                    WHERE ub.user_id = ? AND u2.deleted_at IS NULL
+               )",
+            [$userId, $userId, $userId]
+        ) ?: [];
+
+        return array_values(array_unique(array_filter(
+            array_map(static fn($row) => (int)$row['region_id'], $rows),
+            static fn($id) => $id > 0
+        )));
+    }
+
+    public function isBranchScopedUser(int $userId): bool
+    {
+        $directRegions = fetch_one(
+            "SELECT 1 AS found FROM user_regions WHERE user_id = ? LIMIT 1",
+            [$userId]
+        );
+        return !$directRegions && count($this->branchIdsForUser($userId)) > 0;
+    }
+
+    public function shareBranch(int $firstUserId, int $secondUserId): bool
+    {
+        $first = $this->branchIdsForUser($firstUserId);
+        $second = $this->branchIdsForUser($secondUserId);
+        return (bool)array_intersect($first, $second);
+    }
+
+    public function shareRegion(int $firstUserId, int $secondUserId): bool
+    {
+        $first = $this->regionIdsForUser($firstUserId);
+        $second = $this->regionIdsForUser($secondUserId);
+        return (bool)array_intersect($first, $second);
+    }
+
+    public function isRoleAncestorOfUser(int $ancestorUserId, int $descendantUserId): bool
+    {
+        $ancestor = $this->userRow($ancestorUserId);
+        $descendant = $this->userRow($descendantUserId);
+        if (!$ancestor || !$descendant || empty($ancestor['role_id']) || empty($descendant['role_id'])) {
+            return false;
+        }
+
+        $ancestorRoleId = (int)$ancestor['role_id'];
+        $roleId = (int)$descendant['role_id'];
+        $roles = fetch_all("SELECT id, parent_role_id FROM roles") ?: [];
+        $parentById = [];
+        foreach ($roles as $role) {
+            $parentById[(int)$role['id']] = $role['parent_role_id'] === null
+                ? null
+                : (int)$role['parent_role_id'];
+        }
+
+        $visited = [];
+        while ($roleId > 0 && !isset($visited[$roleId])) {
+            $visited[$roleId] = true;
+            if ($roleId === $ancestorRoleId) {
+                return $ancestorUserId !== $descendantUserId;
+            }
+            $roleId = (int)($parentById[$roleId] ?? 0);
+        }
+        return false;
+    }
+
+    /**
+     * Higher-level observers must be in the creator's role ancestry and in
+     * the relevant geographic scope. Full-system access bypasses geography
+     * only; it does not bypass role ancestry or task visibility settings.
+     */
+    public function canObserveTask(array $task): bool
+    {
+        $creatorId = (int)($task['creator_user_id'] ?? 0);
+        if ($creatorId <= 0 || $creatorId === $this->actorId) {
+            return $creatorId === $this->actorId && $creatorId > 0;
+        }
+        if (empty($task['hierarchy_visibility'])) {
+            return false;
+        }
+        if (!$this->isRoleAncestorOfUser($this->actorId, $creatorId)) {
+            return false;
+        }
+        if ($this->hasFullSystemScope()) {
+            return true;
+        }
+
+        $actor = $this->userRow($this->actorId);
+        if (!$actor) {
+            return false;
+        }
+        if ($this->isBranchScopedUser($this->actorId)) {
+            return $this->shareBranch($this->actorId, $creatorId);
+        }
+        return $this->shareRegion($this->actorId, $creatorId);
+    }
+
+    /**
+     * A cross-unit grant is directional: A -> B does not imply B -> A.
+     * This check only authorizes task creation for the target unit; it does
+     * not grant access to that unit's unrelated records.
+     */
+    public function hasDirectedUnitGrant(int $sourceUnitId, int $targetUnitId): bool
+    {
+        if ($sourceUnitId <= 0 || $targetUnitId <= 0 || $sourceUnitId === $targetUnitId) {
+            return false;
+        }
+        return (bool)fetch_one(
+            "SELECT 1 AS allowed
+             FROM task_unit_permissions
+             WHERE source_unit_id = ? AND target_unit_id = ? AND is_active = 1
+             LIMIT 1",
+            [$sourceUnitId, $targetUnitId]
+        );
+    }
+}
