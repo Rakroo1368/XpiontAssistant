@@ -57,6 +57,7 @@ final class EventController
             $NAV = 'جزئیات ایونت';
             include BASE_PATH . '/app/views/events/detail.php';
         } catch (Throwable $e) {
+            error_log('[EventController detail] ' . $e->getMessage());
             http_response_code(403);
             echo 'ایونت پیدا نشد یا دسترسی لازم برای مشاهده آن را ندارید.';
         }
