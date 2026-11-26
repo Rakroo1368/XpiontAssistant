@@ -290,6 +290,9 @@ final class EventService
                 $regions = [];
                 $branches = [];
             } else {
+                // Branch-scoped users may select only their assigned branches.
+                // Region is derived automatically from the selected branch.
+                $regions = [];
                 $placeholders = implode(',', array_fill(0, count($branchIds), '?'));
                 $branches = $this->fetchAll(
                     "SELECT b.id, b.branch_name, b.region_id, r.name AS region_name
@@ -437,6 +440,7 @@ final class EventService
         $actorBranches = $this->scope->branchIdsForUser($this->actorId);
         $actorRegions = $this->scope->regionIdsForUser($this->actorId);
         $fullScope = $this->scope->hasFullSystemScope();
+        $branchScoped = $this->scope->isBranchScopedUser($this->actorId);
 
         if ($branchId !== null) {
             $branch = $this->fetchOne(
@@ -448,8 +452,9 @@ final class EventService
             }
             $branchRegionId = $branch['region_id'] === null ? null : (int)$branch['region_id'];
             $allowedBranch = $fullScope
-                || in_array($branchId, $actorBranches, true)
-                || ($branchRegionId !== null && in_array($branchRegionId, $actorRegions, true));
+                || ($branchScoped
+                    ? in_array($branchId, $actorBranches, true)
+                    : ($branchRegionId !== null && in_array($branchRegionId, $actorRegions, true)));
             if (!$allowedBranch) {
                 throw new InvalidArgumentException('شعبه انتخاب‌شده خارج از محدوده جغرافیایی شماست.');
             }
@@ -462,6 +467,9 @@ final class EventService
         }
 
         if ($regionId !== null) {
+            if ($branchScoped && $branchId === null) {
+                throw new InvalidArgumentException('کاربر با محدوده شعبه‌ای باید شعبه را انتخاب کند؛ انتخاب منطقه به‌تنهایی مجاز نیست.');
+            }
             $region = $this->fetchOne(
                 "SELECT id FROM regions WHERE id = ? AND is_active = 1 LIMIT 1",
                 [$regionId]
