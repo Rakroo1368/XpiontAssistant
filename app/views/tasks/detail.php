@@ -76,6 +76,31 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
+    <?php if ($detail['is_creator']): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>پیوست‌های تسک</strong></div>
+        <div class="card-body">
+            <?php if ($taskAttachments): ?>
+                <ul>
+                    <?php foreach ($taskAttachments as $attachment): ?>
+                        <li><a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$attachment['id'] ?>"><?= task_detail_h($attachment['original_name']) ?></a> <small class="text-muted">(<?= number_format((int)$attachment['file_size']) ?> بایت)</small></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <div class="text-muted mb-2">فایلی به تسک پیوست نشده است.</div>
+            <?php endif; ?>
+            <form class="workAttachmentUpload" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="owner_type" value="task">
+                <input type="hidden" name="owner_id" value="<?= (int)$task['id'] ?>">
+                <input class="form-control mb-2" type="file" name="attachments[]" multiple>
+                <button class="btn btn-outline-primary btn-sm" type="submit">بارگذاری فایل</button>
+                <span class="text-muted ms-2 uploadMessage" role="status"></span>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <?php if ($detail['can_respond']): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong><?= $myPending ? 'ثبت گزارش' : 'ثبت گزارش تکمیلی' ?></strong></div>
@@ -103,6 +128,25 @@ foreach ($detail['recipients'] as $recipient) {
                         <span><?= task_detail_h($response['created_at']) ?></span>
                     </div>
                     <div style="white-space:pre-wrap"><?= task_detail_h($response['response_text']) ?></div>
+                    <?php if (!empty($responseAttachments[(int)$response['id']])): ?>
+                        <div class="mt-2"><strong>پیوست‌ها:</strong>
+                            <ul>
+                                <?php foreach ($responseAttachments[(int)$response['id']] as $attachment): ?>
+                                    <li><a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$attachment['id'] ?>"><?= task_detail_h($attachment['original_name']) ?></a></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0)): ?>
+                        <form class="workAttachmentUpload mt-2" enctype="multipart/form-data">
+                            <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                            <input type="hidden" name="owner_type" value="task_response">
+                            <input type="hidden" name="owner_id" value="<?= (int)$response['id'] ?>">
+                            <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
+                            <button class="btn btn-outline-secondary btn-sm" type="submit">پیوست فایل به پاسخ</button>
+                            <span class="text-muted ms-2 uploadMessage" role="status"></span>
+                        </form>
+                    <?php endif; ?>
                     <?php if (!empty($response['supersedes_response_id'])): ?>
                         <small class="text-muted">این پاسخ، نسخه اصلاح‌شده پاسخ قبلی است.</small>
                     <?php endif; ?>
@@ -212,6 +256,27 @@ foreach ($detail['recipients'] as $recipient) {
             button.disabled = false;
         }
     }
+
+
+    document.querySelectorAll('.workAttachmentUpload').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const message = form.querySelector('.uploadMessage');
+            button.disabled = true;
+            const body = new FormData(form);
+            try {
+                const response = await fetch('/work-attachments/upload', {method: 'POST', body, credentials: 'same-origin'});
+                const result = await response.json();
+                if (!result.success) throw new Error(result.message || 'بارگذاری فایل انجام نشد.');
+                message.textContent = result.message;
+                window.location.reload();
+            } catch (error) {
+                message.textContent = error.message;
+                button.disabled = false;
+            }
+        });
+    });
 
     const responseForm = document.getElementById('taskResponseForm');
     if (responseForm) {
