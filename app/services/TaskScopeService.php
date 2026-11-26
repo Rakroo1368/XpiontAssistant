@@ -42,8 +42,8 @@ final class TaskScopeService
             "SELECT u.id, u.full_name, u.role_id, u.user_branch_id, u.status,
                     r.role_slug, r.unit_id, r.parent_role_id
              FROM users u
-             LEFT JOIN roles r ON r.id = u.role_id
-             WHERE u.id = ? AND u.deleted_at IS NULL
+             LEFT JOIN roles r ON r.id = u.role_id AND r.is_active = 1
+             WHERE u.id = ? AND u.status = 1 AND u.deleted_at IS NULL
              LIMIT 1",
             [$userId]
         ) ?: null;
@@ -58,14 +58,16 @@ final class TaskScopeService
             return [];
         }
         $rows = fetch_all(
-            "SELECT user_branch_id AS branch_id
-             FROM users
-             WHERE id = ? AND deleted_at IS NULL AND user_branch_id IS NOT NULL
+            "SELECT b.id AS branch_id
+             FROM users u
+             INNER JOIN branches b ON b.id = u.user_branch_id AND b.is_active = 1
+             WHERE u.id = ? AND u.status = 1 AND u.deleted_at IS NULL
              UNION
-             SELECT ub.branch_id
+             SELECT b.id AS branch_id
              FROM user_branches ub
              INNER JOIN users u ON u.id = ub.user_id
-             WHERE ub.user_id = ? AND u.deleted_at IS NULL",
+             INNER JOIN branches b ON b.id = ub.branch_id AND b.is_active = 1
+             WHERE ub.user_id = ? AND u.status = 1 AND u.deleted_at IS NULL",
             [$userId, $userId]
         ) ?: [];
 
@@ -87,19 +89,23 @@ final class TaskScopeService
             "SELECT ur.region_id
              FROM user_regions ur
              INNER JOIN users u ON u.id = ur.user_id
-             WHERE ur.user_id = ? AND u.deleted_at IS NULL
+             INNER JOIN regions r ON r.id = ur.region_id AND r.is_active = 1
+             WHERE ur.user_id = ? AND u.status = 1 AND u.deleted_at IS NULL
              UNION
              SELECT b.region_id
              FROM branches b
+             INNER JOIN regions r ON r.id = b.region_id AND r.is_active = 1
              WHERE b.is_active = 1
                AND b.region_id IS NOT NULL
                AND b.id IN (
-                    SELECT u.user_branch_id FROM users u
-                    WHERE u.id = ? AND u.deleted_at IS NULL AND u.user_branch_id IS NOT NULL
+                    SELECT b1.id FROM users u1
+                    INNER JOIN branches b1 ON b1.id = u1.user_branch_id AND b1.is_active = 1
+                    WHERE u1.id = ? AND u1.status = 1 AND u1.deleted_at IS NULL
                     UNION
-                    SELECT ub.branch_id FROM user_branches ub
+                    SELECT b2.id FROM user_branches ub
                     INNER JOIN users u2 ON u2.id = ub.user_id
-                    WHERE ub.user_id = ? AND u2.deleted_at IS NULL
+                    INNER JOIN branches b2 ON b2.id = ub.branch_id AND b2.is_active = 1
+                    WHERE ub.user_id = ? AND u2.status = 1 AND u2.deleted_at IS NULL
                )",
             [$userId, $userId, $userId]
         ) ?: [];
@@ -113,7 +119,11 @@ final class TaskScopeService
     public function isBranchScopedUser(int $userId): bool
     {
         $directRegions = fetch_one(
-            "SELECT 1 AS found FROM user_regions WHERE user_id = ? LIMIT 1",
+            "SELECT 1 AS found
+             FROM user_regions ur
+             INNER JOIN users u ON u.id = ur.user_id
+             WHERE ur.user_id = ? AND u.status = 1 AND u.deleted_at IS NULL
+             LIMIT 1",
             [$userId]
         );
         return !$directRegions && count($this->branchIdsForUser($userId)) > 0;
@@ -143,7 +153,7 @@ final class TaskScopeService
 
         $ancestorRoleId = (int)$ancestor['role_id'];
         $roleId = (int)$descendant['role_id'];
-        $roles = fetch_all("SELECT id, parent_role_id FROM roles") ?: [];
+        $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
         $parentById = [];
         foreach ($roles as $role) {
             $parentById[(int)$role['id']] = $role['parent_role_id'] === null
