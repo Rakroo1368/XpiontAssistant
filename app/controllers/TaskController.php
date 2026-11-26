@@ -79,7 +79,13 @@ final class TaskController
                 json_response(['success' => false, 'message' => 'روش درخواست معتبر نیست.'], 405);
             }
 
-            verify_csrf();
+            if (
+                empty($_POST['_csrf_token']) ||
+                empty($_SESSION['_csrf_token']) ||
+                !hash_equals((string)$_SESSION['_csrf_token'], (string)$_POST['_csrf_token'])
+            ) {
+                json_response(['success' => false, 'message' => 'درخواست نامعتبر است؛ صفحه را تازه‌سازی کنید.'], 419);
+            }
             $operation = trim((string)($_POST['operation'] ?? ''));
 
             if ($operation === 'eligible_users') {
