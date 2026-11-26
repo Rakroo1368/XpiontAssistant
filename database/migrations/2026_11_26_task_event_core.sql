@@ -185,6 +185,39 @@ CREATE TABLE IF NOT EXISTS task_history (
     CONSTRAINT fk_task_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+
+CREATE TABLE IF NOT EXISTS task_recipient_history (
+    id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    task_recipient_id BIGINT(20) UNSIGNED NOT NULL,
+    actor_user_id INT(11) NOT NULL,
+    action VARCHAR(80) NOT NULL,
+    before_data LONGTEXT DEFAULT NULL,
+    after_data LONGTEXT DEFAULT NULL,
+    reason TEXT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_task_recipient_history_recipient (task_recipient_id, created_at),
+    KEY idx_task_recipient_history_actor (actor_user_id, created_at),
+    CONSTRAINT fk_task_recipient_history_recipient FOREIGN KEY (task_recipient_id) REFERENCES task_recipients(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_recipient_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS event_history (
+    id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    event_id BIGINT(20) UNSIGNED NOT NULL,
+    actor_user_id INT(11) NOT NULL,
+    action VARCHAR(80) NOT NULL,
+    before_data LONGTEXT DEFAULT NULL,
+    after_data LONGTEXT DEFAULT NULL,
+    reason TEXT DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_event_history_event_date (event_id, created_at),
+    KEY idx_event_history_actor (actor_user_id, created_at),
+    CONSTRAINT fk_event_history_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_event_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE IF NOT EXISTS task_unanswered_snapshots (
     id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
     task_id BIGINT(20) UNSIGNED NOT NULL,
