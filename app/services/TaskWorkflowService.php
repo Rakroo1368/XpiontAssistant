@@ -632,6 +632,8 @@ final class TaskWorkflowService
             [$taskId]
         ) : [];
         $myRecipientIds = [];
+        $respondableRecipientIds = [];
+        $respondableRecipients = [];
         foreach ($recipients as $recipient) {
             if (empty($recipient['is_active'])) continue;
             $isMyIndividual = $recipient['recipient_type'] === 'individual'
@@ -640,6 +642,10 @@ final class TaskWorkflowService
                 && in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
             if ($isMyIndividual || $isMyBranch) {
                 $myRecipientIds[] = (int)$recipient['id'];
+                if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
+                    $respondableRecipientIds[] = (int)$recipient['id'];
+                    $respondableRecipients[] = $recipient;
+                }
             }
         }
         $isRecipient = (bool)$myRecipientIds;
@@ -661,7 +667,8 @@ final class TaskWorkflowService
             'responses' => $responses,
             'is_creator' => $isCreator,
             'is_recipient' => $isRecipient,
-            'can_respond' => $isRecipient && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
+            'can_respond' => (bool)$respondableRecipientIds && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
+            'respondable_recipients' => $respondableRecipients,
             'can_close' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_edit' => $isCreator && in_array($task['status'], ['active', 'awaiting_review'], true),
             'can_delete' => $isCreator,
