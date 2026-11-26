@@ -188,6 +188,19 @@ final class TaskWorkflowService
                 ]
             );
 
+            $this->execute(
+                "INSERT INTO task_notifications
+                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                 VALUES (?, ?, 'task_response_received', ?, ?, NOW(), 'pending')",
+                'iiss',
+                [
+                    (int)$task['creator_user_id'],
+                    $taskId,
+                    (string)$task['title'],
+                    (string)($recipient['recipient_name_snapshot'] ?: 'یکی از مخاطبان') . ' پاسخ تسک را ثبت کرد.',
+                ]
+            );
+
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total
                  FROM task_recipients
