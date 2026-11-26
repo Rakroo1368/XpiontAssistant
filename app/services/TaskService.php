@@ -142,9 +142,9 @@ final class TaskService
                     [
                         $taskId,
                         $userId,
-                        (string)$recipient['full_name'],
-                        (string)($recipient['role_name'] ?? ''),
-                        implode('، ', $branchNames),
+                        mb_substr((string)$recipient['full_name'], 0, 150, 'UTF-8'),
+                        mb_substr((string)($recipient['role_name'] ?? ''), 0, 100, 'UTF-8'),
+                        mb_substr(implode('، ', $branchNames), 0, 100, 'UTF-8'),
                         $recipientStatus,
                     ]
                 );
