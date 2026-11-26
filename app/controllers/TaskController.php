@@ -194,8 +194,9 @@ final class TaskController
             $NAV = 'جزئیات تسک';
             include BASE_PATH . '/app/views/tasks/detail.php';
         } catch (Throwable $e) {
+            error_log('[TaskController detail] ' . $e->getMessage());
             http_response_code(403);
-            echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
+            echo 'تسک پیدا نشد یا دسترسی لازم برای مشاهده آن را ندارید.';
         }
     }
 
