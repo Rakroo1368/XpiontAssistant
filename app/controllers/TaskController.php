@@ -221,6 +221,12 @@ final class TaskController
             }
             $operation = trim((string)($_POST['operation'] ?? ''));
 
+            if ($operation === 'eligible_units') {
+                abort_if_cannot('create_tasks');
+                $service = new TaskAudienceService($this->db);
+                json_response(['success' => true, 'units' => $service->eligibleUnits()]);
+            }
+
             if ($operation === 'eligible_users') {
                 abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
@@ -229,6 +235,7 @@ final class TaskController
                     'role_ids' => $_POST['role_ids'] ?? [],
                     'branch_ids' => $_POST['branch_ids'] ?? [],
                     'search' => (string)($_POST['search'] ?? ''),
+                    'unit_id' => (int)($_POST['unit_id'] ?? 0),
                 ];
                 json_response(['success' => true, 'users' => $service->eligibleUsers($taskKind, $filters)]);
             }
@@ -238,14 +245,14 @@ final class TaskController
                 $service = new TaskAudienceService($this->db);
                 json_response([
                     'success' => true,
-                    'roles' => $service->eligibleRoles((string)($_POST['task_kind'] ?? 'organizational')),
+                    'roles' => $service->eligibleRoles((string)($_POST['task_kind'] ?? 'organizational'), (int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? '')),
                 ]);
             }
 
             if ($operation === 'eligible_branches') {
                 abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
-                json_response(['success' => true, 'branches' => $service->eligibleBranches()]);
+                json_response(['success' => true, 'branches' => $service->eligibleBranches((int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? ''))]);
             }
 
             if ($operation === 'create_task') {
@@ -261,6 +268,7 @@ final class TaskController
                     'hierarchy_visibility' => $_POST['hierarchy_visibility'] ?? 0,
                     'branch_response_policy' => $_POST['branch_response_policy'] ?? 'any_member',
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
+                    'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                 ]);
                 json_response(['success' => true, 'task_id' => $taskId, 'message' => 'تسک با موفقیت ثبت شد.']);
             }
