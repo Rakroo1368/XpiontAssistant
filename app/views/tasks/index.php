@@ -120,12 +120,7 @@ $statusLabels = [
                     <div class="col-md-4 d-none" id="taskBranchPolicyWrap">
                         <input type="hidden" name="branch_response_policy" value="any_member">
                     </div>
-                    <div class="col-md-4" id="taskHierarchyWrap">
-                        <div class="form-check mt-4">
-                            <input class="form-check-input" type="checkbox" value="1" id="taskHierarchy" name="hierarchy_visibility">
-                            <label class="form-check-label" for="taskHierarchy">نمایش فقط‌خواندنی برای مدیران بالادست</label>
-                        </div>
-                    </div>
+
                     <div class="col-12">
                         <div class="alert alert-info py-2 mb-0">
                             در حالت «تمام افراد واجد شرایط»، انتخاب افراد به‌صورت خودکار انجام می‌شود.
@@ -142,42 +137,42 @@ $statusLabels = [
     </section>
     <?php endif; ?>
 
-    <section class="card shadow-sm">
-        <div class="card-header bg-white"><strong>فهرست تسک‌های قابل مشاهده</strong></div>
+    <?php
+    $renderTaskTable = static function (array $rows, bool $created): void {
+        ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>عنوان</th>
-                        <th>نوع</th>
-                        <th>ثبت‌کننده</th>
-                        <th>اولویت</th>
-                        <th>مهلت</th>
-                        <th>مخاطب</th>
-                        <th>تغییرات پاسخ</th>
-                        <th>وضعیت</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت</th><th><?= $created ? 'تعداد مخاطب' : 'وضعیت پاسخ شما' ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
                 <tbody>
-                <?php if (!$tasks): ?>
-                    <tr><td colspan="7" class="text-center text-muted py-4">تسکی برای نمایش وجود ندارد.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($tasks as $task): ?>
+                <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4">موردی برای نمایش وجود ندارد.</td></tr>
+                <?php else: foreach ($rows as $task): ?>
                     <tr>
                         <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_h($task['title']) ?></a></td>
                         <td><?= task_h($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_h($task['creator_name']) ?></td>
                         <td><?= task_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></td>
                         <td><?= $task['due_at'] ? task_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : '—' ?></td>
-                        <td><?= $task['recipient_count'] === null ? '—' : number_format((int)$task['recipient_count']) ?></td>
-                        <td><?= $task['response_change_count'] === null ? '—' : number_format((int)$task['response_change_count']) ?></td>
-                        <td><?= task_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
+                        <?php if ($created): ?>
+                            <td><?= number_format((int)$task['recipient_count']) ?></td>
+                            <td><a href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>"><?= number_format((int)$task['response_change_count']) ?> تغییر — جزئیات</a></td>
+                        <?php else: ?>
+                            <td>برای شما ابلاغ شده</td><td><?= task_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
+                        <?php endif; ?>
                     </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                <?php endforeach; endif; ?>
                 </tbody>
             </table>
         </div>
+        <?php
+    };
+    ?>
+    <section class="card shadow-sm mb-4">
+        <div class="card-header bg-white"><strong>تسک‌هایی که خودم ثبت کرده‌ام</strong></div>
+        <?php $renderTaskTable($createdTasks, true); ?>
+    </section>
+    <section class="card shadow-sm">
+        <div class="card-header bg-white"><strong>تسک‌هایی که مخاطب آن‌ها هستم</strong></div>
+        <?php $renderTaskTable($receivedTasks, false); ?>
     </section>
 </div>
 
