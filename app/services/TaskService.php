@@ -89,14 +89,15 @@ final class TaskService
         try {
             $this->execute(
                 "INSERT INTO tasks
-                    (creator_user_id, creator_unit_id, task_kind, delivery_type,
+                    (creator_user_id, creator_unit_id, target_unit_id, task_kind, delivery_type,
                      title, description, priority, due_at, hierarchy_visibility,
                      branch_response_policy, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
-                'iissssssis',
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+                'iiissssss is'.replace(/ /g, ''),
                 [
                     $this->actorId,
                     $creatorUnitId,
+                    $taskKind === 'organizational' ? (int)($audience['target_unit_id'] ?? $creatorUnitId) : $creatorUnitId,
                     $taskKind,
                     $deliveryType,
                     $title,
