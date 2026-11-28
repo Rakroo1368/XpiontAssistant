@@ -91,6 +91,58 @@ final class TaskNotificationService
         );
     }
 
+    public function recipientTasks(int $limit = 200): array
+    {
+        $limit = max(1, min(300, $limit));
+        return $this->fetchAll(
+            "SELECT DISTINCT t.id, t.title, t.description, t.priority, t.due_at, t.status,
+                    t.delivery_type, tr.response_status, tr.execution_status,
+                    creator.full_name AS creator_name, tr.id AS recipient_id
+             FROM task_recipients tr
+             INNER JOIN tasks t ON t.id = tr.task_id AND t.deleted_at IS NULL
+             INNER JOIN users creator ON creator.id = t.creator_user_id
+             WHERE tr.is_active = 1
+               AND ((tr.recipient_type = 'individual' AND tr.recipient_user_id = ?)
+                    OR (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                        SELECT user_branch_id FROM users WHERE id = ? AND user_branch_id IS NOT NULL
+                        UNION SELECT branch_id FROM user_branches WHERE user_id = ?
+                    )))
+             ORDER BY CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END,
+                      COALESCE(t.due_at, t.created_at) ASC, t.id DESC
+             LIMIT {$limit}",
+            [$this->userId, $this->userId, $this->userId]
+        );
+    }
+
+    public function popupTasks(int $limit = 3): array
+    {
+        $limit = max(1, min(10, $limit));
+        return $this->fetchAll(
+            "SELECT DISTINCT n.id AS notification_id, t.id AS task_id, t.title, t.description,
+                    t.priority, t.due_at, n.message, n.scheduled_at
+             FROM task_notifications n
+             INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
+             WHERE n.recipient_user_id = ? AND n.read_at IS NULL
+               AND n.status <> 'cancelled' AND n.notification_type = 'task_assigned'
+               AND t.popup_enabled = 1
+               AND EXISTS (
+                    SELECT 1 FROM task_recipients tr
+                    WHERE tr.task_id = t.id AND tr.is_active = 1
+                      AND (
+                        (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                        OR
+                        (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                            SELECT user_branch_id FROM users WHERE id = n.recipient_user_id AND user_branch_id IS NOT NULL
+                            UNION SELECT branch_id FROM user_branches WHERE user_id = n.recipient_user_id
+                        ))
+                      )
+               )
+             ORDER BY n.scheduled_at, n.id
+             LIMIT {$limit}",
+            [$this->userId]
+        );
+    }
+
     public function markRead(int $notificationId): void
     {
         $result = $this->execute(
