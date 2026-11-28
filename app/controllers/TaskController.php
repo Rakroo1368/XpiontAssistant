@@ -113,7 +113,7 @@ final class TaskController
                      WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='responded') AS responded_count,
                     (SELECT COUNT(*) FROM task_recipients tr
                      WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='pending') AS pending_count,
-                    (SELECT COUNT(*) FROM task_recipient_history rh INNER JOIN task_recipients trh ON trh.id=rh.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rh.action='response_submitted') AS response_change_count
+                    (SELECT COUNT(*) FROM task_responses rr INNER JOIN task_recipients trh ON trh.id=rr.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rr.supersedes_response_id IS NOT NULL) AS response_change_count
              FROM tasks t
              WHERE t.creator_user_id = ? AND t.deleted_at IS NULL
              ORDER BY t.created_at DESC, t.id DESC
