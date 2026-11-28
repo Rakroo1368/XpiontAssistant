@@ -18,6 +18,8 @@
     <link rel="stylesheet" href="<?= BASE_URL ?>build/bootstrap/assets/dist/css/bootstrap.rtl.min.css">
     <link rel="stylesheet" href="<?= BASE_URL ?>build/bootstrap/assets/dist/css/dropdowns.css">
     <link href="<?= BASE_URL ?>build/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+    <link href="<?= BASE_URL ?>build/css/jalalidatepicker.css" rel="stylesheet">
+    <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
     <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
     <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
     <!--[if lt IE 9]>
@@ -214,6 +216,12 @@ if (!empty($_SESSION['user_id']) && function_exists('fetch_all')) {
 })();
 </script>
 <?php endif; ?>
+
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.jalaliDatepicker) window.jalaliDatepicker.startWatch({time: true, hasSecond: false, persianDigits: true});
+        });
+        </script>
 
         <!-- Left side column. contains the logo and sidebar -->
         <aside class="main-sidebar">
