@@ -193,13 +193,16 @@ final class TaskController
             $detail = $workflow->taskDetail((int)$taskId);
             $editAudienceUsers = [];
             $editAudienceBranches = [];
+            $editAudienceUnits = [];
+            $currentTargetUnitId = (int)($detail['task']['target_unit_id'] ?? $detail['task']['creator_unit_id'] ?? 0);
             $currentUserIds = [];
             $currentBranchIds = [];
             if (!empty($detail['can_edit'])) {
                 $audienceService = new TaskAudienceService($this->db);
-                $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind']);
+                $editAudienceUnits = $audienceService->eligibleUnits();
+                $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind'], ['unit_id' => $currentTargetUnitId]);
                 $editAudienceBranches = $detail['task']['task_kind'] === 'organizational'
-                    ? $audienceService->eligibleBranches()
+                    ? $audienceService->eligibleBranches($currentTargetUnitId)
                     : [];
                 foreach ($detail['recipients'] as $recipientRow) {
                     if (empty($recipientRow['is_active'])) continue;
@@ -296,7 +299,8 @@ final class TaskController
                     'priority' => $_POST['priority'] ?? 'normal',
                     'due_at' => $_POST['due_at'] ?? null,
                     'hierarchy_visibility' => $_POST['hierarchy_visibility'] ?? 0,
-                    'branch_response_policy' => $_POST['branch_response_policy'] ?? 'any_member',
+                    'branch_response_policy' => 'any_member',
+                    'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                 ]);
