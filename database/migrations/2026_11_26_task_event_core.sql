@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
     creator_user_id INT(11) NOT NULL,
     creator_unit_id INT(11) DEFAULT NULL,
+    target_unit_id INT(11) DEFAULT NULL,
+    popup_enabled TINYINT(1) NOT NULL DEFAULT 0,
     task_kind ENUM('organizational','personal_reminder','branch_reminder') NOT NULL DEFAULT 'organizational',
     delivery_type ENUM('notice','report') NOT NULL DEFAULT 'report',
     title VARCHAR(200) NOT NULL,
@@ -48,6 +50,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     KEY idx_tasks_kind_status (task_kind, status),
     CONSTRAINT fk_tasks_creator FOREIGN KEY (creator_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_tasks_creator_unit FOREIGN KEY (creator_unit_id) REFERENCES units(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_tasks_target_unit FOREIGN KEY (target_unit_id) REFERENCES units(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_tasks_closed_by FOREIGN KEY (closed_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT fk_tasks_deleted_by FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -146,6 +149,7 @@ CREATE TABLE IF NOT EXISTS task_responses (
     task_recipient_id BIGINT(20) UNSIGNED NOT NULL,
     submitted_by INT(11) NOT NULL,
     response_type ENUM('text','event','mixed') NOT NULL DEFAULT 'text',
+    response_kind ENUM('report','question') NOT NULL DEFAULT 'report',
     response_text MEDIUMTEXT DEFAULT NULL,
     supersedes_response_id BIGINT(20) UNSIGNED DEFAULT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -354,4 +358,28 @@ CREATE TABLE IF NOT EXISTS task_unit_permission_history (
     KEY idx_task_unit_permission_history_actor (actor_user_id, created_at),
     CONSTRAINT fk_task_unit_permission_history_permission FOREIGN KEY (task_unit_permission_id) REFERENCES task_unit_permissions(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_task_unit_permission_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+
+-- Conversation and event linkage for task responses.
+CREATE TABLE IF NOT EXISTS task_response_comments (
+    id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+    response_id BIGINT(20) UNSIGNED NOT NULL,
+    author_user_id INT(11) NOT NULL,
+    comment_text TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_task_response_comments_response (response_id, created_at),
+    CONSTRAINT fk_task_response_comments_response FOREIGN KEY (response_id) REFERENCES task_responses(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_response_comments_author FOREIGN KEY (author_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS task_response_events (
+    response_id BIGINT(20) UNSIGNED NOT NULL,
+    event_id BIGINT(20) UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (response_id, event_id),
+    KEY idx_task_response_events_event (event_id),
+    CONSTRAINT fk_task_response_events_response FOREIGN KEY (response_id) REFERENCES task_responses(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_task_response_events_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
