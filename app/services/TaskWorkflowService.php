@@ -922,7 +922,6 @@ $latest = $this->fetchOne(
             'followups' => $followups,
             'snapshot' => $snapshot,
             'snapshot_items' => $snapshotItems,
-            'read_only_observer' => !$isCreator && !$isRecipient,
         ];
     }
 
