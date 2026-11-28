@@ -300,6 +300,7 @@ final class TaskAudienceService
 
         $eligibleUsers = $this->eligibleUsers('organizational', [
             'role_ids' => $roleIds,
+            'unit_id' => $targetUnitId,
         ]);
         $eligibleUserIds = array_map('intval', array_column($eligibleUsers, 'id'));
 
