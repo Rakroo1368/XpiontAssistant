@@ -278,7 +278,6 @@ final class TaskController
                     'branch_response_policy' => 'any_member',
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
-                    'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                 ]);
                 json_response(['success' => true, 'task_id' => $taskId, 'message' => 'تسک با موفقیت ثبت شد.']);
             }
