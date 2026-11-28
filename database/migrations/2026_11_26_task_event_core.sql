@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     priority ENUM('normal','important','urgent') NOT NULL DEFAULT 'normal',
     due_at DATETIME DEFAULT NULL,
     hierarchy_visibility TINYINT(1) NOT NULL DEFAULT 0,
-    branch_response_policy ENUM('any_member','manager_only') NOT NULL DEFAULT 'any_member',
+    branch_response_policy ENUM('any_member') NOT NULL DEFAULT 'any_member',
     status ENUM('draft','active','awaiting_review','closed','cancelled') NOT NULL DEFAULT 'active',
     closed_by INT(11) DEFAULT NULL,
     closed_at DATETIME DEFAULT NULL,
