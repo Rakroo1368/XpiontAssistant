@@ -79,7 +79,6 @@ $statusLabels = [
                             <option value="roles">بر اساس سمت</option>
                             <option value="all_people">تمام افراد واجد شرایط</option>
                             <option value="branches">انتخاب شعبه‌ها</option>
-                            <option value="reminders">هم‌شعبه‌ای‌ها</option>
                         </select>
                     </div>
                     <div class="col-md-4 d-none" id="taskRolesWrap">
@@ -98,16 +97,12 @@ $statusLabels = [
                     </div>
                     <div class="col-md-4 d-none" id="reminderAllWrap">
                         <div class="form-check mt-4">
-                            <input class="form-check-input" type="checkbox" value="1" id="reminderAllPeople">
+                            <input class="form-check-input" type="checkbox" value="1" id="reminderAllPeople" name="audience[all_people]">
                             <label class="form-check-label" for="reminderAllPeople">ارسال یادآوری به همه هم‌شعبه‌ای‌های واجد شرایط</label>
                         </div>
                     </div>
                     <div class="col-md-4 d-none" id="taskBranchPolicyWrap">
-                        <label class="form-label" for="taskBranchPolicy">چه کسی از طرف شعبه پاسخ دهد؟</label>
-                        <select class="form-select" id="taskBranchPolicy" name="branch_response_policy">
-                            <option value="any_member">هر یک از کارکنان شعبه</option>
-                            <option value="manager_only">مدیر یا جانشین مجاز</option>
-                        </select>
+                        <input type="hidden" name="branch_response_policy" value="any_member">
                     </div>
                     <div class="col-md-4" id="taskHierarchyWrap">
                         <div class="form-check mt-4">
