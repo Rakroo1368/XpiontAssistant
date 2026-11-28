@@ -175,12 +175,7 @@ foreach ($detail['recipients'] as $recipient) {
                     <?php endif; ?>
 
                     <input type="hidden" name="branch_response_policy" value="any_member">
-                    <div class="col-md-4">
-                        <div class="form-check mt-4">
-                            <input class="form-check-input" type="checkbox" id="editTaskHierarchy" name="hierarchy_visibility" value="1" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?> <?= $task['task_kind'] !== 'organizational' ? 'disabled' : '' ?>>
-                            <label class="form-check-label" for="editTaskHierarchy">نمایش فقط‌خواندنی برای مدیران بالادست</label>
-                        </div>
-                    </div>
+
                     <div class="col-md-4">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" id="editTaskPopup" name="popup_enabled" value="1" <?= !empty($task['popup_enabled']) ? 'checked' : '' ?>>
