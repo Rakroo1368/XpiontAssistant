@@ -29,6 +29,32 @@ final class TaskAudienceService
      *
      * $filters: role_ids, branch_ids, search.
      */
+
+    /**
+     * Units the actor may target: their own unit plus explicit outgoing grants.
+     */
+    public function eligibleUnits(): array
+    {
+        $actor = $this->scope->userRow($this->actorId);
+        if (!$actor) return [];
+        $sourceUnitId = (int)($actor['unit_id'] ?? 0);
+        if ($sourceUnitId <= 0) return [];
+        return fetch_all(
+            "SELECT DISTINCT u.id, u.name
+             FROM units u
+             WHERE u.is_active = 1 AND u.deleted_at IS NULL
+               AND (
+                    u.id = ?
+                    OR EXISTS (
+                        SELECT 1 FROM task_unit_permissions p
+                        WHERE p.source_unit_id = ? AND p.target_unit_id = u.id AND p.is_active = 1
+                    )
+               )
+             ORDER BY CASE WHEN u.id = ? THEN 0 ELSE 1 END, u.name",
+            [$sourceUnitId, $sourceUnitId, $sourceUnitId]
+        ) ?: [];
+    }
+
     public function eligibleUsers(string $taskKind = 'organizational', array $filters = []): array
     {
         $this->assertTaskKind($taskKind);
@@ -36,6 +62,7 @@ final class TaskAudienceService
         $roleIds = $this->normalizeIds($filters['role_ids'] ?? []);
         $branchIds = $this->normalizeIds($filters['branch_ids'] ?? []);
         $search = trim((string)($filters['search'] ?? ''));
+        $targetUnitId = (int)($filters['unit_id'] ?? 0);
 
         $rows = fetch_all(
             "SELECT u.id, u.full_name, u.role_id,
@@ -66,12 +93,19 @@ final class TaskAudienceService
             return [];
         }
 
+        $allowedUnitIds = array_map('intval', array_column($this->eligibleUnits(), 'id'));
+        if ($targetUnitId <= 0) $targetUnitId = (int)($actor['unit_id'] ?? 0);
+        if ($taskKind === 'organizational' && !in_array($targetUnitId, $allowedUnitIds, true)) {
+            throw new InvalidArgumentException('واحد مقصد خارج از مجوزهای ارجاع شماست.');
+        }
+
         $eligible = [];
         foreach ($rows as $row) {
             $userId = (int)$row['id'];
             $candidateRoleId = (int)$row['role_id'];
 
-            if (!$this->isUserEligibleForKind($userId, $taskKind, $actor, $row)) {
+            if ($taskKind === 'organizational' && (int)($row['unit_id'] ?? 0) !== $targetUnitId) continue;
+            if (!$this->isUserEligibleForKind($userId, $taskKind, $actor, $row, $targetUnitId)) {
                 continue;
             }
             if ($roleIds && !in_array($candidateRoleId, $roleIds, true)) {
@@ -115,9 +149,9 @@ final class TaskAudienceService
     /**
      * Roles represented by at least one currently eligible person.
      */
-    public function eligibleRoles(string $taskKind = 'organizational'): array
+    public function eligibleRoles(string $taskKind = 'organizational', int $unitId = 0, string $search = ''): array
     {
-        $users = $this->eligibleUsers($taskKind);
+        $users = $this->eligibleUsers($taskKind, ['unit_id' => $unitId, 'search' => $search]);
         $roleIds = $this->normalizeIds(array_column($users, 'role_id'));
         if (!$roleIds) {
             return [];
@@ -137,9 +171,9 @@ final class TaskAudienceService
      * Branches that contain at least one eligible organizational recipient.
      * Branch recipients remain one shared recipient row per branch.
      */
-    public function eligibleBranches(): array
+    public function eligibleBranches(int $unitId = 0, string $search = ''): array
     {
-        $users = $this->eligibleUsers('organizational');
+        $users = $this->eligibleUsers('organizational', ['unit_id' => $unitId, 'search' => $search]);
         $branchIds = [];
         foreach ($users as $user) {
             $branchIds = array_merge($branchIds, $user['branch_ids']);
@@ -205,6 +239,7 @@ final class TaskAudienceService
         $roleIds = $this->normalizeIds($selection['role_ids'] ?? []);
         $userIds = $this->normalizeIds($selection['user_ids'] ?? []);
         $branchIds = $this->normalizeIds($selection['branch_ids'] ?? []);
+        $targetUnitId = (int)($selection['unit_id'] ?? 0);
 
         if ($taskKind === 'personal_reminder') {
             if ($branchIds || ($userIds && $userIds !== [$this->actorId]) || $roleIds) {
@@ -288,10 +323,11 @@ final class TaskAudienceService
         return [
             'individual_user_ids' => $userIds,
             'branch_ids' => [],
+            'target_unit_id' => $targetUnitId > 0 ? $targetUnitId : (int)($this->scope->userRow($this->actorId)['unit_id'] ?? 0),
         ];
     }
 
-    private function isUserEligibleForKind(int $userId, string $taskKind, array $actor, array $candidate): bool
+    private function isUserEligibleForKind(int $userId, string $taskKind, array $actor, array $candidate, int $targetUnitId = 0): bool
     {
         if ($taskKind === 'personal_reminder') {
             return $userId === $this->actorId;
@@ -308,18 +344,18 @@ final class TaskAudienceService
             return false;
         }
 
-        // Global geographic scope never bypasses the organizational role tree.
-        if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) {
-            return false;
-        }
-
+        // Cross-unit access is limited to the explicitly selected target unit.
+        // A grant does not expose other units or unrelated task records.
         $sourceUnitId = (int)($actor['unit_id'] ?? 0);
-        $targetUnitId = (int)($candidate['unit_id'] ?? 0);
-        if ($sourceUnitId !== $targetUnitId) {
-            if ($sourceUnitId <= 0 || $targetUnitId <= 0 ||
-                !$this->scope->hasDirectedUnitGrant($sourceUnitId, $targetUnitId)) {
-                return false;
-            }
+        $candidateUnitId = (int)($candidate['unit_id'] ?? 0);
+        $selectedUnitId = $targetUnitId > 0 ? $targetUnitId : $sourceUnitId;
+        if ($candidateUnitId !== $sourceUnitId) {
+            if ($candidateUnitId !== $selectedUnitId || $sourceUnitId <= 0 ||
+                !$this->scope->hasDirectedUnitGrant($sourceUnitId, $candidateUnitId)) return false;
+        } elseif ($selectedUnitId !== $sourceUnitId) {
+            return false;
+        } else {
+            if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) return false;
         }
 
         if ($this->scope->hasFullSystemScope()) {
