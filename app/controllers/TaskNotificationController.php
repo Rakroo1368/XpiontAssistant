@@ -17,6 +17,7 @@ final class TaskNotificationController
         require_login();
         $service = new TaskNotificationService($this->db);
         $notifications = $service->list(200);
+        $recipientTasks = $service->recipientTasks(200);
         $unreadCount = $service->unreadCount();
         $csrf = csrf_token();
         $user_info = current_user();
