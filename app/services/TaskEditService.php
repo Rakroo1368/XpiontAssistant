@@ -28,7 +28,7 @@ final class TaskEditService
         $description = trim((string)($input['description'] ?? ''));
         $priority = (string)($input['priority'] ?? 'normal');
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
-        $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
+        $hierarchyVisibility = 0;
         $branchPolicy = 'any_member';
         $popupEnabled = !empty($input['popup_enabled']) ? 1 : 0;
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
