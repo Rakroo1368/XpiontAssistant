@@ -224,36 +224,6 @@ final class TaskScopeService
         return $this->roleAncestorCache[$cacheKey] = false;
     }
 
-    /**
-     * Higher-level observers must be in the creator's role ancestry and in
-     * the relevant geographic scope. Full-system access bypasses geography
-     * only; it does not bypass role ancestry or task visibility settings.
-     */
-    public function canObserveTask(array $task): bool
-    {
-        $creatorId = (int)($task['creator_user_id'] ?? 0);
-        if ($creatorId <= 0 || $creatorId === $this->actorId) {
-            return $creatorId === $this->actorId && $creatorId > 0;
-        }
-        if (empty($task['hierarchy_visibility'])) {
-            return false;
-        }
-        if (!$this->isRoleAncestorOfUser($this->actorId, $creatorId)) {
-            return false;
-        }
-        if ($this->hasFullSystemScope()) {
-            return true;
-        }
-
-        $actor = $this->userRow($this->actorId);
-        if (!$actor) {
-            return false;
-        }
-        if ($this->isBranchScopedUser($this->actorId)) {
-            return $this->shareBranch($this->actorId, $creatorId);
-        }
-        return $this->shareRegion($this->actorId, $creatorId);
-    }
 
     /**
      * A cross-unit grant is directional: A -> B does not imply B -> A.
