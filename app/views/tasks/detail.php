@@ -113,6 +113,18 @@ foreach ($detail['recipients'] as $recipient) {
                         <label class="form-label" for="editTaskDescription">شرح</label>
                         <textarea class="form-control" id="editTaskDescription" name="description" rows="3"><?= task_detail_h($task['description'] ?? '') ?></textarea>
                     </div>
+                    <?php if ($task['task_kind'] === 'organizational' && !$detail['snapshot']): ?>
+                    <div class="col-md-4">
+                        <label class="form-label" for="editTargetUnit">واحد مقصد</label>
+                        <select class="form-select" id="editTargetUnit" name="audience[unit_id]">
+                            <?php foreach ($editAudienceUnits as $unit): ?>
+                                <option value="<?= (int)$unit['id'] ?>" <?= (int)$unit['id'] === $currentTargetUnitId ? 'selected' : '' ?>><?= task_detail_h($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php elseif ($task['task_kind'] === 'organizational'): ?>
+                        <input type="hidden" name="audience[unit_id]" value="<?= (int)$currentTargetUnitId ?>">
+                    <?php endif; ?>
                     <?php if ($task['task_kind'] === 'organizational'): ?>
                     <div class="col-md-4" id="editAudienceModeWrap">
                         <label class="form-label" for="editAudienceMode">نوع مخاطب</label>
@@ -160,17 +172,17 @@ foreach ($detail['recipients'] as $recipient) {
                         <?php endif; ?>
                     <?php endif; ?>
 
-                    <div class="col-md-4">
-                        <label class="form-label" for="editBranchPolicy">سیاست پاسخ شعبه</label>
-                        <select class="form-select" id="editBranchPolicy" name="branch_response_policy">
-                            <option value="any_member" <?= $task['branch_response_policy'] === 'any_member' ? 'selected' : '' ?>>هر کارمند</option>
-                            <option value="manager_only" <?= $task['branch_response_policy'] === 'manager_only' ? 'selected' : '' ?>>مدیر یا جانشین مجاز</option>
-                        </select>
-                    </div>
+                    <input type="hidden" name="branch_response_policy" value="any_member">
                     <div class="col-md-4">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" id="editTaskHierarchy" name="hierarchy_visibility" value="1" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?> <?= $task['task_kind'] !== 'organizational' ? 'disabled' : '' ?>>
                             <label class="form-check-label" for="editTaskHierarchy">نمایش فقط‌خواندنی برای مدیران بالادست</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" id="editTaskPopup" name="popup_enabled" value="1" <?= !empty($task['popup_enabled']) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="editTaskPopup">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
                         </div>
                     </div>
                     <div class="col-12">
