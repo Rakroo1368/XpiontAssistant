@@ -231,13 +231,13 @@ final class TaskController
             $operation = trim((string)($_POST['operation'] ?? ''));
 
             if ($operation === 'eligible_units') {
-                abort_if_cannot('create_tasks');
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 json_response(['success' => true, 'units' => $service->eligibleUnits()]);
             }
 
             if ($operation === 'eligible_users') {
-                abort_if_cannot('create_tasks');
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 $taskKind = (string)($_POST['task_kind'] ?? 'organizational');
                 $filters = [
@@ -250,7 +250,7 @@ final class TaskController
             }
 
             if ($operation === 'eligible_roles') {
-                abort_if_cannot('create_tasks');
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 json_response([
                     'success' => true,
@@ -259,7 +259,7 @@ final class TaskController
             }
 
             if ($operation === 'eligible_branches') {
-                abort_if_cannot('create_tasks');
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 json_response(['success' => true, 'branches' => $service->eligibleBranches((int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? ''))]);
             }
