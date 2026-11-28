@@ -51,7 +51,7 @@ final class TaskAudienceService
                     )
                )
              ORDER BY own_order, u.name",
-            [$sourceUnitId, $sourceUnitId, $sourceUnitId, $sourceUnitId]
+            [$sourceUnitId, $sourceUnitId, $sourceUnitId]
         ) ?: [];
     }
 
