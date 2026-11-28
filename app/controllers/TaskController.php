@@ -305,7 +305,7 @@ final class TaskController
                         (new WorkAttachmentService($this->db))->uploadMany('task_response', $responseId, $_FILES['attachments']);
                     } catch (Throwable $uploadError) {
                         error_log('[TaskController attachment] ' . $uploadError->getMessage());
-                        $message = 'پاسخ ثبت شد، اما بارگذاری یک یا چند فایل ناموفق بود: ' . $uploadError->getMessage();
+                        $message = 'پاسخ ثبت شد، اما بارگذاری یک یا چند فایل ناموفق بود. لطفاً فایل‌ها را جداگانه دوباره بارگذاری کنید.';
                     }
                 }
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
@@ -362,7 +362,7 @@ final class TaskController
             json_response(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (Throwable $e) {
             error_log('[TaskController] ' . $e->getMessage());
-            json_response(['success' => false, 'message' => $e->getMessage()], 403);
+            json_response(['success' => false, 'message' => 'دسترسی به این عملیات ممکن نیست یا اطلاعات درخواستی معتبر نیست.'], 403);
         }
     }
 }
