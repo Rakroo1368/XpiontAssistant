@@ -155,6 +155,66 @@
         });
         </script>
 
+<?php
+$taskLoginPopups = [];
+if (!empty($_SESSION['user_id']) && function_exists('fetch_all')) {
+    try {
+        $taskLoginPopups = fetch_all(
+            "SELECT DISTINCT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
+             FROM task_notifications n
+             INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
+             WHERE n.recipient_user_id = ? AND n.read_at IS NULL
+               AND n.status <> 'cancelled' AND n.notification_type = 'task_assigned'
+               AND t.popup_enabled = 1
+               AND EXISTS (
+                    SELECT 1 FROM task_recipients tr
+                    WHERE tr.task_id = t.id AND tr.is_active = 1
+                      AND (
+                        (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                        OR (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                            SELECT user_branch_id FROM users WHERE id = n.recipient_user_id AND user_branch_id IS NOT NULL
+                            UNION SELECT branch_id FROM user_branches WHERE user_id = n.recipient_user_id
+                        ))
+                      )
+               )
+             ORDER BY n.scheduled_at, n.id LIMIT 1",
+            [(int)$_SESSION['user_id']]
+        ) ?: [];
+    } catch (Throwable $popupError) {
+        error_log('[Task login popup] ' . $popupError->getMessage());
+    }
+}
+?>
+<?php if ($taskLoginPopups): $popupTask = $taskLoginPopups[0]; ?>
+<div id="taskLoginPopup" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px">
+    <div style="background:#fff;color:#222;border-radius:12px;max-width:520px;width:100%;padding:24px;box-shadow:0 15px 45px rgba(0,0,0,.25)" dir="rtl">
+        <div class="d-flex justify-content-between align-items-center mb-3"><strong>ابلاغ تسک جدید</strong><button type="button" id="taskPopupLater" class="btn-close" aria-label="بستن"></button></div>
+        <h4><?= htmlspecialchars($popupTask['title'], ENT_QUOTES, 'UTF-8') ?></h4>
+        <p style="white-space:pre-wrap"><?= htmlspecialchars($popupTask['description'] ?? 'یک تسک جدید برای شما ثبت شده است.', ENT_QUOTES, 'UTF-8') ?></p>
+        <?php if (!empty($popupTask['due_at'])): ?><div class="text-muted small mb-3">مهلت: <?= htmlspecialchars(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($popupTask['due_at'])) : $popupTask['due_at'], ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+        <div class="d-flex gap-2"><a id="taskPopupOpen" class="btn btn-primary" href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$popupTask['task_id'] ?>">مشاهده تسک</a><button type="button" id="taskPopupDismiss" class="btn btn-outline-secondary">بعداً</button></div>
+    </div>
+</div>
+<script>
+(() => {
+    const popup = document.getElementById('taskLoginPopup');
+    if (!popup) return;
+    const close = () => { popup.style.display = 'none'; };
+    document.getElementById('taskPopupLater')?.addEventListener('click', close);
+    document.getElementById('taskPopupDismiss')?.addEventListener('click', close);
+    document.getElementById('taskPopupOpen')?.addEventListener('click', async event => {
+        event.preventDefault();
+        const target = event.currentTarget.href;
+        const body = new FormData();
+        body.append('_csrf_token', <?= json_encode(function_exists('csrf_token') ? csrf_token() : '') ?>);
+        body.append('operation', 'mark_read');
+        body.append('notification_id', <?= (int)$popupTask['notification_id'] ?>);
+        try { await fetch('/notifications/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'}); } finally { window.location.href = target; }
+    });
+})();
+</script>
+<?php endif; ?>
+
         <!-- Left side column. contains the logo and sidebar -->
         <aside class="main-sidebar">
 
