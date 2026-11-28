@@ -64,32 +64,6 @@ final class TaskController
             $params
         ) ?: [];
 
-        // Hierarchy observers are read-only and must pass the same geographic scope check.
-        $observerCandidates = fetch_all(
-            "SELECT t.id, t.task_kind, t.delivery_type, t.title, t.priority,
-                    t.due_at, t.status, t.created_at, t.creator_user_id,
-                    creator.full_name AS creator_name,
-                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id) AS recipient_count
-             FROM tasks t
-             INNER JOIN users creator ON creator.id=t.creator_user_id
-             WHERE t.deleted_at IS NULL AND t.hierarchy_visibility = 1
-               AND t.creator_user_id <> ?
-             ORDER BY t.id DESC LIMIT 500",
-            [$userId]
-        ) ?: [];
-        $knownTaskIds = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $tasks), true);
-        foreach ($observerCandidates as $candidate) {
-            if (isset($knownTaskIds[(int)$candidate['id']])) {
-                continue;
-            }
-            if ($scope->canObserveTask($candidate)) {
-                // Observer projections must not reveal recipient counts.
-                $candidate['recipient_count'] = null;
-                $tasks[] = $candidate;
-                $knownTaskIds[(int)$candidate['id']] = true;
-            }
-        }
-
         usort($tasks, static function ($a, $b) {
             $aOpen = in_array($a['status'], ['active', 'awaiting_review'], true) ? 0 : 1;
             $bOpen = in_array($b['status'], ['active', 'awaiting_review'], true) ? 0 : 1;
@@ -105,6 +79,8 @@ final class TaskController
             }
         }
         unset($visibleTask);
+        $createdTasks = array_values(array_filter($tasks, static fn($row) => (int)$row['creator_user_id'] === $userId));
+        $receivedTasks = array_values(array_filter($tasks, static fn($row) => (int)$row['creator_user_id'] !== $userId));
 
         $canCreate = can('create_tasks');
         $csrf = csrf_token();
