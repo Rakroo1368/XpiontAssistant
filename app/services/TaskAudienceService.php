@@ -227,7 +227,7 @@ final class TaskAudienceService
      * - roles: all eligible people in role_ids when user_ids is empty;
      *          otherwise only the selected user_ids in those roles
      * - branches: explicitly selected branch_ids
-     * - reminders: self-only or same-branch colleagues
+     * - reminders: self-only or colleagues sharing the primary users.user_branch_id
      *
      * Returns normalized individual_user_ids and branch_ids.
      */
