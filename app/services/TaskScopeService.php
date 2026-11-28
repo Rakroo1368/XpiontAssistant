@@ -196,7 +196,7 @@ final class TaskScopeService
 
         $ancestorRoleId = (int)$ancestor['role_id'];
         $roleId = (int)$descendant['role_id'];
-        // A user in the same role is a peer, not a manager/ancestor.
+        // A user in the same role is a peer, not a role-tree ancestor.
         if ($roleId === $ancestorRoleId) {
             return $this->roleAncestorCache[$cacheKey] = false;
         }
