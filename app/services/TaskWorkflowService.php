@@ -151,14 +151,7 @@ final class TaskWorkflowService
             if ($recipient['recipient_type'] === 'branch' && $recipient['response_status'] === 'responded') {
                 throw new RuntimeException('این شعبه قبلاً پاسخ خود را ثبت کرده است؛ پاسخ دوم برای گیرنده مشترک مجاز نیست.');
             }
-
-            if ($recipient['recipient_type'] === 'branch'
-                && $task['branch_response_policy'] === 'manager_only'
-                && !$this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id'])) {
-                throw new RuntimeException('طبق سیاست این تسک، فقط مدیر یا جانشین مجاز شعبه می‌تواند پاسخ دهد.');
-            }
-
-            $latest = $this->fetchOne(
+$latest = $this->fetchOne(
                 "SELECT id FROM task_responses
                  WHERE task_recipient_id = ?
                  ORDER BY id DESC LIMIT 1",
@@ -204,18 +197,7 @@ final class TaskWorkflowService
                 ]
             );
 
-            $this->execute(
-                "INSERT INTO task_notifications
-                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                 VALUES (?, ?, 'task_response_received', ?, ?, NOW(), 'pending')",
-                'iiss',
-                [
-                    (int)$task['creator_user_id'],
-                    $taskId,
-                    (string)$task['title'],
-                    (string)($recipient['recipient_name_snapshot'] ?: 'یکی از مخاطبان') . ' پاسخ تسک را ثبت کرد.',
-                ]
-            );
+            
 
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total
@@ -303,18 +285,7 @@ final class TaskWorkflowService
                     json_encode(['execution_status' => $status], JSON_UNESCAPED_UNICODE),
                 ]
             );
-            $this->execute(
-                "INSERT INTO task_notifications
-                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                 VALUES (?, ?, 'task_progress_updated', ?, ?, NOW(), 'pending')",
-                'iiss',
-                [
-                    (int)$task['creator_user_id'],
-                    $taskId,
-                    (string)$task['title'],
-                    (string)$recipient['recipient_name_snapshot'] . ' وضعیت اجرای تسک را تغییر داد.',
-                ]
-            );
+            
 
             $this->db->commit();
         } catch (Throwable $e) {
@@ -821,15 +792,10 @@ final class TaskWorkflowService
                 && in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
             if ($isMyIndividual || $isMyBranch) {
                 $myRecipientIds[] = (int)$recipient['id'];
-                $managerAllowed = $recipient['recipient_type'] !== 'branch'
-                    || $task['branch_response_policy'] !== 'manager_only'
-                    || $this->isAuthorizedBranchManager((int)$recipient['recipient_branch_id']);
                 $updateableRecipients[] = $recipient;
-                if ($managerAllowed) {
-                    if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
-                        $respondableRecipientIds[] = (int)$recipient['id'];
-                        $respondableRecipients[] = $recipient;
-                    }
+                if ($recipient['recipient_type'] === 'individual' || $recipient['response_status'] === 'pending') {
+                    $respondableRecipientIds[] = (int)$recipient['id'];
+                    $respondableRecipients[] = $recipient;
                 }
             }
         }
@@ -872,25 +838,6 @@ final class TaskWorkflowService
         if (!$this->scope->userRow($this->actorId)) {
             throw new RuntimeException('حساب کاربری فعال برای انجام این عملیات پیدا نشد.');
         }
-    }
-
-    private function isAuthorizedBranchManager(int $branchId): bool
-    {
-        $members = $this->fetchAll(
-            "SELECT DISTINCT u.id
-             FROM users u
-             LEFT JOIN user_branches ub ON ub.user_id = u.id
-             WHERE u.status = 1 AND u.deleted_at IS NULL
-               AND (u.user_branch_id = ? OR ub.branch_id = ?)
-               AND u.id <> ?",
-            [$branchId, $branchId, $this->actorId]
-        );
-        foreach ($members as $member) {
-            if ($this->scope->isRoleAncestorOfUser($this->actorId, (int)$member['id'])) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private function execute(string $sql, string $types, array $params): void
