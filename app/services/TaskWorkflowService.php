@@ -770,7 +770,7 @@ $latest = $this->fetchOne(
         );
     }
 
-    public function linkEventToResponse(int $taskId, int $responseId, int $eventId): void
+    public function assertCanCreateEventForResponse(int $taskId, int $responseId): void
     {
         $this->assertActiveActor();
         $task = $this->taskForActor($taskId);
@@ -781,8 +781,13 @@ $latest = $this->fetchOne(
             [$responseId, $taskId]
         );
         if (!$response || ((int)$response['submitted_by'] !== $this->actorId && (int)$task['creator_user_id'] !== $this->actorId)) {
-            throw new RuntimeException('شما اجازه اتصال ایونت به این پاسخ را ندارید.');
+            throw new RuntimeException('شما اجازه ایجاد ایونت برای این پاسخ را ندارید.');
         }
+    }
+
+    public function linkEventToResponse(int $taskId, int $responseId, int $eventId): void
+    {
+        $this->assertCanCreateEventForResponse($taskId, $responseId);
         $event = $this->fetchOne("SELECT id FROM events WHERE id = ? AND creator_user_id = ? AND deleted_at IS NULL", [$eventId, $this->actorId]);
         if (!$event) throw new RuntimeException('ایونت معتبر یا متعلق به شما نیست.');
         $this->execute(
