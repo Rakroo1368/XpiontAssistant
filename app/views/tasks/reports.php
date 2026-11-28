@@ -52,7 +52,7 @@ $statusLabels = [
                         <td><?= number_format((int)$task['responded_count']) ?></td>
                         <td><?= number_format((int)$task['pending_count']) ?></td>
                         <td><a href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>"><?= number_format((int)$task['response_change_count']) ?> — مشاهده جزئیات</a></td>
-                        <td><?= $task['due_at'] ? task_report_h($task['due_at']) : '—' ?></td>
+                        <td><?= $task['due_at'] ? task_report_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : '—' ?></td>
                     </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
