@@ -304,7 +304,8 @@ final class TaskController
                     (int)$taskId,
                     (string)($_POST['response_text'] ?? ''),
                     $hasFiles,
-                    $recipientId
+                    $recipientId,
+                    (string)($_POST['response_kind'] ?? 'report')
                 );
                 $message = 'پاسخ شما ثبت شد.';
                 if ($hasFiles) {
@@ -317,6 +318,31 @@ final class TaskController
                     }
                 }
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
+            }
+
+            if ($operation === 'add_response_comment') {
+                $responseId = filter_var($_POST['response_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$responseId || $responseId <= 0) throw new InvalidArgumentException('شناسه پاسخ معتبر نیست.');
+                $workflow->addResponseComment((int)$taskId, (int)$responseId, (string)($_POST['comment_text'] ?? ''));
+                json_response(['success' => true, 'message' => 'توضیح شما ثبت شد.']);
+            }
+
+            if ($operation === 'create_response_event') {
+                $responseId = filter_var($_POST['response_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$responseId || $responseId <= 0) throw new InvalidArgumentException('شناسه پاسخ معتبر نیست.');
+                require_once BASE_PATH . '/app/services/EventService.php';
+                $eventService = new EventService($this->db);
+                $eventId = $eventService->createEvent([
+                    'title' => $_POST['event_title'] ?? '',
+                    'event_type' => 'فعالیت مرتبط با پاسخ تسک',
+                    'occurred_at' => $_POST['occurred_at'] ?? '',
+                    'description' => $_POST['event_description'] ?? '',
+                    'location_text' => $_POST['location_text'] ?? '',
+                    'participant_user_ids' => [(int)($_SESSION['user_id'] ?? 0)],
+                    'task_ids' => [(int)$taskId],
+                ]);
+                $workflow->linkEventToResponse((int)$taskId, (int)$responseId, $eventId);
+                json_response(['success' => true, 'event_id' => $eventId, 'message' => 'ایونت ثبت و به پاسخ متصل شد.']);
             }
 
             if ($operation === 'update_task') {
