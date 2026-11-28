@@ -36,6 +36,31 @@ final class TaskNotificationService
              LEFT JOIN tasks t ON t.id = n.task_id
              LEFT JOIN events e ON e.id = n.event_id
              WHERE n.recipient_user_id = ? AND n.status <> 'cancelled'
+               AND (
+                    n.task_id IS NULL
+                    OR EXISTS (
+                        SELECT 1
+                        FROM task_recipients tr
+                        WHERE tr.task_id = n.task_id AND tr.is_active = 1
+                          AND (
+                                (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                                OR
+                                (tr.recipient_type = 'branch' AND (
+                                    tr.recipient_branch_id = (
+                                        SELECT u.user_branch_id FROM users u
+                                        WHERE u.id = n.recipient_user_id
+                                          AND u.status = 1 AND u.deleted_at IS NULL
+                                        LIMIT 1
+                                    )
+                                    OR EXISTS (
+                                        SELECT 1 FROM user_branches ub
+                                        WHERE ub.user_id = n.recipient_user_id
+                                          AND ub.branch_id = tr.recipient_branch_id
+                                    )
+                                ))
+                          )
+                    )
+               )
              ORDER BY (n.read_at IS NULL) DESC, n.scheduled_at DESC, n.id DESC
              LIMIT {$limit}",
             [$this->userId]
