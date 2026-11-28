@@ -72,6 +72,15 @@ $statusLabels = [
                         <label class="form-label" for="taskDescription">شرح</label>
                         <textarea class="form-control" id="taskDescription" name="description" rows="3"></textarea>
                     </div>
+                    <div class="col-md-4" id="taskTargetUnitWrap">
+                        <label class="form-label" for="taskTargetUnit">واحد مقصد</label>
+                        <select class="form-select" id="taskTargetUnit" name="audience[unit_id]"></select>
+                        <small class="text-muted">فقط واحد خودتان و واحدهایی که مجوز ارجاع مستقیم دارند نمایش داده می‌شوند.</small>
+                    </div>
+                    <div class="col-md-4" id="taskAudienceSearchWrap">
+                        <label class="form-label" for="taskAudienceSearch">جست‌وجوی نام فرد، سمت یا شعبه</label>
+                        <input class="form-control" type="search" id="taskAudienceSearch" placeholder="بخشی از نام را وارد کنید">
+                    </div>
                     <div class="col-md-4" id="taskAudienceModeWrap">
                         <label class="form-label" for="taskAudienceMode">روش تعیین مخاطب</label>
                         <select class="form-select" id="taskAudienceMode" name="audience[mode]">
@@ -94,6 +103,12 @@ $statusLabels = [
                     <div class="col-md-4 d-none" id="taskBranchesWrap">
                         <label class="form-label" for="taskBranches">شعبه‌ها</label>
                         <select class="form-select" id="taskBranches" name="audience[branch_ids][]" multiple size="6"></select>
+                    </div>
+                    <div class="col-md-4" id="taskPopupWrap">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" value="1" id="taskPopupEnabled" name="popup_enabled">
+                            <label class="form-check-label" for="taskPopupEnabled">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
+                        </div>
                     </div>
                     <div class="col-md-4 d-none" id="reminderAllWrap">
                         <div class="form-check mt-4">
@@ -169,6 +184,8 @@ $statusLabels = [
     const form = document.getElementById('taskCreateForm');
     const kind = document.getElementById('taskKind');
     const mode = document.getElementById('taskAudienceMode');
+    const targetUnit = document.getElementById('taskTargetUnit');
+    const searchInput = document.getElementById('taskAudienceSearch');
     const rolesWrap = document.getElementById('taskRolesWrap');
     const usersWrap = document.getElementById('taskUsersWrap');
     const branchesWrap = document.getElementById('taskBranchesWrap');
@@ -200,9 +217,17 @@ $statusLabels = [
         return Array.from(select.selectedOptions).map(option => option.value);
     }
 
+    async function loadUnits() {
+        const data = await post('eligible_units');
+        targetUnit.innerHTML = '';
+        (data.units || []).forEach(item => targetUnit.add(new Option(item.name, item.id)));
+    }
+
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
+        document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
+        document.getElementById('taskAudienceSearchWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         const branchReminder = taskKind === 'branch_reminder';
         reminderAllWrap.classList.toggle('d-none', !branchReminder);
         if (!branchReminder) reminderAllPeople.checked = false;
@@ -226,7 +251,7 @@ $statusLabels = [
         branches.innerHTML = '';
 
         if (currentMode === 'branches') {
-            const data = await post('eligible_branches');
+            const data = await post('eligible_branches', {unit_id: targetUnit.value, search: searchInput.value});
             (data.branches || []).forEach(item => {
                 const option = new Option(item.branch_name + (item.region_name ? ' (' + item.region_name + ')' : ''), item.id);
                 branches.add(option);
@@ -235,11 +260,11 @@ $statusLabels = [
         }
 
         if (currentMode === 'roles') {
-            const data = await post('eligible_roles', {task_kind: taskKind});
+            const data = await post('eligible_roles', {task_kind: taskKind, unit_id: targetUnit.value, search: searchInput.value});
             (data.roles || []).forEach(item => roles.add(new Option(item.role_name, item.id)));
         }
 
-        const data = await post('eligible_users', {task_kind: taskKind});
+        const data = await post('eligible_users', {task_kind: taskKind, unit_id: targetUnit.value, search: searchInput.value});
         (data.users || []).forEach(item => {
             const option = new Option(
                 item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name,
@@ -250,12 +275,18 @@ $statusLabels = [
     }
 
     kind.addEventListener('change', loadAudience);
+    targetUnit.addEventListener('change', loadAudience);
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadAudience().catch(error => { message.textContent = error.message; }), 250);
+    });
     mode.addEventListener('change', loadAudience);
     reminderAllPeople.addEventListener('change', loadAudience);
     roles.addEventListener('change', async () => {
         if (mode.value !== 'roles') return;
         users.innerHTML = '';
-        const data = await post('eligible_users', {task_kind: kind.value, role_ids: selected(roles)});
+        const data = await post('eligible_users', {task_kind: kind.value, unit_id: targetUnit.value, role_ids: selected(roles), search: searchInput.value});
         (data.users || []).forEach(item => users.add(new Option(
             item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name,
             item.id
@@ -287,7 +318,7 @@ $statusLabels = [
         }
     });
 
-    loadAudience().catch(error => { message.textContent = error.message; });
+    loadUnits().then(loadAudience).catch(error => { message.textContent = error.message; });
 })();
 </script>
 <?php endif; ?>
