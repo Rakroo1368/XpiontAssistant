@@ -138,7 +138,7 @@ $statusLabels = [
     <?php endif; ?>
 
     <?php
-    $renderTaskTable = static function (array $rows, bool $created): void {
+    $renderTaskTable = static function (array $rows, bool $created) use ($taskKindLabels, $statusLabels): void {
         ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -190,7 +190,6 @@ $statusLabels = [
     const branchPolicyWrap = document.getElementById('taskBranchPolicyWrap');
     const reminderAllWrap = document.getElementById('reminderAllWrap');
     const reminderAllPeople = document.getElementById('reminderAllPeople');
-    const hierarchyWrap = document.getElementById('taskHierarchyWrap');
     const modeWrap = document.getElementById('taskAudienceModeWrap');
     const roles = document.getElementById('taskRoles');
     const users = document.getElementById('taskUsers');
@@ -230,7 +229,6 @@ $statusLabels = [
         reminderAllWrap.classList.toggle('d-none', !branchReminder);
         if (!branchReminder) reminderAllPeople.checked = false;
         modeWrap.classList.toggle('d-none', reminder);
-        hierarchyWrap.classList.toggle('d-none', reminder);
         branchPolicyWrap.classList.toggle('d-none', mode.value !== 'branches' || reminder);
         if (reminder) {
             mode.value = 'reminders';
