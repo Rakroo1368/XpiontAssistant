@@ -352,11 +352,11 @@ final class TaskAudienceService
         if ($candidateUnitId !== $sourceUnitId) {
             if ($candidateUnitId !== $selectedUnitId || $sourceUnitId <= 0 ||
                 !$this->scope->hasDirectedUnitGrant($sourceUnitId, $candidateUnitId)) return false;
-        } elseif ($selectedUnitId !== $sourceUnitId) {
-            return false;
-        } else {
-            if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) return false;
+            // The grant is scoped to this selected unit's active users only.
+            return true;
         }
+        if ($selectedUnitId !== $sourceUnitId) return false;
+        if (!$this->scope->isRoleAncestorOfUser($this->actorId, $userId)) return false;
 
         if ($this->scope->hasFullSystemScope()) {
             return true;
