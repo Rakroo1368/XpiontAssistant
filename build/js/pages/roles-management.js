@@ -900,28 +900,25 @@ function renderUsers(users) {
             if (isRootRole) {
                 unitWrapper.classList.add('d-none');
                 treeUnitId.required = false;
-                treeUnitId.value = '';
+                treeUnitId.value = role.unit_id ?? '1';
             } else if (
                 !parent ||
+                parent.role_slug === 'super-admin' ||
                 !parent.unit_id ||
                 Number(parent.unit_id) === 0
             ) {
 
+                // نقش‌های زیرمجموعه ریشه می‌توانند واحد سازمانی خود را
+                // انتخاب کنند؛ از جمله واحد مدیریت سیستم برای کارشناس سیستم.
                 unitWrapper.classList.remove('d-none');
-
                 treeUnitId.required = true;
-
-                treeUnitId.value =
-                    role.unit_id ?? '';
+                treeUnitId.value = role.unit_id ?? '';
 
             } else {
 
                 unitWrapper.classList.add('d-none');
-
                 treeUnitId.required = false;
-
-                treeUnitId.value =
-                    parent.unit_id;
+                treeUnitId.value = parent.unit_id;
             }
         }
 
