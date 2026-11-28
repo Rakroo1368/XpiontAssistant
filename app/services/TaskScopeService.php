@@ -59,43 +59,22 @@ final class TaskScopeService
     }
 
     /**
-     * Resolve a user's organizational unit. For a unit-less account, infer
-     * the source only when its own active grants identify exactly one source
-     * unit. This preserves directional grants and never grants global scope.
+     * A user's organizational unit comes only from their assigned role.
+     * Unit permissions are directional target grants, not a way to infer
+     * the grantor's organizational identity.
      */
     public function organizationalUnitId(int $userId): int
     {
-        static $resolved = [];
         if ($userId <= 0) {
             return 0;
         }
-        if (array_key_exists($userId, $resolved)) {
-            return $resolved[$userId];
-        }
 
         $user = $this->userRow($userId);
-        $roleUnitId = (int)($user['unit_id'] ?? 0);
-        if ($roleUnitId > 0) {
-            return $resolved[$userId] = $roleUnitId;
+        if (!$user) {
+            return 0;
         }
 
-        $rows = fetch_all(
-            "SELECT DISTINCT p.source_unit_id
-             FROM task_unit_permissions p
-             INNER JOIN units u ON u.id = p.source_unit_id
-                  AND u.is_active = 1 AND u.deleted_at IS NULL
-             WHERE p.granted_by = ? AND p.is_active = 1
-             ORDER BY p.source_unit_id
-             LIMIT 2",
-            [$userId]
-        ) ?: [];
-
-        // Ambiguous or absent source grants must fail closed.
-        if (count($rows) !== 1) {
-            return $resolved[$userId] = 0;
-        }
-
-        return $resolved[$userId] = (int)$rows[0]['source_unit_id'];
+        return max(0, (int)($user['unit_id'] ?? 0));
     }
 
     /**
