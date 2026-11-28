@@ -220,6 +220,15 @@ $statusLabels = [
         (data.units || []).forEach(item => targetUnit.add(new Option(item.name, item.id)));
     }
 
+    function filterAudienceOptions() {
+        const query = searchInput.value.trim().toLocaleLowerCase('fa');
+        [users, roles, branches].forEach(select => {
+            Array.from(select.options).forEach(option => {
+                option.hidden = !!query && !option.text.toLocaleLowerCase('fa').includes(query);
+            });
+        });
+    }
+
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
@@ -247,20 +256,21 @@ $statusLabels = [
         branches.innerHTML = '';
 
         if (currentMode === 'branches') {
-            const data = await post('eligible_branches', {unit_id: targetUnit.value, search: searchInput.value});
+            const data = await post('eligible_branches', {unit_id: targetUnit.value});
             (data.branches || []).forEach(item => {
                 const option = new Option(item.branch_name + (item.region_name ? ' (' + item.region_name + ')' : ''), item.id);
                 branches.add(option);
             });
+            filterAudienceOptions();
             return;
         }
 
         if (currentMode === 'roles') {
-            const data = await post('eligible_roles', {task_kind: taskKind, unit_id: targetUnit.value, search: searchInput.value});
+            const data = await post('eligible_roles', {task_kind: taskKind, unit_id: targetUnit.value});
             (data.roles || []).forEach(item => roles.add(new Option(item.role_name, item.id)));
         }
 
-        const data = await post('eligible_users', {task_kind: taskKind, unit_id: targetUnit.value, search: searchInput.value});
+        const data = await post('eligible_users', {task_kind: taskKind, unit_id: targetUnit.value});
         (data.users || []).forEach(item => {
             const option = new Option(
                 item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name,
@@ -268,21 +278,18 @@ $statusLabels = [
             );
             users.add(option);
         });
+        filterAudienceOptions();
     }
 
     kind.addEventListener('change', loadAudience);
     targetUnit.addEventListener('change', loadAudience);
-    let searchTimer = null;
-    searchInput.addEventListener('input', () => {
-        if (searchTimer) clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => loadAudience().catch(error => { message.textContent = error.message; }), 250);
-    });
+    searchInput.addEventListener('input', filterAudienceOptions);
     mode.addEventListener('change', loadAudience);
     reminderAllPeople.addEventListener('change', loadAudience);
     roles.addEventListener('change', async () => {
         if (mode.value !== 'roles') return;
         users.innerHTML = '';
-        const data = await post('eligible_users', {task_kind: kind.value, unit_id: targetUnit.value, role_ids: selected(roles), search: searchInput.value});
+        const data = await post('eligible_users', {task_kind: kind.value, unit_id: targetUnit.value, role_ids: selected(roles)});
         (data.users || []).forEach(item => users.add(new Option(
             item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name,
             item.id
