@@ -154,6 +154,27 @@ final class TaskScopeService
         return (bool)array_intersect($first, $second);
     }
 
+    /**
+     * Reminder eligibility is based only on users.user_branch_id.
+     * Extra user_branches assignments do not qualify a colleague.
+     */
+    public function sharePrimaryBranch(int $firstUserId, int $secondUserId): bool
+    {
+        if ($firstUserId <= 0 || $secondUserId <= 0) return false;
+        return (bool)fetch_one(
+            "SELECT 1 AS shared
+             FROM users a
+             INNER JOIN users b ON b.user_branch_id = a.user_branch_id
+             INNER JOIN branches branch_row ON branch_row.id = a.user_branch_id AND branch_row.is_active = 1
+             WHERE a.id = ? AND b.id = ?
+               AND a.user_branch_id IS NOT NULL
+               AND a.status = 1 AND a.deleted_at IS NULL
+               AND b.status = 1 AND b.deleted_at IS NULL
+             LIMIT 1",
+            [$firstUserId, $secondUserId]
+        );
+    }
+
     public function shareRegion(int $firstUserId, int $secondUserId): bool
     {
         $first = $this->regionIdsForUser($firstUserId);
