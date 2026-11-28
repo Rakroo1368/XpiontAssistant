@@ -37,7 +37,7 @@ final class TaskAudienceService
     {
         $actor = $this->scope->userRow($this->actorId);
         if (!$actor) return [];
-        $sourceUnitId = (int)($actor['unit_id'] ?? 0);
+        $sourceUnitId = $this->scope->organizationalUnitId($this->actorId);
         if ($sourceUnitId <= 0) return [];
         return fetch_all(
             "SELECT DISTINCT u.id, u.name, CASE WHEN u.id = ? THEN 0 ELSE 1 END AS own_order
@@ -94,7 +94,8 @@ final class TaskAudienceService
         }
 
         $allowedUnitIds = array_map('intval', array_column($this->eligibleUnits(), 'id'));
-        if ($targetUnitId <= 0) $targetUnitId = (int)($actor['unit_id'] ?? 0);
+        $sourceUnitId = $this->scope->organizationalUnitId($this->actorId);
+        if ($targetUnitId <= 0) $targetUnitId = $sourceUnitId;
         if ($taskKind === 'organizational' && !in_array($targetUnitId, $allowedUnitIds, true)) {
             throw new InvalidArgumentException('واحد مقصد خارج از مجوزهای ارجاع شماست.');
         }
@@ -284,7 +285,7 @@ final class TaskAudienceService
             return [
                 'individual_user_ids' => [],
                 'branch_ids' => $branchIds,
-                'target_unit_id' => $targetUnitId > 0 ? $targetUnitId : (int)($this->scope->userRow($this->actorId)['unit_id'] ?? 0),
+                'target_unit_id' => $targetUnitId > 0 ? $targetUnitId : $this->scope->organizationalUnitId($this->actorId),
             ];
         }
 
@@ -348,7 +349,7 @@ final class TaskAudienceService
 
         // Cross-unit access is limited to the explicitly selected target unit.
         // A grant does not expose other units or unrelated task records.
-        $sourceUnitId = (int)($actor['unit_id'] ?? 0);
+        $sourceUnitId = $this->scope->organizationalUnitId($this->actorId);
         $candidateUnitId = (int)($candidate['unit_id'] ?? 0);
         $selectedUnitId = $targetUnitId > 0 ? $targetUnitId : $sourceUnitId;
         if ($candidateUnitId !== $sourceUnitId) {
