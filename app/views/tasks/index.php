@@ -274,7 +274,6 @@ $statusLabels = [
         }
         if (mode.value !== 'roles') body.delete('audience[role_ids][]');
         if (mode.value !== 'branches') body.delete('audience[branch_ids][]');
-        if (mode.value === 'reminders') body.set('audience[mode]', 'reminders');
 
         try {
             const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
