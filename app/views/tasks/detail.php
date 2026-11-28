@@ -55,6 +55,18 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
 
     <?php if ($detail['is_creator']): ?>
+    <?php
+        $activeRecipients = array_values(array_filter($detail['recipients'], static fn($r) => !empty($r['is_active'])));
+        $respondedRecipients = count(array_filter($activeRecipients, static fn($r) => $r['response_status'] === 'responded'));
+        $pendingRecipients = count(array_filter($activeRecipients, static fn($r) => $r['response_status'] === 'pending'));
+        $changedRecipients = count(array_filter($activeRecipients, static fn($r) => (int)($r['response_change_count'] ?? 0) > 0));
+    ?>
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">مخاطبان فعال</small><div class="fs-4 fw-bold"><?= number_format(count($activeRecipients)) ?></div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">پاسخ‌داده</small><div class="fs-4 fw-bold"><?= number_format($respondedRecipients) ?></div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">پاسخ‌نداده</small><div class="fs-4 fw-bold"><?= number_format($pendingRecipients) ?></div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">دارای اصلاح پاسخ</small><div class="fs-4 fw-bold"><?= number_format($changedRecipients) ?></div></div></div></div>
+    </div>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2"><strong>وضعیت مخاطبان</strong><a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a></div>
         <div class="table-responsive">
@@ -327,7 +339,7 @@ foreach ($detail['recipients'] as $recipient) {
                             <span class="text-muted ms-2 responseCommentMessage" role="status"></span>
                         </form>
                     <?php endif; ?>
-                    <?php if ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0) || $detail['is_creator']): ?>
+                    <?php if (can('create_events') && ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0) || $detail['is_creator'])): ?>
                         <details class="mt-3"><summary class="text-primary" style="cursor:pointer">ثبت ایونت مرتبط با این پاسخ</summary>
                             <form class="responseEventForm mt-2">
                                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
