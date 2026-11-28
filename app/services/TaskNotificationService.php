@@ -111,7 +111,7 @@ final class TaskNotificationService
     public function markAllRead(): int
     {
         return $this->execute(
-            "UPDATE task_notifications
+            "UPDATE task_notifications n
              SET read_at = NOW()
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
                AND (
