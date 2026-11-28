@@ -39,7 +39,8 @@ function event_h($value): string
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="eventDate">تاریخ و ساعت وقوع</label>
-                        <input class="form-control" type="datetime-local" id="eventDate" name="occurred_at" required>
+                        <input class="form-control" type="text" id="eventDatePicker" data-jdp data-jdp-target-value-input="#eventDateGregorian" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی" required>
+                        <input type="hidden" id="eventDateGregorian" name="occurred_at">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="eventRegion">منطقه</label>
@@ -119,7 +120,7 @@ function event_h($value): string
                     <tr>
                         <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
                         <td><?= event_h($event['event_type'] ?: '—') ?></td>
-                        <td><?= event_h($event['occurred_at']) ?></td>
+                        <td><?= event_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $event['occurred_at']) ?></td>
                         <td><?= event_h($event['branch_name'] ?: ($event['region_name'] ?: ($event['location_text'] ?: '—'))) ?></td>
                         <td><?= event_h($event['creator_name']) ?></td>
                     </tr>
