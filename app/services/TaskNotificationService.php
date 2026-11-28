@@ -97,7 +97,9 @@ final class TaskNotificationService
         return $this->fetchAll(
             "SELECT DISTINCT t.id, t.title, t.description, t.priority, t.due_at, t.status,
                     t.delivery_type, tr.response_status, tr.execution_status,
-                    creator.full_name AS creator_name, tr.id AS recipient_id
+                    creator.full_name AS creator_name, tr.id AS recipient_id,
+                    CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END AS response_sort,
+                    COALESCE(t.due_at, t.created_at) AS due_sort
              FROM task_recipients tr
              INNER JOIN tasks t ON t.id = tr.task_id AND t.deleted_at IS NULL
              INNER JOIN users creator ON creator.id = t.creator_user_id
@@ -107,8 +109,7 @@ final class TaskNotificationService
                         SELECT user_branch_id FROM users WHERE id = ? AND user_branch_id IS NOT NULL
                         UNION SELECT branch_id FROM user_branches WHERE user_id = ?
                     )))
-             ORDER BY CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END,
-                      COALESCE(t.due_at, t.created_at) ASC, t.id DESC
+             ORDER BY response_sort, due_sort ASC, t.id DESC
              LIMIT {$limit}",
             [$this->userId, $this->userId, $this->userId]
         );
