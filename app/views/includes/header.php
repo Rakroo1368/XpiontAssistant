@@ -159,7 +159,7 @@
 
 <?php
 $taskLoginPopups = [];
-if (!empty($_SESSION['user_id']) && function_exists('fetch_all')) {
+if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && function_exists('fetch_all')) {
     try {
         $taskLoginPopups = fetch_all(
             "SELECT DISTINCT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
@@ -187,7 +187,7 @@ if (!empty($_SESSION['user_id']) && function_exists('fetch_all')) {
     }
 }
 ?>
-<?php if ($taskLoginPopups): $popupTask = $taskLoginPopups[0]; ?>
+<?php if ($taskLoginPopups): $popupTask = $taskLoginPopups[0]; $_SESSION['task_popup_shown'] = true; ?>
 <div id="taskLoginPopup" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px">
     <div style="background:#fff;color:#222;border-radius:12px;max-width:520px;width:100%;padding:24px;box-shadow:0 15px 45px rgba(0,0,0,.25)" dir="rtl">
         <div class="d-flex justify-content-between align-items-center mb-3"><strong>ابلاغ تسک جدید</strong><button type="button" id="taskPopupLater" class="btn-close" aria-label="بستن"></button></div>
