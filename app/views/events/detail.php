@@ -10,14 +10,15 @@ $selectedParticipantIds = array_map('intval', array_column($detail['participants
 $selectedTaskIds = array_map('intval', array_column($detail['tasks'], 'id'));
 $occurredValue = '';
 if (!empty($event['occurred_at'])) {
-    $occurredValue = str_replace(' ', 'T', substr((string)$event['occurred_at'], 0, 16));
+    $occurredValue = substr((string)$event['occurred_at'], 0, 16);
+    $occurredDisplay = function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $occurredValue;
 }
 ?>
 <div class="container-fluid py-4" dir="rtl">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
             <h2 class="mb-1"><?= event_detail_h($event['title']) ?></h2>
-            <div class="text-muted">ثبت‌کننده: <?= event_detail_h($event['creator_name']) ?> · <?= event_detail_h($event['occurred_at']) ?></div>
+            <div class="text-muted">ثبت‌کننده: <?= event_detail_h($event['creator_name']) ?> · <?= event_detail_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $event['occurred_at']) ?></div>
         </div>
         <a href="<?= BASE_URL ?>events" class="btn btn-outline-secondary">بازگشت به فهرست</a>
     </div>
@@ -112,7 +113,8 @@ if (!empty($event['occurred_at'])) {
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="editEventDate">تاریخ و ساعت وقوع</label>
-                        <input class="form-control" type="datetime-local" id="editEventDate" name="occurred_at" required value="<?= event_detail_h($occurredValue) ?>">
+                        <input class="form-control" type="text" id="editEventDatePicker" data-jdp data-jdp-target-value-input="#editEventDateGregorian" data-jdp-target-value-type="gregorian" required value="<?= event_detail_h($occurredDisplay) ?>" placeholder="تاریخ و ساعت شمسی">
+                        <input type="hidden" id="editEventDateGregorian" name="occurred_at" value="<?= event_detail_h($occurredValue) ?>">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label" for="editEventRegion">منطقه</label>
