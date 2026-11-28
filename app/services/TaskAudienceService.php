@@ -275,7 +275,7 @@ final class TaskAudienceService
             if ($userIds || $roleIds) {
                 throw new InvalidArgumentException('در حالت انتخاب شعبه، انتخاب هم‌زمان افراد یا سمت‌ها مجاز نیست.');
             }
-            $eligibleBranches = $this->eligibleBranches();
+            $eligibleBranches = $this->eligibleBranches($targetUnitId);
             $eligibleBranchIds = array_map('intval', array_column($eligibleBranches, 'id'));
             if (!$branchIds) {
                 throw new InvalidArgumentException('حداقل یک شعبه را انتخاب کنید.');
@@ -284,6 +284,7 @@ final class TaskAudienceService
             return [
                 'individual_user_ids' => [],
                 'branch_ids' => $branchIds,
+                'target_unit_id' => $targetUnitId > 0 ? $targetUnitId : (int)($this->scope->userRow($this->actorId)['unit_id'] ?? 0),
             ];
         }
 
