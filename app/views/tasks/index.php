@@ -62,7 +62,8 @@ $statusLabels = [
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="taskDueAt">مهلت انجام</label>
-                        <input class="form-control" type="datetime-local" id="taskDueAt" name="due_at">
+                        <input class="form-control" type="text" id="taskDueAt" data-jdp data-jdp-target-value-input="#taskDueAtGregorian" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی">
+                        <input type="hidden" id="taskDueAtGregorian" name="due_at">
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="taskTitle">عنوان</label>
@@ -167,7 +168,7 @@ $statusLabels = [
                         <td><?= task_h($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_h($task['creator_name']) ?></td>
                         <td><?= task_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></td>
-                        <td><?= $task['due_at'] ? task_h($task['due_at']) : '—' ?></td>
+                        <td><?= $task['due_at'] ? task_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : '—' ?></td>
                         <td><?= $task['recipient_count'] === null ? '—' : number_format((int)$task['recipient_count']) ?></td>
                         <td><?= $task['response_change_count'] === null ? '—' : number_format((int)$task['response_change_count']) ?></td>
                         <td><?= task_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
