@@ -60,7 +60,7 @@ final class TaskService
         if (!in_array($priority, ['normal', 'important', 'urgent'], true)) {
             throw new InvalidArgumentException('اولویت تسک معتبر نیست.');
         }
-        if (!in_array($branchPolicy, ['any_member', 'manager_only'], true)) {
+        if ($branchPolicy !== 'any_member') {
             throw new InvalidArgumentException('سیاست پاسخ‌دهی شعبه معتبر نیست.');
         }
         if ($taskKind !== 'organizational' && $hierarchyVisibility) {
