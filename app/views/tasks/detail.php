@@ -48,9 +48,6 @@ foreach ($detail['recipients'] as $recipient) {
                     <div class="mt-2" style="white-space:pre-wrap"><?= task_detail_h($task['description'] ?? '') ?></div>
                 </div>
             </div>
-            <?php if ($detail['read_only_observer']): ?>
-                <div class="alert alert-info mt-3 mb-0">این تسک به‌دلیل جایگاه سازمانی برای شما قابل مشاهده است؛ دسترسی شما فقط‌خواندنی است.</div>
-            <?php endif; ?>
         </div>
     </div>
 
