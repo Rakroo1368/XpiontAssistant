@@ -150,6 +150,10 @@ foreach ($detail['recipients'] as $recipient) {
                         <div class="col-12"><div class="alert alert-info mb-0">به‌دلیل تثبیت snapshot نهایی، تغییر مهلت و مخاطبان قفل شده است؛ سایر مشخصات قابل ویرایش هستند.</div></div>
                     <?php else: ?>
                         <?php if ($task['task_kind'] !== 'personal_reminder'): ?>
+                        <div class="col-md-6" id="editAudienceSearchWrap">
+                            <label class="form-label" for="editAudienceSearch">جست‌وجوی نام فرد، سمت یا شعبه</label>
+                            <input class="form-control" type="search" id="editAudienceSearch" placeholder="بخشی از نام را وارد کنید">
+                        </div>
                         <div class="col-md-6" id="editTaskUsersWrap" <?= $editMode === 'branches' ? 'hidden' : '' ?>>
                             <label class="form-label" for="editTaskUsers">افراد</label>
                             <select class="form-select" id="editTaskUsers" name="audience[user_ids][]" multiple size="7" <?= $editMode === 'branches' ? 'disabled' : '' ?>>
@@ -545,6 +549,10 @@ foreach ($detail['recipients'] as $recipient) {
     const editTaskForm = document.getElementById('taskEditForm');
     if (editTaskForm) {
         const modeSelect = document.getElementById('editAudienceMode');
+        const usersSelect = document.getElementById('editTaskUsers');
+        const branchesSelect = document.getElementById('editTaskBranches');
+        const targetUnitSelect = document.getElementById('editTargetUnit');
+        const audienceSearch = document.getElementById('editAudienceSearch');
         if (modeSelect) {
             modeSelect.addEventListener('change', () => {
                 const branchesMode = modeSelect.value === 'branches';
@@ -552,12 +560,42 @@ foreach ($detail['recipients'] as $recipient) {
                 const branchesWrap = document.getElementById('editTaskBranchesWrap');
                 if (usersWrap) usersWrap.hidden = branchesMode;
                 if (branchesWrap) branchesWrap.hidden = !branchesMode;
-                const usersSelect = document.getElementById('editTaskUsers');
-                const branchesSelect = document.getElementById('editTaskBranches');
                 if (usersSelect) usersSelect.disabled = branchesMode;
                 if (branchesSelect) branchesSelect.disabled = !branchesMode;
             });
         }
+        const filterAudienceOptions = () => {
+            const q = (audienceSearch?.value || '').trim().toLocaleLowerCase('fa');
+            [usersSelect, branchesSelect].forEach(select => {
+                if (!select) return;
+                Array.from(select.options).forEach(option => {
+                    option.hidden = !!q && !option.text.toLocaleLowerCase('fa').includes(q);
+                });
+            });
+        };
+        audienceSearch?.addEventListener('input', filterAudienceOptions);
+        targetUnitSelect?.addEventListener('change', async () => {
+            const body = new FormData();
+            body.append('_csrf_token', editTaskForm.querySelector('[name="_csrf_token"]').value);
+            body.append('operation', modeSelect?.value === 'branches' ? 'eligible_branches' : 'eligible_users');
+            body.append('task_kind', 'organizational');
+            body.append('unit_id', targetUnitSelect.value);
+            try {
+                const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
+                const result = await response.json();
+                if (!result.success) throw new Error(result.message || 'بارگذاری مخاطبان انجام نشد.');
+                if (modeSelect?.value === 'branches') {
+                    branchesSelect.innerHTML = '';
+                    (result.branches || []).forEach(item => branchesSelect.add(new Option(item.branch_name + (item.region_name ? ' (' + item.region_name + ')' : ''), item.id)));
+                } else {
+                    usersSelect.innerHTML = '';
+                    (result.users || []).forEach(item => usersSelect.add(new Option(item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name, item.id)));
+                }
+                filterAudienceOptions();
+            } catch (error) {
+                document.getElementById('taskEditMessage').textContent = error.message;
+            }
+        });
         editTaskForm.addEventListener('submit', async event => {
             event.preventDefault();
             const button = editTaskForm.querySelector('button[type="submit"]');
