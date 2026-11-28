@@ -30,6 +30,7 @@ final class TaskEditService
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
         $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
         $branchPolicy = 'any_member';
+        $popupEnabled = !empty($input['popup_enabled']) ? 1 : 0;
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
             throw new InvalidArgumentException('عنوان تسک الزامی و حداکثر ۲۰۰ کاراکتر است.');
         }
@@ -74,6 +75,7 @@ final class TaskEditService
                 $currentKeys[$key] = true;
             }
 
+            $validated = null;
             if ($snapshot) {
                 // A finalized snapshot freezes audience membership. Compare the
                 // submitted IDs to the exact current assignment without re-running
@@ -83,6 +85,7 @@ final class TaskEditService
                 $desiredUsers = array_values(array_unique(array_filter(array_map('intval', $rawUsers), static fn($id) => $id > 0)));
                 $desiredBranches = array_values(array_unique(array_filter(array_map('intval', $rawBranches), static fn($id) => $id > 0)));
             } else {
+                $selection['unit_id'] = (int)($selection['unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0);
                 $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
                 $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
                 $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
@@ -90,11 +93,11 @@ final class TaskEditService
                 // Preserve existing assignments that are no longer eligible under
                 // today's scope; the editor may not add them anew or silently erase them.
                 $eligibleUsers = array_fill_keys(
-                    array_map('intval', array_column($this->audience->eligibleUsers((string)$task['task_kind']), 'id')),
+                    array_map('intval', array_column($this->audience->eligibleUsers((string)$task['task_kind'], ['unit_id' => (int)$selection['unit_id']]), 'id')),
                     true
                 );
                 $eligibleBranches = array_fill_keys(
-                    array_map('intval', array_column($this->audience->eligibleBranches(), 'id')),
+                    array_map('intval', array_column($this->audience->eligibleBranches((int)$selection['unit_id']), 'id')),
                     true
                 );
                 $requestedMode = (string)($selection['mode'] ?? 'individuals');
@@ -121,28 +124,35 @@ final class TaskEditService
                 throw new RuntimeException('پس از تثبیت فهرست پاسخ‌نداده‌ها، تغییر مخاطبان یا مهلت مجاز نیست؛ snapshot نهایی باید ثابت بماند.');
             }
 
+            $targetUnitId = $task['task_kind'] === 'organizational'
+                ? (int)($validated['target_unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0)
+                : (int)($task['creator_unit_id'] ?? 0);
             $before = [
                 'title' => $task['title'],
                 'description' => $task['description'],
                 'priority' => $task['priority'],
                 'due_at' => $task['due_at'],
                 'hierarchy_visibility' => (int)$task['hierarchy_visibility'],
-                'branch_response_policy' => $task['branch_response_policy'],
+                'branch_response_policy' => 'any_member',
+                'target_unit_id' => $task['target_unit_id'] ?? null,
+                'popup_enabled' => (int)($task['popup_enabled'] ?? 0),
                 'active_recipients' => array_keys($currentKeys),
             ];
 
             $this->execute(
                 "UPDATE tasks
                  SET title = ?, description = ?, priority = ?, due_at = ?,
-                     hierarchy_visibility = ?, branch_response_policy = ?
+                     hierarchy_visibility = ?, target_unit_id = ?, popup_enabled = ?, branch_response_policy = ?
                  WHERE id = ?",
-                'ssssisi',
+                'ssssiiisi',
                 [
                     $title,
                     $description !== '' ? $description : null,
                     $priority,
                     $dueAt,
                     $hierarchyVisibility,
+                    $targetUnitId > 0 ? $targetUnitId : null,
+                    $popupEnabled,
                     $branchPolicy,
                     $taskId,
                 ]
