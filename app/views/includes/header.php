@@ -162,7 +162,7 @@ $taskLoginPopups = [];
 if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && function_exists('fetch_all')) {
     try {
         $taskLoginPopups = fetch_all(
-            "SELECT DISTINCT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
+            "SELECT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
              FROM task_notifications n
              INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL
