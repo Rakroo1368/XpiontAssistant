@@ -100,14 +100,19 @@ final class TaskEditService
                     array_map('intval', array_column($this->audience->eligibleBranches((int)$selection['unit_id']), 'id')),
                     true
                 );
+                $previousTargetUnitId = (int)($task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0);
+                $requestedTargetUnitId = (int)$selection['unit_id'];
+                $targetUnitChanged = $task['task_kind'] === 'organizational' && $previousTargetUnitId !== $requestedTargetUnitId;
                 $requestedMode = (string)($selection['mode'] ?? 'individuals');
-                foreach ($currentRecipients as $existingRecipient) {
-                    if ($requestedMode === 'branches' && $existingRecipient['recipient_type'] === 'branch') {
-                        $existingBranchId = (int)$existingRecipient['recipient_branch_id'];
-                        if (!isset($eligibleBranches[$existingBranchId])) $desiredBranches[] = $existingBranchId;
-                    } elseif ($requestedMode !== 'branches' && $existingRecipient['recipient_type'] === 'individual') {
-                        $existingUserId = (int)$existingRecipient['recipient_user_id'];
-                        if (!isset($eligibleUsers[$existingUserId])) $desiredUsers[] = $existingUserId;
+                if (!$targetUnitChanged) {
+                    foreach ($currentRecipients as $existingRecipient) {
+                        if ($requestedMode === 'branches' && $existingRecipient['recipient_type'] === 'branch') {
+                            $existingBranchId = (int)$existingRecipient['recipient_branch_id'];
+                            if (!isset($eligibleBranches[$existingBranchId])) $desiredBranches[] = $existingBranchId;
+                        } elseif ($requestedMode !== 'branches' && $existingRecipient['recipient_type'] === 'individual') {
+                            $existingUserId = (int)$existingRecipient['recipient_user_id'];
+                            if (!isset($eligibleUsers[$existingUserId])) $desiredUsers[] = $existingUserId;
+                        }
                     }
                 }
                 $desiredUsers = array_values(array_unique($desiredUsers));
