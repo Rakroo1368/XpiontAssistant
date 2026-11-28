@@ -42,7 +42,7 @@ foreach ($detail['recipients'] as $recipient) {
                 <div class="col-md-3"><strong>وضعیت:</strong> <?= task_detail_h($statusLabels[$task['status']] ?? $task['status']) ?></div>
                 <div class="col-md-3"><strong>اولویت:</strong> <?= task_detail_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></div>
                 <div class="col-md-3"><strong>نوع ابلاغ:</strong> <?= $task['delivery_type'] === 'report' ? 'نیازمند گزارش' : 'صرفاً اطلاع‌رسانی' ?></div>
-                <div class="col-md-3"><strong>مهلت:</strong> <?= $task['due_at'] ? task_detail_h($task['due_at']) : 'بدون مهلت' ?></div>
+                <div class="col-md-3"><strong>مهلت:</strong> <?= $task['due_at'] ? task_detail_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : 'بدون مهلت' ?></div>
                 <div class="col-12">
                     <strong>شرح:</strong>
                     <div class="mt-2" style="white-space:pre-wrap"><?= task_detail_h($task['description'] ?? '') ?></div>
@@ -68,7 +68,7 @@ foreach ($detail['recipients'] as $recipient) {
                         <td><?= empty($recipient['is_active']) ? 'از مخاطبان حذف شده' : ($recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده')) ?></td>
                         <td><?= task_detail_h(['new'=>'جدید','tracking'=>'در حال پیگیری','in_progress'=>'در حال انجام','done'=>'انجام‌شده'][$recipient['execution_status']] ?? $recipient['execution_status']) ?></td>
                         <td><?= task_detail_h($recipient['response_user_name'] ?? '—') ?></td>
-                        <td><?= task_detail_h($recipient['first_responded_at'] ?? '—') ?></td>
+                        <td><?= !empty($recipient['first_responded_at']) && function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($recipient['first_responded_at']))) : '—' ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -79,7 +79,8 @@ foreach ($detail['recipients'] as $recipient) {
 
     <?php if (!empty($detail['can_edit'])): ?>
     <?php
-        $taskDueValue = !empty($task['due_at']) ? str_replace(' ', 'T', substr((string)$task['due_at'], 0, 16)) : '';
+        $taskDueValue = !empty($task['due_at']) ? substr((string)$task['due_at'], 0, 16) : '';
+        $taskDueDisplay = !empty($task['due_at']) && function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $taskDueValue;
         $hasBranchAudience = !empty($currentBranchIds);
         $editMode = $task['task_kind'] === 'branch_reminder' || $task['task_kind'] === 'personal_reminder'
             ? 'reminders'
@@ -107,7 +108,8 @@ foreach ($detail['recipients'] as $recipient) {
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="editTaskDue">مهلت</label>
-                        <input class="form-control" type="datetime-local" id="editTaskDue" name="due_at" value="<?= task_detail_h($taskDueValue) ?>" <?= $detail['snapshot'] ? 'readonly' : '' ?>>
+                        <input class="form-control" type="text" id="editTaskDuePicker" data-jdp data-jdp-target-value-input="#editTaskDueGregorian" data-jdp-target-value-type="gregorian" value="<?= task_detail_h($taskDueDisplay) ?>" placeholder="تاریخ و ساعت شمسی" <?= $detail['snapshot'] ? 'readonly' : '' ?>>
+                        <input type="hidden" id="editTaskDueGregorian" name="due_at" value="<?= task_detail_h($taskDueValue) ?>">
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="editTaskDescription">شرح</label>
@@ -333,7 +335,8 @@ foreach ($detail['recipients'] as $recipient) {
                                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                                 <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
                                 <input class="form-control mb-2" name="event_title" maxlength="200" placeholder="عنوان ایونت" required>
-                                <input class="form-control mb-2" type="datetime-local" name="occurred_at" required>
+                                <input class="form-control mb-2" type="text" data-jdp data-jdp-target-value-input="#responseEventDateGregorian<?= (int)$response['id'] ?>" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی" required>
+                                <input type="hidden" id="responseEventDateGregorian<?= (int)$response['id'] ?>" name="occurred_at">
                                 <input class="form-control mb-2" name="location_text" maxlength="255" placeholder="محل فعالیت">
                                 <textarea class="form-control mb-2" name="event_description" rows="2" placeholder="شرح فعالیت"></textarea>
                                 <button class="btn btn-sm btn-outline-success" type="submit">ثبت ایونت و اتصال به پاسخ</button>
@@ -373,7 +376,7 @@ foreach ($detail['recipients'] as $recipient) {
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>ایجاد تسک پیگیری از فهرست نهایی پاسخ‌نداده‌ها</strong></div>
         <div class="card-body">
-            <p class="text-muted">این فهرست در زمان <?= task_detail_h($detail['snapshot']['snapshot_at']) ?> تثبیت شده است و با پاسخ‌های دیرهنگام تغییر نمی‌کند.</p>
+            <p class="text-muted">این فهرست در زمان <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($detail['snapshot']['snapshot_at']))) : task_detail_h($detail['snapshot']['snapshot_at']) ?> تثبیت شده است و با پاسخ‌های دیرهنگام تغییر نمی‌کند.</p>
             <form id="taskFollowUpForm">
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
@@ -392,7 +395,8 @@ foreach ($detail['recipients'] as $recipient) {
                     </div>
                     <div class="col-md-3">
                         <label class="form-label" for="followUpDue">مهلت جدید</label>
-                        <input class="form-control" type="datetime-local" id="followUpDue" name="due_at">
+                        <input class="form-control" type="text" id="followUpDuePicker" data-jdp data-jdp-target-value-input="#followUpDueGregorian" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی">
+                        <input type="hidden" id="followUpDueGregorian" name="due_at">
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="followUpDescription">شرح پیگیری</label>
