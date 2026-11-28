@@ -51,7 +51,7 @@ final class TaskController
                     t.due_at, t.status, t.created_at, t.creator_user_id,
                     creator.full_name AS creator_name,
                     (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id AND trc.is_active=1) AS recipient_count,
-                    (SELECT COUNT(*) FROM task_recipient_history rh INNER JOIN task_recipients trh ON trh.id=rh.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rh.action='response_submitted') AS response_change_count
+                    (SELECT COUNT(*) FROM task_responses rr INNER JOIN task_recipients trh ON trh.id=rr.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rr.supersedes_response_id IS NOT NULL) AS response_change_count
              FROM tasks t
              INNER JOIN users creator ON creator.id=t.creator_user_id
              WHERE t.deleted_at IS NULL
