@@ -45,7 +45,7 @@ final class TaskService
         $description = trim((string)($input['description'] ?? ''));
         $priority = trim((string)($input['priority'] ?? 'normal'));
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
-        $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
+        $hierarchyVisibility = 0;
         $branchPolicy = trim((string)($input['branch_response_policy'] ?? 'any_member'));
 
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
