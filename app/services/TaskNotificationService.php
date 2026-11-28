@@ -98,8 +98,11 @@ final class TaskNotificationService
             "SELECT t.id, MAX(t.title) AS title, MAX(t.description) AS description,
                     MAX(t.priority) AS priority, MAX(t.due_at) AS due_at, MAX(t.status) AS status,
                     MAX(t.delivery_type) AS delivery_type,
-                    CASE WHEN MIN(CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END) = 0
-                         THEN 'pending' ELSE 'responded' END AS response_status,
+                    CASE
+                        WHEN MIN(CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END) = 0 THEN 'pending'
+                        WHEN MAX(CASE WHEN tr.response_status = 'responded' THEN 1 ELSE 0 END) = 1 THEN 'responded'
+                        ELSE 'not_required'
+                    END AS response_status,
                     MAX(tr.execution_status) AS execution_status,
                     MAX(creator.full_name) AS creator_name,
                     MIN(CASE WHEN tr.response_status = 'pending' THEN 0 ELSE 1 END) AS response_sort,
