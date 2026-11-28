@@ -74,13 +74,14 @@ final class TaskWorkflowService
         return $this->scope->canObserveTask($task);
     }
 
-    public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null): int
+    public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null, string $responseKind = 'report'): int
     {
         $this->assertActiveActor();
         $responseText = trim($responseText);
         if ($responseText === '' && !$hasAttachments) {
             throw new InvalidArgumentException('متن پاسخ یا حداقل یک فایل پیوست کنید.');
         }
+        if (!in_array($responseKind, ['report', 'question'], true)) throw new InvalidArgumentException('نوع پاسخ معتبر نیست.');
         if (mb_strlen($responseText, 'UTF-8') > 50000) {
             throw new InvalidArgumentException('متن پاسخ بیش از حد مجاز است.');
         }
@@ -161,13 +162,14 @@ $latest = $this->fetchOne(
 
             $this->execute(
                 "INSERT INTO task_responses
-                    (task_recipient_id, submitted_by, response_type, response_text, supersedes_response_id)
-                 VALUES (?, ?, ?, ?, ?)",
-                'iissi',
+                    (task_recipient_id, submitted_by, response_type, response_kind, response_text, supersedes_response_id)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+                'iisssi',
                 [
                     (int)$recipient['id'],
                     $this->actorId,
                     $hasAttachments ? 'mixed' : 'text',
+                    $responseKind,
                     $responseText !== '' ? $responseText : null,
                     $supersedesId,
                 ]
@@ -740,16 +742,69 @@ $latest = $this->fetchOne(
         return $raw;
     }
 
+
+    public function addResponseComment(int $taskId, int $responseId, string $comment): void
+    {
+        $this->assertActiveActor();
+        $comment = trim($comment);
+        if ($comment === '' || mb_strlen($comment, 'UTF-8') > 5000) {
+            throw new InvalidArgumentException('متن پاسخ یا توضیح الزامی و حداکثر ۵۰۰۰ کاراکتر است.');
+        }
+        $task = $this->taskForActor($taskId);
+        if ((int)$task['creator_user_id'] !== $this->actorId) {
+            throw new RuntimeException('فقط ثبت‌کننده تسک می‌تواند به پاسخ مخاطب توضیح اضافه کند.');
+        }
+        $response = $this->fetchOne(
+            "SELECT r.id FROM task_responses r
+             INNER JOIN task_recipients tr ON tr.id = r.task_recipient_id
+             WHERE r.id = ? AND tr.task_id = ? AND tr.is_active = 1 LIMIT 1",
+            [$responseId, $taskId]
+        );
+        if (!$response) throw new RuntimeException('پاسخ موردنظر متعلق به این تسک نیست.');
+        $this->execute(
+            "INSERT INTO task_response_comments (response_id, author_user_id, comment_text)
+             VALUES (?, ?, ?)",
+            'iis',
+            [$responseId, $this->actorId, $comment]
+        );
+    }
+
+    public function linkEventToResponse(int $taskId, int $responseId, int $eventId): void
+    {
+        $this->assertActiveActor();
+        $task = $this->taskForActor($taskId);
+        $response = $this->fetchOne(
+            "SELECT r.id, r.submitted_by FROM task_responses r
+             INNER JOIN task_recipients tr ON tr.id = r.task_recipient_id
+             WHERE r.id = ? AND tr.task_id = ? AND tr.is_active = 1 LIMIT 1",
+            [$responseId, $taskId]
+        );
+        if (!$response || ((int)$response['submitted_by'] !== $this->actorId && (int)$task['creator_user_id'] !== $this->actorId)) {
+            throw new RuntimeException('شما اجازه اتصال ایونت به این پاسخ را ندارید.');
+        }
+        $event = $this->fetchOne("SELECT id FROM events WHERE id = ? AND creator_user_id = ? AND deleted_at IS NULL", [$eventId, $this->actorId]);
+        if (!$event) throw new RuntimeException('ایونت معتبر یا متعلق به شما نیست.');
+        $this->execute(
+            "INSERT IGNORE INTO task_response_events (response_id, event_id) VALUES (?, ?)",
+            'ii',
+            [$responseId, $eventId]
+        );
+    }
+
     public function taskDetail(int $taskId): array
     {
         $task = $this->taskForActor($taskId);
         $recipients = $this->fetchAll(
             "SELECT tr.*,
-                    responder.full_name AS response_user_name
+                    responder.full_name AS response_user_name,
+                    (SELECT COUNT(*) FROM task_recipient_history rh
+                     WHERE rh.task_recipient_id = tr.id AND rh.action = 'response_submitted') AS response_change_count,
+                    (SELECT MAX(rh.created_at) FROM task_recipient_history rh
+                     WHERE rh.task_recipient_id = tr.id AND rh.action = 'response_submitted') AS last_response_change_at
              FROM task_recipients tr
              LEFT JOIN users responder ON responder.id = tr.response_user_id
              WHERE tr.task_id = ?
-             ORDER BY tr.recipient_type, tr.recipient_name_snapshot, tr.id",
+             ORDER BY response_change_count DESC, last_response_change_at DESC, tr.recipient_type, tr.recipient_name_snapshot, tr.id",
             [$taskId]
         );
 
@@ -762,6 +817,38 @@ $latest = $this->fetchOne(
              ORDER BY r.created_at, r.id",
             [$taskId]
         );
+        $responseIds = array_map('intval', array_column($responses, 'id'));
+        if ($responseIds) {
+            $marks = implode(',', array_fill(0, count($responseIds), '?'));
+            $comments = $this->fetchAll(
+                "SELECT c.*, u.full_name AS author_name
+                 FROM task_response_comments c
+                 INNER JOIN users u ON u.id = c.author_user_id
+                 WHERE c.response_id IN ({$marks})
+                 ORDER BY c.created_at, c.id",
+                $responseIds
+            );
+            $commentsByResponse = [];
+            foreach ($comments as $comment) $commentsByResponse[(int)$comment['response_id']][] = $comment;
+            foreach ($responses as &$responseRow) {
+                $responseRow['comments'] = $commentsByResponse[(int)$responseRow['id']] ?? [];
+            }
+            unset($responseRow);
+            $responseEvents = $this->fetchAll(
+                "SELECT re.response_id, e.id AS event_id, e.title, e.occurred_at
+                 FROM task_response_events re
+                 INNER JOIN events e ON e.id = re.event_id AND e.deleted_at IS NULL
+                 WHERE re.response_id IN ({$marks})
+                 ORDER BY e.occurred_at DESC",
+                $responseIds
+            );
+            $eventsByResponse = [];
+            foreach ($responseEvents as $eventRow) $eventsByResponse[(int)$eventRow['response_id']][] = $eventRow;
+            foreach ($responses as &$responseRow) {
+                $responseRow['events'] = $eventsByResponse[(int)$responseRow['id']] ?? [];
+            }
+            unset($responseRow);
+        }
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
         $snapshot = $isCreator ? $this->fetchOne(
