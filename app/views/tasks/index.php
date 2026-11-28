@@ -294,6 +294,7 @@ $statusLabels = [
             item.full_name + ' — ' + item.role_name + ' — ' + item.branch_name,
             item.id
         )));
+        filterAudienceOptions();
     });
 
     form.addEventListener('submit', async event => {
