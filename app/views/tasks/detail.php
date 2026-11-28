@@ -574,6 +574,7 @@ foreach ($detail['recipients'] as $recipient) {
                 if (branchesWrap) branchesWrap.hidden = !branchesMode;
                 if (usersSelect) usersSelect.disabled = branchesMode;
                 if (branchesSelect) branchesSelect.disabled = !branchesMode;
+                if (targetUnitSelect) targetUnitSelect.dispatchEvent(new Event('change'));
             });
         }
         const filterAudienceOptions = () => {
