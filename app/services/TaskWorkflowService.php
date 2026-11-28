@@ -587,11 +587,11 @@ $latest = $this->fetchOne(
 
             $audienceService = new TaskAudienceService($this->db, $this->actorId);
             $eligibleUserIds = array_fill_keys(
-                array_map('intval', array_column($audienceService->eligibleUsers((string)$original['task_kind']), 'id')),
+                array_map('intval', array_column($audienceService->eligibleUsers((string)$original['task_kind'], ['unit_id' => (int)($original['target_unit_id'] ?? $original['creator_unit_id'] ?? 0)]), 'id')),
                 true
             );
             $eligibleBranchIds = array_fill_keys(
-                array_map('intval', array_column($audienceService->eligibleBranches(), 'id')),
+                array_map('intval', array_column($audienceService->eligibleBranches((int)($original['target_unit_id'] ?? $original['creator_unit_id'] ?? 0)), 'id')),
                 true
             );
 
@@ -621,23 +621,24 @@ $latest = $this->fetchOne(
             $creator = $this->scope->userRow($this->actorId);
             $creatorUnitId = (int)($creator['unit_id'] ?? 0);
             $creatorUnitId = $creatorUnitId > 0 ? $creatorUnitId : null;
+            $targetUnitId = (int)($original['target_unit_id'] ?? $original['creator_unit_id'] ?? $creatorUnitId ?? 0);
             $this->execute(
                 "INSERT INTO tasks
-                    (creator_user_id, creator_unit_id, task_kind, delivery_type, title,
-                     description, priority, due_at, hierarchy_visibility,
+                    (creator_user_id, creator_unit_id, target_unit_id, task_kind, delivery_type, title,
+                     description, priority, due_at, hierarchy_visibility, popup_enabled,
                      branch_response_policy, status)
-                 VALUES (?, ?, ?, 'report', ?, ?, ?, ?, ?, ?, 'active')",
-                'iisssssis',
+                 VALUES (?, ?, ?, ?, 'report', ?, ?, ?, ?, 0, ?, 'any_member', 'active')",
+                'iiissssssi',
                 [
                     $this->actorId,
                     $creatorUnitId,
+                    $targetUnitId > 0 ? $targetUnitId : null,
                     $original['task_kind'],
                     $title,
                     $input['description'] ?? ('پیگیری تسک شماره ' . $originalTaskId),
                     $priority,
                     $dueAt,
-                    (int)$original['hierarchy_visibility'],
-                    $original['branch_response_policy'],
+                    !empty($original['popup_enabled']) ? 1 : 0,
                 ]
             );
             $followupTaskId = (int)$this->db->insert_id;
