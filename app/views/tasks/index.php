@@ -153,6 +153,7 @@ $statusLabels = [
                         <th>اولویت</th>
                         <th>مهلت</th>
                         <th>مخاطب</th>
+                        <th>تغییرات پاسخ</th>
                         <th>وضعیت</th>
                     </tr>
                 </thead>
@@ -168,6 +169,7 @@ $statusLabels = [
                         <td><?= task_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></td>
                         <td><?= $task['due_at'] ? task_h($task['due_at']) : '—' ?></td>
                         <td><?= $task['recipient_count'] === null ? '—' : number_format((int)$task['recipient_count']) ?></td>
+                        <td><?= $task['response_change_count'] === null ? '—' : number_format((int)$task['response_change_count']) ?></td>
                         <td><?= task_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
                     </tr>
                     <?php endforeach; ?>
