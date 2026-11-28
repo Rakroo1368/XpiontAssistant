@@ -362,7 +362,8 @@ final class TaskController
                     'priority' => $_POST['priority'] ?? 'normal',
                     'due_at' => $_POST['due_at'] ?? null,
                     'hierarchy_visibility' => $_POST['hierarchy_visibility'] ?? 0,
-                    'branch_response_policy' => $_POST['branch_response_policy'] ?? 'any_member',
+                    'branch_response_policy' => 'any_member',
+                    'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
                 ]);
                 json_response(['success' => true, 'message' => 'تسک و مخاطبان آن به‌روزرسانی شدند.']);
