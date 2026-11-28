@@ -38,10 +38,10 @@ $statusLabels = [
         <div class="card-header bg-white"><strong>جزئیات عملکرد تسک‌ها</strong></div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>عنوان</th><th>نوع</th><th>وضعیت</th><th>مخاطبان فعال</th><th>پاسخ‌داده</th><th>پاسخ‌نداده</th><th>مهلت</th></tr></thead>
+                <thead><tr><th>عنوان</th><th>نوع</th><th>وضعیت</th><th>مخاطبان فعال</th><th>پاسخ‌داده</th><th>پاسخ‌نداده</th><th>تغییرات پاسخ</th><th>مهلت</th></tr></thead>
                 <tbody>
                 <?php if (!$tasks): ?>
-                    <tr><td colspan="7" class="text-center text-muted py-4">هنوز تسکی ثبت نکرده‌اید.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">هنوز تسکی ثبت نکرده‌اید.</td></tr>
                 <?php else: ?>
                     <?php foreach ($tasks as $task): ?>
                     <tr>
@@ -51,6 +51,7 @@ $statusLabels = [
                         <td><?= number_format((int)$task['recipient_count']) ?></td>
                         <td><?= number_format((int)$task['responded_count']) ?></td>
                         <td><?= number_format((int)$task['pending_count']) ?></td>
+                        <td><a href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>"><?= number_format((int)$task['response_change_count']) ?> — مشاهده جزئیات</a></td>
                         <td><?= $task['due_at'] ? task_report_h($task['due_at']) : '—' ?></td>
                     </tr>
                     <?php endforeach; ?>
