@@ -40,7 +40,7 @@ final class TaskAudienceService
         $sourceUnitId = (int)($actor['unit_id'] ?? 0);
         if ($sourceUnitId <= 0) return [];
         return fetch_all(
-            "SELECT DISTINCT u.id, u.name
+            "SELECT DISTINCT u.id, u.name, CASE WHEN u.id = ? THEN 0 ELSE 1 END AS own_order
              FROM units u
              WHERE u.is_active = 1 AND u.deleted_at IS NULL
                AND (
@@ -50,8 +50,8 @@ final class TaskAudienceService
                         WHERE p.source_unit_id = ? AND p.target_unit_id = u.id AND p.is_active = 1
                     )
                )
-             ORDER BY CASE WHEN u.id = ? THEN 0 ELSE 1 END, u.name",
-            [$sourceUnitId, $sourceUnitId, $sourceUnitId]
+             ORDER BY own_order, u.name",
+            [$sourceUnitId, $sourceUnitId, $sourceUnitId, $sourceUnitId]
         ) ?: [];
     }
 
