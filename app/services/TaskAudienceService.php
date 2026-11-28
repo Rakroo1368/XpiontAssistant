@@ -298,7 +298,7 @@ final class TaskAudienceService
         }
 
         if ($taskKind === 'branch_reminder') {
-            return $userId === $this->actorId || $this->scope->shareBranch($this->actorId, $userId);
+            return $userId === $this->actorId || $this->scope->sharePrimaryBranch($this->actorId, $userId);
         }
 
         if ($userId === $this->actorId) {
