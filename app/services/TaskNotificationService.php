@@ -123,7 +123,7 @@ final class TaskNotificationService
              FROM task_notifications n
              INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL
-               AND n.status <> 'cancelled' AND n.notification_type = 'task_assigned'
+               AND n.status <> 'cancelled' AND n.notification_type IN ('task_assigned','task_followup')
                AND t.popup_enabled = 1
                AND EXISTS (
                     SELECT 1 FROM task_recipients tr
