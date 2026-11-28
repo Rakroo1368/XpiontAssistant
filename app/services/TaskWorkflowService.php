@@ -71,7 +71,7 @@ final class TaskWorkflowService
             return true;
         }
 
-        return $this->scope->canObserveTask($task);
+        return false;
     }
 
     public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null, string $responseKind = 'report'): int
