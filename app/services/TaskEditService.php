@@ -29,14 +29,14 @@ final class TaskEditService
         $priority = (string)($input['priority'] ?? 'normal');
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
         $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
-        $branchPolicy = (string)($input['branch_response_policy'] ?? 'any_member');
+        $branchPolicy = 'any_member';
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
             throw new InvalidArgumentException('عنوان تسک الزامی و حداکثر ۲۰۰ کاراکتر است.');
         }
         if (!in_array($priority, ['normal', 'important', 'urgent'], true)) {
             throw new InvalidArgumentException('اولویت تسک معتبر نیست.');
         }
-        if (!in_array($branchPolicy, ['any_member', 'manager_only'], true)) {
+        if ($branchPolicy !== 'any_member') {
             throw new InvalidArgumentException('سیاست پاسخ‌دهی شعبه معتبر نیست.');
         }
 
