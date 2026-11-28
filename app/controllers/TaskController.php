@@ -338,6 +338,7 @@ final class TaskController
             }
 
             if ($operation === 'create_response_event') {
+                abort_if_cannot('create_events');
                 $responseId = filter_var($_POST['response_id'] ?? null, FILTER_VALIDATE_INT);
                 if (!$responseId || $responseId <= 0) throw new InvalidArgumentException('شناسه پاسخ معتبر نیست.');
                 require_once BASE_PATH . '/app/services/EventService.php';
