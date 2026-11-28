@@ -797,10 +797,10 @@ $latest = $this->fetchOne(
         $recipients = $this->fetchAll(
             "SELECT tr.*,
                     responder.full_name AS response_user_name,
-                    (SELECT COUNT(*) FROM task_recipient_history rh
-                     WHERE rh.task_recipient_id = tr.id AND rh.action = 'response_submitted') AS response_change_count,
-                    (SELECT MAX(rh.created_at) FROM task_recipient_history rh
-                     WHERE rh.task_recipient_id = tr.id AND rh.action = 'response_submitted') AS last_response_change_at
+                    (SELECT COUNT(*) FROM task_responses rr
+                     WHERE rr.task_recipient_id = tr.id AND rr.supersedes_response_id IS NOT NULL) AS response_change_count,
+                    (SELECT MAX(rr.created_at) FROM task_responses rr
+                     WHERE rr.task_recipient_id = tr.id AND rr.supersedes_response_id IS NOT NULL) AS last_response_change_at
              FROM task_recipients tr
              LEFT JOIN users responder ON responder.id = tr.response_user_id
              WHERE tr.task_id = ?
