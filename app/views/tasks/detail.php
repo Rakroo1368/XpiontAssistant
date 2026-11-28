@@ -314,7 +314,7 @@ foreach ($detail['recipients'] as $recipient) {
                 <div class="border-bottom pb-3 mb-3">
                     <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
                         <span><?= task_detail_h($response['submitter_name']) ?></span>
-                        <span><?= task_detail_h($response['created_at']) ?></span>
+                        <span><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_detail_h($response['created_at']) ?></span>
                     </div>
                     <div class="mb-2"><span class="badge bg-<?= ($response['response_kind'] ?? 'report') === 'question' ? 'warning text-dark' : 'secondary' ?>"><?= ($response['response_kind'] ?? 'report') === 'question' ? 'سؤال مخاطب' : 'گزارش مخاطب' ?></span></div>
                     <div style="white-space:pre-wrap"><?= task_detail_h($response['response_text']) ?></div>
@@ -443,7 +443,7 @@ foreach ($detail['recipients'] as $recipient) {
         <div class="card-body">
             <ul class="mb-0">
                 <?php foreach ($detail['followups'] as $followup): ?>
-                    <li><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$followup['id'] ?>"><?= task_detail_h($followup['title']) ?></a> — <?= task_detail_h($statusLabels[$followup['status']] ?? $followup['status']) ?> — <?= task_detail_h($followup['created_at']) ?></li>
+                    <li><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$followup['id'] ?>"><?= task_detail_h($followup['title']) ?></a> — <?= task_detail_h($statusLabels[$followup['status']] ?? $followup['status']) ?> — <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($followup['created_at']))) : task_detail_h($followup['created_at']) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
