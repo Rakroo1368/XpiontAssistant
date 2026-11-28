@@ -91,9 +91,9 @@ final class TaskService
                 "INSERT INTO tasks
                     (creator_user_id, creator_unit_id, target_unit_id, task_kind, delivery_type,
                      title, description, priority, due_at, hierarchy_visibility,
-                     branch_response_policy, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
-                'iiissssss is'.replace(/ /g, ''),
+                     popup_enabled, branch_response_policy, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+                'iiissssssiis',
                 [
                     $this->actorId,
                     $creatorUnitId,
@@ -105,6 +105,7 @@ final class TaskService
                     $priority,
                     $dueAt,
                     $hierarchyVisibility,
+                    !empty($input['popup_enabled']) ? 1 : 0,
                     $branchIds ? $branchPolicy : 'any_member',
                 ]
             );
