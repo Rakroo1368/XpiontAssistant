@@ -341,6 +341,7 @@ final class TaskController
                 abort_if_cannot('create_events');
                 $responseId = filter_var($_POST['response_id'] ?? null, FILTER_VALIDATE_INT);
                 if (!$responseId || $responseId <= 0) throw new InvalidArgumentException('شناسه پاسخ معتبر نیست.');
+                $workflow->assertCanCreateEventForResponse((int)$taskId, (int)$responseId);
                 require_once BASE_PATH . '/app/services/EventService.php';
                 $eventService = new EventService($this->db);
                 $eventId = $eventService->createEvent([
