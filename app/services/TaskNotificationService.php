@@ -18,8 +18,32 @@ final class TaskNotificationService
     {
         $row = $this->fetchOne(
             "SELECT COUNT(*) AS total
-             FROM task_notifications
-             WHERE recipient_user_id = ? AND read_at IS NULL AND status <> 'cancelled'",
+             FROM task_notifications n
+             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
+               AND (
+                n.task_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM task_recipients tr
+                    WHERE tr.task_id = n.task_id AND tr.is_active = 1
+                      AND (
+                            (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                            OR
+                            (tr.recipient_type = 'branch' AND (
+                                tr.recipient_branch_id = (
+                                    SELECT u.user_branch_id FROM users u
+                                    WHERE u.id = n.recipient_user_id
+                                      AND u.status = 1 AND u.deleted_at IS NULL
+                                    LIMIT 1
+                                )
+                                OR EXISTS (
+                                    SELECT 1 FROM user_branches ub
+                                    WHERE ub.user_id = n.recipient_user_id
+                                      AND ub.branch_id = tr.recipient_branch_id
+                                )
+                            ))
+                      )
+                )
+            )",
             [$this->userId]
         );
         return (int)($row['total'] ?? 0);
@@ -70,7 +94,7 @@ final class TaskNotificationService
     public function markRead(int $notificationId): void
     {
         $result = $this->execute(
-            "UPDATE task_notifications
+            "UPDATE task_notifications n
              SET read_at = COALESCE(read_at, NOW())
              WHERE id = ? AND recipient_user_id = ? AND status <> 'cancelled'",
             [$notificationId, $this->userId]
@@ -89,7 +113,31 @@ final class TaskNotificationService
         return $this->execute(
             "UPDATE task_notifications
              SET read_at = NOW()
-             WHERE recipient_user_id = ? AND read_at IS NULL AND status <> 'cancelled'",
+             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
+               AND (
+                n.task_id IS NULL
+                OR EXISTS (
+                    SELECT 1 FROM task_recipients tr
+                    WHERE tr.task_id = n.task_id AND tr.is_active = 1
+                      AND (
+                            (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                            OR
+                            (tr.recipient_type = 'branch' AND (
+                                tr.recipient_branch_id = (
+                                    SELECT u.user_branch_id FROM users u
+                                    WHERE u.id = n.recipient_user_id
+                                      AND u.status = 1 AND u.deleted_at IS NULL
+                                    LIMIT 1
+                                )
+                                OR EXISTS (
+                                    SELECT 1 FROM user_branches ub
+                                    WHERE ub.user_id = n.recipient_user_id
+                                      AND ub.branch_id = tr.recipient_branch_id
+                                )
+                            ))
+                      )
+                )
+            )",
             [$this->userId]
         );
     }
