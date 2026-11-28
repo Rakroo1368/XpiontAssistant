@@ -103,6 +103,11 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->detail();
         break;
+    case 'tasks/recipient-status':
+        require_once BASE_PATH . '/app/controllers/TaskController.php';
+        (new TaskController($mysqli))->recipientStatus();
+        break;
+
     case 'tasks/reports':
         require_once BASE_PATH . '/app/controllers/TaskController.php';
         (new TaskController($mysqli))->reports();
