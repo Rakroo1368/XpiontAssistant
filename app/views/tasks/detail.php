@@ -56,7 +56,7 @@ foreach ($detail['recipients'] as $recipient) {
 
     <?php if ($detail['is_creator']): ?>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong>وضعیت مخاطبان</strong></div>
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2"><strong>وضعیت مخاطبان</strong><a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a></div>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
@@ -268,7 +268,9 @@ foreach ($detail['recipients'] as $recipient) {
                         <?php endforeach; ?>
                     </select>
                 <?php endif; ?>
-                <label for="taskResponseText" class="form-label">متن پاسخ</label>
+                <label class="form-label" for="taskResponseKind">نوع ثبت</label>
+                <select class="form-select mb-3" id="taskResponseKind" name="response_kind"><option value="report">گزارش انجام کار</option><option value="question">سؤال یا درخواست توضیح</option></select>
+                <label for="taskResponseText" class="form-label">متن پاسخ یا سؤال</label>
                 <textarea class="form-control mb-3" id="taskResponseText" name="response_text" rows="5" maxlength="50000"></textarea>
                 <label class="form-label" for="taskResponseFiles">فایل‌های گزارش (اختیاری)</label>
                 <input class="form-control mb-3" type="file" id="taskResponseFiles" name="attachments[]" multiple>
@@ -289,7 +291,44 @@ foreach ($detail['recipients'] as $recipient) {
                         <span><?= task_detail_h($response['submitter_name']) ?></span>
                         <span><?= task_detail_h($response['created_at']) ?></span>
                     </div>
+                    <div class="mb-2"><span class="badge bg-<?= ($response['response_kind'] ?? 'report') === 'question' ? 'warning text-dark' : 'secondary' ?>"><?= ($response['response_kind'] ?? 'report') === 'question' ? 'سؤال مخاطب' : 'گزارش مخاطب' ?></span></div>
                     <div style="white-space:pre-wrap"><?= task_detail_h($response['response_text']) ?></div>
+                    <?php if (!empty($response['events'])): ?>
+                        <div class="mt-2"><strong>ایونت‌های متصل:</strong><ul><?php foreach ($response['events'] as $linkedEvent): ?><li><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$linkedEvent['event_id'] ?>"><?= task_detail_h($linkedEvent['title']) ?></a> — <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($linkedEvent['occurred_at']))) : task_detail_h($linkedEvent['occurred_at']) ?></li><?php endforeach; ?></ul></div>
+                    <?php endif; ?>
+                    <?php if (!empty($response['comments'])): ?>
+                        <div class="mt-3 border rounded p-2"><strong>گفت‌وگو درباره پاسخ</strong>
+                            <?php foreach ($response['comments'] as $comment): ?>
+                                <div class="border-top mt-2 pt-2"><strong><?= task_detail_h($comment['author_name']) ?></strong> <small class="text-muted"><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($comment['created_at']))) : task_detail_h($comment['created_at']) ?></small><div><?= nl2br(task_detail_h($comment['comment_text'])) ?></div></div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ($detail['is_creator']): ?>
+                        <form class="responseCommentForm mt-3">
+                            <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                            <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                            <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
+                            <label class="form-label">پاسخ / توضیح ثبت‌کننده</label>
+                            <textarea class="form-control mb-2" name="comment_text" rows="2" maxlength="5000" required></textarea>
+                            <button class="btn btn-sm btn-outline-primary" type="submit">ثبت توضیح</button>
+                            <span class="text-muted ms-2 responseCommentMessage" role="status"></span>
+                        </form>
+                    <?php endif; ?>
+                    <?php if ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0) || $detail['is_creator']): ?>
+                        <details class="mt-3"><summary class="text-primary" style="cursor:pointer">ثبت ایونت مرتبط با این پاسخ</summary>
+                            <form class="responseEventForm mt-2">
+                                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                                <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
+                                <input class="form-control mb-2" name="event_title" maxlength="200" placeholder="عنوان ایونت" required>
+                                <input class="form-control mb-2" type="datetime-local" name="occurred_at" required>
+                                <input class="form-control mb-2" name="location_text" maxlength="255" placeholder="محل فعالیت">
+                                <textarea class="form-control mb-2" name="event_description" rows="2" placeholder="شرح فعالیت"></textarea>
+                                <button class="btn btn-sm btn-outline-success" type="submit">ثبت ایونت و اتصال به پاسخ</button>
+                                <span class="text-muted ms-2 responseEventMessage" role="status"></span>
+                            </form>
+                        </details>
+                    <?php endif; ?>
                     <?php if (!empty($responseAttachments[(int)$response['id']])): ?>
                         <div class="mt-2"><strong>پیوست‌ها:</strong>
                             <ul>
@@ -528,6 +567,31 @@ foreach ($detail['recipients'] as $recipient) {
             }
         });
     }
+
+    document.querySelectorAll('.responseCommentForm').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const body = new FormData(form); body.append('operation', 'add_response_comment');
+            const message = form.querySelector('.responseCommentMessage');
+            try {
+                const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
+                const result = await response.json(); if (!result.success) throw new Error(result.message || 'ثبت توضیح انجام نشد.');
+                message.textContent = result.message; window.location.reload();
+            } catch(error) { message.textContent = error.message; }
+        });
+    });
+    document.querySelectorAll('.responseEventForm').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const body = new FormData(form); body.append('operation', 'create_response_event');
+            const message = form.querySelector('.responseEventMessage');
+            try {
+                const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
+                const result = await response.json(); if (!result.success) throw new Error(result.message || 'ثبت ایونت انجام نشد.');
+                message.textContent = result.message; window.location.reload();
+            } catch(error) { message.textContent = error.message; }
+        });
+    });
 
     const followUpForm = document.getElementById('taskFollowUpForm');
     if (followUpForm) {
