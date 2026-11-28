@@ -628,10 +628,11 @@ class RolesManagementController
         $roleSlug = $this->postString('role_slug', true);
 
         if ($isRootRole) {
-            // مشخصات هویتی و ساختاری نقش ریشه قابل تغییر نیست.
+            // نقش ریشه به واحد مدیریت سیستم تعلق دارد؛ زیرنقش‌ها می‌توانند
+            // واحد مستقل خود را هنگام ایجاد زیرنقش از همین ریشه انتخاب کنند.
             $roleName = 'مدیر سیستم';
             $roleSlug = self::ROOT_ROLE_SLUG;
-            $unitId = null;
+            $unitId = 1;
             $parentRoleId = null;
         } else {
             if ($roleSlug === self::ROOT_ROLE_SLUG) {
