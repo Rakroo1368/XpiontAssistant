@@ -50,7 +50,8 @@ final class TaskController
             "SELECT t.id, t.task_kind, t.delivery_type, t.title, t.priority,
                     t.due_at, t.status, t.created_at, t.creator_user_id,
                     creator.full_name AS creator_name,
-                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id AND trc.is_active=1) AS recipient_count
+                    (SELECT COUNT(*) FROM task_recipients trc WHERE trc.task_id=t.id AND trc.is_active=1) AS recipient_count,
+                    (SELECT COUNT(*) FROM task_recipient_history rh INNER JOIN task_recipients trh ON trh.id=rh.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rh.action='response_submitted') AS response_change_count
              FROM tasks t
              INNER JOIN users creator ON creator.id=t.creator_user_id
              WHERE t.deleted_at IS NULL
@@ -100,6 +101,7 @@ final class TaskController
         foreach ($tasks as &$visibleTask) {
             if ((int)$visibleTask['creator_user_id'] !== $userId) {
                 $visibleTask['recipient_count'] = null;
+                $visibleTask['response_change_count'] = null;
             }
         }
         unset($visibleTask);
@@ -134,7 +136,8 @@ final class TaskController
                     (SELECT COUNT(*) FROM task_recipients tr
                      WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='responded') AS responded_count,
                     (SELECT COUNT(*) FROM task_recipients tr
-                     WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='pending') AS pending_count
+                     WHERE tr.task_id=t.id AND tr.is_active=1 AND tr.response_status='pending') AS pending_count,
+                    (SELECT COUNT(*) FROM task_recipient_history rh INNER JOIN task_recipients trh ON trh.id=rh.task_recipient_id WHERE trh.task_id=t.id AND trh.is_active=1 AND rh.action='response_submitted') AS response_change_count
              FROM tasks t
              WHERE t.creator_user_id = ? AND t.deleted_at IS NULL
              ORDER BY t.created_at DESC, t.id DESC
@@ -144,6 +147,33 @@ final class TaskController
         $user_info = current_user();
         $NAV = 'گزارش تسک‌ها';
         include BASE_PATH . '/app/views/tasks/reports.php';
+    }
+
+    public function recipientStatus(): void
+    {
+        require_login();
+        abort_if_cannot('view_tasks');
+        $taskId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+        if (!$taskId || $taskId <= 0) { http_response_code(400); echo 'شناسه تسک معتبر نیست.'; return; }
+        try {
+            $workflow = new TaskWorkflowService($this->db);
+            $detail = $workflow->taskDetail((int)$taskId);
+            if (empty($detail['is_creator'])) { http_response_code(403); echo 'فقط ثبت‌کننده تسک می‌تواند وضعیت همه مخاطبان را مشاهده کند.'; return; }
+            require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+            $attachmentService = new WorkAttachmentService($this->db);
+            $responseAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
+            }
+            $user_info = current_user();
+            $csrf = csrf_token();
+            $NAV = 'وضعیت پاسخ مخاطبان';
+            include BASE_PATH . '/app/views/tasks/recipient-status.php';
+        } catch (Throwable $e) {
+            error_log('[TaskController recipientStatus] ' . $e->getMessage());
+            http_response_code(403);
+            echo 'تسک پیدا نشد یا دسترسی لازم برای مشاهده آن را ندارید.';
+        }
     }
 
     public function detail(): void
