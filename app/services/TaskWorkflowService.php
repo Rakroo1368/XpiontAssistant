@@ -861,6 +861,15 @@ $latest = $this->fetchOne(
         }
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
+        $isObserver = !$isCreator && !$isRecipient && (bool)$this->fetchOne(
+            "SELECT id FROM task_observers WHERE task_id = ? AND observer_user_id = ? LIMIT 1",
+            [$taskId, $this->actorId]
+        );
+        $observers = $isCreator ? $this->fetchAll(
+            "SELECT observer_user_id, observer_type, observer_name_snapshot, observer_role_snapshot
+             FROM task_observers WHERE task_id = ? ORDER BY observer_type, observer_name_snapshot",
+            [$taskId]
+        ) : [];
         $snapshot = $isCreator ? $this->fetchOne(
             "SELECT * FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
             [$taskId]
@@ -919,6 +928,9 @@ $latest = $this->fetchOne(
             'responses' => $responses,
             'is_creator' => $isCreator,
             'is_recipient' => $isRecipient,
+            'is_observer' => $isObserver,
+            'read_only_observer' => $isObserver,
+            'observers' => $observers,
             'is_observer' => $isObserver,
             'read_only_observer' => $isObserver,
             'can_respond' => (bool)$respondableRecipientIds && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
