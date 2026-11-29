@@ -181,6 +181,13 @@ final class TaskController
         try {
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
+            $eventLocationOptions = ['regions' => [], 'branches' => [], 'units' => []];
+            $eventBranchScoped = false;
+            if (can('create_events')) {
+                require_once BASE_PATH . '/app/services/EventService.php';
+                $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
+                $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
+            }
             $editAudienceUsers = [];
             $editAudienceBranches = [];
             $editAudienceUnits = [];
@@ -414,6 +421,9 @@ final class TaskController
                     'occurred_at' => $_POST['occurred_at'] ?? '',
                     'description' => $_POST['event_description'] ?? '',
                     'location_text' => $_POST['location_text'] ?? '',
+                    'region_id' => $_POST['region_id'] ?? null,
+                    'branch_id' => $_POST['branch_id'] ?? null,
+                    'unit_id' => $_POST['unit_id'] ?? null,
                     'participant_user_ids' => [(int)($_SESSION['user_id'] ?? 0)],
                     'task_ids' => [(int)$taskId],
                 ]);
