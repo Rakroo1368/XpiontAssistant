@@ -686,6 +686,7 @@ foreach ($detail['recipients'] as $recipient) {
     const editObserverSearch = document.getElementById('editObserverSearch');
     if (editObserverSearch) {
         const observerSelects = [
+            document.querySelector('select[name="observers[unit_ids][]"]'),
             document.querySelector('select[name="observers[role_ids][]"]'),
             document.querySelector('select[name="observers[user_ids][]"]')
         ].filter(Boolean);
