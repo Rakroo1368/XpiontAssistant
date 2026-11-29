@@ -906,8 +906,6 @@ $latest = $this->fetchOne(
         }
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
-        // Initialize before any access checks; finalized after recipient resolution below.
-        $isRecipient = false;
         $observers = $isCreator ? $this->fetchAll(
             "SELECT observer_user_id, observer_type, observer_name_snapshot, observer_role_snapshot
              FROM task_observers WHERE task_id = ? ORDER BY observer_type, observer_name_snapshot",
