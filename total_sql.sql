@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-29 09:48:14
+-- Generated: 2026-11-29 10:16:25
 -- No data rows are exported.
 
 
@@ -2618,6 +2618,49 @@ CREATE TABLE `task_notifications` (
 -- event_id -> events -> id | Constraint=fk_task_notifications_event
 -- task_id -> tasks -> id | Constraint=fk_task_notifications_task
 -- recipient_user_id -> users -> id | Constraint=fk_task_notifications_user
+
+
+-- ========================================
+-- Object: task_observers
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `task_observers` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `task_id` bigint(20) unsigned NOT NULL,
+  `observer_user_id` int(11) NOT NULL,
+  `observer_type` enum('selected','hierarchical','both') NOT NULL,
+  `observer_name_snapshot` varchar(150) DEFAULT NULL,
+  `observer_role_snapshot` varchar(100) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_task_observer_user` (`task_id`,`observer_user_id`),
+  KEY `idx_task_observers_user` (`observer_user_id`,`task_id`),
+  KEY `idx_task_observers_task_type` (`task_id`,`observer_type`),
+  CONSTRAINT `fk_task_observers_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_task_observers_user` FOREIGN KEY (`observer_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- task_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- observer_user_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- observer_type | enum('selected','hierarchical','both') | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- observer_name_snapshot | varchar(150) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- observer_role_snapshot | varchar(100) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_task_observers_task_type | task_id | Unique=NO | Sequence=1
+-- idx_task_observers_task_type | observer_type | Unique=NO | Sequence=2
+-- idx_task_observers_user | observer_user_id | Unique=NO | Sequence=1
+-- idx_task_observers_user | task_id | Unique=NO | Sequence=2
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_task_observer_user | task_id | Unique=YES | Sequence=1
+-- uq_task_observer_user | observer_user_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- task_id -> tasks -> id | Constraint=fk_task_observers_task
+-- observer_user_id -> users -> id | Constraint=fk_task_observers_user
 
 
 -- ========================================
