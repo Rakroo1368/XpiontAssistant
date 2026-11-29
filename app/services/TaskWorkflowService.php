@@ -71,7 +71,11 @@ final class TaskWorkflowService
             return true;
         }
 
-        return false;
+        $observer = $this->fetchOne(
+            "SELECT id FROM task_observers WHERE task_id = ? AND observer_user_id = ? LIMIT 1",
+            [(int)$task['id'], $this->actorId]
+        );
+        return (bool)$observer;
     }
 
     public function submitResponse(int $taskId, string $responseText, bool $hasAttachments = false, ?int $recipientId = null, string $responseKind = 'report'): int
@@ -893,8 +897,12 @@ $latest = $this->fetchOne(
             }
         }
         $isRecipient = (bool)$myRecipientIds;
+        $isObserver = !$isCreator && !$isRecipient && (bool)$this->fetchOne(
+            "SELECT id FROM task_observers WHERE task_id = ? AND observer_user_id = ? LIMIT 1",
+            [$taskId, $this->actorId]
+        );
 
-        if (!$isCreator) {
+        if (!$isCreator && !$isObserver) {
             $recipients = array_values(array_filter(
                 $recipients,
                 static fn($recipient) => in_array((int)$recipient['id'], $myRecipientIds, true)
@@ -911,6 +919,8 @@ $latest = $this->fetchOne(
             'responses' => $responses,
             'is_creator' => $isCreator,
             'is_recipient' => $isRecipient,
+            'is_observer' => $isObserver,
+            'read_only_observer' => $isObserver,
             'can_respond' => (bool)$respondableRecipientIds && $task['delivery_type'] === 'report' && in_array($task['status'], ['active', 'awaiting_review'], true),
             'respondable_recipients' => $respondableRecipients,
             'updateable_recipients' => $updateableRecipients,
