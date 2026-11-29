@@ -198,6 +198,18 @@ final class TaskController
                         $editObserverUsers[(int)$observerUser['id']] = $observerUser;
                     }
                 }
+                foreach (($detail['observers'] ?? []) as $existingObserver) {
+                    if (!in_array($existingObserver['observer_type'], ['selected', 'both'], true)) continue;
+                    $existingObserverId = (int)$existingObserver['observer_user_id'];
+                    if ($existingObserverId > 0 && !isset($editObserverUsers[$existingObserverId])) {
+                        $editObserverUsers[$existingObserverId] = [
+                            'id' => $existingObserverId,
+                            'full_name' => (string)$existingObserver['observer_name_snapshot'],
+                            'role_name' => (string)$existingObserver['observer_role_snapshot'],
+                            'role_id' => 0,
+                        ];
+                    }
+                }
                 $editObserverUsers = array_values($editObserverUsers);
                 foreach ($editObserverUsers as $observerUser) {
                     $editObserverRoles[(int)$observerUser['role_id']] = [
