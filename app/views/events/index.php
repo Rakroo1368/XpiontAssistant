@@ -1,6 +1,12 @@
 <?php
 require_once BASE_PATH . '/app/views/includes/header.php';
 
+<style>
+    jdp-container {
+        z-index: 1060 !important;
+    }
+</style>
+
 function event_h($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
