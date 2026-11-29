@@ -185,6 +185,7 @@ final class TaskController
             $editAudienceUnits = [];
             $editObserverUnits = [];
             $editObserverUsers = [];
+            $editObserverRoles = [];
             $currentTargetUnitId = (int)($detail['task']['target_unit_id'] ?? $detail['task']['creator_unit_id'] ?? 0);
             $currentUserIds = [];
             $currentBranchIds = [];
@@ -198,6 +199,13 @@ final class TaskController
                     }
                 }
                 $editObserverUsers = array_values($editObserverUsers);
+                foreach ($editObserverUsers as $observerUser) {
+                    $editObserverRoles[(int)$observerUser['role_id']] = [
+                        'id' => (int)$observerUser['role_id'],
+                        'role_name' => (string)$observerUser['role_name'],
+                    ];
+                }
+                $editObserverRoles = array_values($editObserverRoles);
                 $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind'], ['unit_id' => $currentTargetUnitId]);
                 $editAudienceBranches = $detail['task']['task_kind'] === 'organizational'
                     ? $audienceService->eligibleBranches($currentTargetUnitId)
