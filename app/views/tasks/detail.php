@@ -174,6 +174,7 @@ foreach ($detail['recipients'] as $recipient) {
                             <label class="form-check-label" for="editHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
                         </div>
                     </div>
+                    <?php endif; ?>
                     <div class="col-12">
                         <div class="border rounded p-3">
                             <h6>مطلعین (CC)</h6>
@@ -210,7 +211,6 @@ foreach ($detail['recipients'] as $recipient) {
                             </div>
                         </div>
                     </div>
-                    <?php endif; ?>
                     <?php if ($task['task_kind'] === 'organizational' && !$detail['snapshot']): ?>
                     <div class="col-md-4">
                         <label class="form-label" for="editTargetUnit">واحد مقصد</label>
