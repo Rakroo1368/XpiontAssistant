@@ -409,7 +409,7 @@ $statusLabels = [
 
     function filterObserverOptions() {
         const query = observerSearch.value.trim().toLocaleLowerCase('fa');
-        [observerRoles, observerUsers].forEach(select => {
+        [observerUnits, observerRoles, observerUsers].forEach(select => {
             Array.from(select.options).forEach(option => {
                 option.hidden = !!query && !option.text.toLocaleLowerCase('fa').includes(query);
             });
