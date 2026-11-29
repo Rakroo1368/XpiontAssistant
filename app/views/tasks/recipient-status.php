@@ -120,6 +120,6 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     prev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
     next.addEventListener('click', () => { currentPage++; render(); });
     render();
-;
+})();
 </script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
