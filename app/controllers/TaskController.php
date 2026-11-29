@@ -337,7 +337,7 @@ final class TaskController
                     'description' => $_POST['description'] ?? '',
                     'priority' => $_POST['priority'] ?? 'normal',
                     'due_at' => $_POST['due_at'] ?? null,
-                    'hierarchy_visibility' => $_POST['hierarchy_visibility'] ?? 0,
+                    'hierarchy_visibility' => array_key_exists('hierarchy_visibility', $_POST) ? $_POST['hierarchy_visibility'] : null,
                     'branch_response_policy' => 'any_member',
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
@@ -430,7 +430,9 @@ final class TaskController
                     'branch_response_policy' => 'any_member',
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
-                    'observers' => is_array($_POST['observers'] ?? null) ? $_POST['observers'] : [],
+                    'observers' => isset($_POST['observers_present'])
+                        ? (is_array($_POST['observers'] ?? null) ? $_POST['observers'] : [])
+                        : null,
                 ]);
                 json_response(['success' => true, 'message' => 'تسک و مخاطبان آن به‌روزرسانی شدند.']);
             }
