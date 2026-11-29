@@ -338,7 +338,6 @@ $statusLabels = [
         const reminder = taskKind !== 'organizational';
         document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
-        observerWrap.classList.toggle('d-none', reminder);
         if (reminder) hierarchyCheckbox.checked = false;
         document.getElementById('taskAudienceSearchWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         const branchReminder = taskKind === 'branch_reminder';
@@ -419,16 +418,7 @@ $statusLabels = [
     observerUnits.addEventListener('change', loadObserverOptions);
     observerSearch.addEventListener('input', filterObserverOptions);
 
-    kind.addEventListener('change', async () => {
-        await loadAudience();
-        if (kind.value === 'organizational') {
-            await loadObserverOptions();
-        } else {
-            observerUnits.selectedIndex = -1;
-            observerRoles.innerHTML = '';
-            observerUsers.innerHTML = '';
-        }
-    });
+    kind.addEventListener('change', loadAudience);
     targetUnit.addEventListener('change', loadAudience);
     searchInput.addEventListener('input', filterAudienceOptions);
     mode.addEventListener('change', loadAudience);
