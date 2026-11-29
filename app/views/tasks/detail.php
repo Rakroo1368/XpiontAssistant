@@ -435,6 +435,35 @@ foreach ($detail['recipients'] as $recipient) {
                                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                                 <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
+                                <div class="row g-2 mb-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="responseEventUnit<?= (int)$response['id'] ?>">واحد</label>
+                                        <select class="form-select form-select-sm" id="responseEventUnit<?= (int)$response['id'] ?>" name="unit_id">
+                                            <option value="">انتخاب واحد</option>
+                                            <?php foreach (($eventLocationOptions['units'] ?? []) as $eventUnit): ?>
+                                                <option value="<?= (int)$eventUnit['id'] ?>"><?= task_detail_h($eventUnit['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="responseEventRegion<?= (int)$response['id'] ?>">منطقه</label>
+                                        <select class="form-select form-select-sm responseEventRegion" id="responseEventRegion<?= (int)$response['id'] ?>" name="region_id">
+                                            <option value="">انتخاب منطقه</option>
+                                            <?php foreach (($eventLocationOptions['regions'] ?? []) as $eventRegion): ?>
+                                                <option value="<?= (int)$eventRegion['id'] ?>"><?= task_detail_h($eventRegion['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small mb-1" for="responseEventBranch<?= (int)$response['id'] ?>">شعبه</label>
+                                        <select class="form-select form-select-sm responseEventBranch" id="responseEventBranch<?= (int)$response['id'] ?>" name="branch_id" data-branch-scoped="<?= $eventBranchScoped ? '1' : '0' ?>">
+                                            <option value="">انتخاب شعبه</option>
+                                            <?php foreach (($eventLocationOptions['branches'] ?? []) as $eventBranch): ?>
+                                                <option value="<?= (int)$eventBranch['id'] ?>" data-region-id="<?= (int)($eventBranch['region_id'] ?? 0) ?>"><?= task_detail_h($eventBranch['branch_name']) ?><?= !empty($eventBranch['region_name']) ? ' — ' . task_detail_h($eventBranch['region_name']) : '' ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                </div>
                                 <input class="form-control mb-2" name="event_title" maxlength="200" placeholder="عنوان ایونت" required>
                                 <input class="form-control mb-2" type="text" data-jdp data-jdp-target-value-input="#responseEventDateGregorian<?= (int)$response['id'] ?>" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی" required>
                                 <input type="hidden" id="responseEventDateGregorian<?= (int)$response['id'] ?>" name="occurred_at">
@@ -818,6 +847,33 @@ foreach ($detail['recipients'] as $recipient) {
         });
     });
     document.querySelectorAll('.responseEventForm').forEach(form => {
+        const regionSelect = form.querySelector('.responseEventRegion');
+        const branchSelect = form.querySelector('.responseEventBranch');
+        if (regionSelect && branchSelect) {
+            const allBranchOptions = Array.from(branchSelect.options).slice(1).map(option => option.cloneNode(true));
+            const refreshBranches = (selectedBranchId = '') => {
+                const regionId = regionSelect.value;
+                branchSelect.innerHTML = '<option value="">انتخاب شعبه</option>';
+                allBranchOptions.forEach(option => {
+                    if (!regionId || option.dataset.regionId === regionId) branchSelect.add(option.cloneNode(true));
+                });
+                if (selectedBranchId && Array.from(branchSelect.options).some(option => option.value === selectedBranchId)) {
+                    branchSelect.value = selectedBranchId;
+                }
+            };
+            regionSelect.addEventListener('change', () => refreshBranches());
+            branchSelect.addEventListener('change', () => {
+                const selected = branchSelect.selectedOptions[0];
+                if (selected && selected.dataset.regionId) regionSelect.value = selected.dataset.regionId;
+            });
+            if (branchSelect.dataset.branchScoped === '1') {
+                regionSelect.addEventListener('change', () => {
+                    if (regionSelect.value && !Array.from(branchSelect.options).some(option => option.dataset.regionId === regionSelect.value && option.value)) {
+                        branchSelect.value = '';
+                    }
+                });
+            }
+        }
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const body = new FormData(form); body.append('operation', 'create_response_event');
