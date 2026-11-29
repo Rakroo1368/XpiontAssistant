@@ -394,8 +394,11 @@ foreach ($detail['recipients'] as $recipient) {
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong><?= !empty($detail['is_observer']) ? 'پاسخ‌ها و ایونت‌های مخاطبان' : 'پاسخ‌ها و ایونت‌های ثبت‌شده توسط شما' ?></strong></div>
         <div class="card-body">
+            <div class="mb-3"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی پاسخ‌دهنده یا متن پاسخ"></div>
+            <div id="taskResponseList">
             <?php foreach ($detail['responses'] as $response): ?>
-                <div class="border-bottom pb-3 mb-3">
+                <?php $responseSearch = mb_strtolower(($response['submitter_name'] ?? '') . ' ' . ($response['response_text'] ?? ''), 'UTF-8'); ?>
+                <div class="taskResponseCard border-bottom pb-3 mb-3" data-search="<?= task_detail_h($responseSearch) ?>">
                     <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
                         <span><?= task_detail_h($response['submitter_name']) ?></span>
                         <span><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_detail_h($response['created_at']) ?></span>
@@ -463,6 +466,14 @@ foreach ($detail['recipients'] as $recipient) {
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
+            </div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                <small class="text-muted" id="taskResponsePageInfo"></small>
+                <div class="btn-group" dir="ltr">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="taskResponsePrev">قبلی</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="taskResponseNext">بعدی</button>
+                </div>
+            </div>
         </div>
     </div>
     <?php endif; ?>
@@ -645,6 +656,32 @@ foreach ($detail['recipients'] as $recipient) {
             }
         });
     });
+
+    const responseCards = Array.from(document.querySelectorAll('.taskResponseCard'));
+    if (responseCards.length) {
+        const search = document.getElementById('taskResponseSearch');
+        const info = document.getElementById('taskResponsePageInfo');
+        const prev = document.getElementById('taskResponsePrev');
+        const next = document.getElementById('taskResponseNext');
+        let page = 1;
+        const size = 10;
+        function renderResponses() {
+            const q = search.value.trim().toLocaleLowerCase('fa');
+            const filtered = responseCards.filter(card => !q || card.dataset.search.includes(q));
+            const pages = Math.max(1, Math.ceil(filtered.length / size));
+            page = Math.min(page, pages);
+            const start = (page - 1) * size;
+            const visible = new Set(filtered.slice(start, start + size));
+            responseCards.forEach(card => card.classList.toggle('d-none', !visible.has(card)));
+            info.textContent = filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'پاسخی پیدا نشد';
+            prev.disabled = page <= 1 || !filtered.length;
+            next.disabled = page >= pages || !filtered.length;
+        }
+        search.addEventListener('input', () => { page = 1; renderResponses(); });
+        prev.addEventListener('click', () => { page--; renderResponses(); });
+        next.addEventListener('click', () => { page++; renderResponses(); });
+        renderResponses();
+    }
 
     const editObserverSearch = document.getElementById('editObserverSearch');
     if (editObserverSearch) {
