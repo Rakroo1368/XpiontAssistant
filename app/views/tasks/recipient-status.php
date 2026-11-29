@@ -73,6 +73,13 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     <?php endforeach; ?>
     </div>
     <div id="recipientNoResults" class="alert alert-light text-center d-none mt-3">مخاطبی با این فیلترها پیدا نشد.</div>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" id="recipientPagination">
+        <small class="text-muted" id="recipientPageInfo"></small>
+        <div class="btn-group" dir="ltr">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="recipientPrev">قبلی</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="recipientNext">بعدی</button>
+        </div>
+    </div>
 </div>
 <script>
 (() => {
@@ -81,21 +88,38 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     const execution = document.getElementById('recipientExecutionFilter');
     const cards = Array.from(document.querySelectorAll('.recipientStatusCard'));
     const empty = document.getElementById('recipientNoResults');
-    function applyFilters() {
+    const pageInfo = document.getElementById('recipientPageInfo');
+    const prev = document.getElementById('recipientPrev');
+    const next = document.getElementById('recipientNext');
+    const pageSize = 10;
+    let currentPage = 1;
+
+    function render() {
         const q = search.value.trim().toLocaleLowerCase('fa');
-        let visible = 0;
-        cards.forEach(card => {
-            const matches = (!q || card.dataset.search.includes(q)) &&
-                (!status.value || card.dataset.status === status.value) &&
-                (!execution.value || card.dataset.execution === execution.value);
-            card.classList.toggle('d-none', !matches);
-            if (matches) visible++;
-        });
-        empty.classList.toggle('d-none', visible > 0);
+        const filtered = cards.filter(card =>
+            (!q || card.dataset.search.includes(q)) &&
+            (!status.value || card.dataset.status === status.value) &&
+            (!execution.value || card.dataset.execution === execution.value)
+        );
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        currentPage = Math.min(currentPage, totalPages);
+        const start = (currentPage - 1) * pageSize;
+        const visible = new Set(filtered.slice(start, start + pageSize));
+        cards.forEach(card => card.classList.toggle('d-none', !visible.has(card)));
+        empty.classList.toggle('d-none', filtered.length > 0);
+        pageInfo.textContent = filtered.length
+            ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + pageSize, filtered.length) + ' از ' + filtered.length + ' مخاطب — صفحه ' + currentPage + ' از ' + totalPages
+            : '۰ مخاطب';
+        prev.disabled = currentPage <= 1 || filtered.length === 0;
+        next.disabled = currentPage >= totalPages || filtered.length === 0;
     }
-    search.addEventListener('input', applyFilters);
-    status.addEventListener('change', applyFilters);
-    execution.addEventListener('change', applyFilters);
-})();
+
+    search.addEventListener('input', () => { currentPage = 1; render(); });
+    status.addEventListener('change', () => { currentPage = 1; render(); });
+    execution.addEventListener('change', () => { currentPage = 1; render(); });
+    prev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
+    next.addEventListener('click', () => { currentPage++; render(); });
+    render();
+;
 </script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
