@@ -89,6 +89,22 @@ foreach ($detail['recipients'] as $recipient) {
             </table>
         </div>
     </div>
+    <?php if ($detail['is_creator'] && !empty($detail['observers'])): ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>مطلعین تسک</strong></div>
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2">
+                <?php foreach ($detail['observers'] as $observer): ?>
+                    <span class="badge bg-light text-dark border">
+                        <?= task_detail_h($observer['observer_name_snapshot']) ?>
+                        (<?= task_detail_h($observer['observer_role_snapshot'] ?: 'بدون سمت') ?>)
+                        — <?= $observer['observer_type'] === 'hierarchical' ? 'سلسله‌مراتبی' : ($observer['observer_type'] === 'both' ? 'انتخابی و سلسله‌مراتبی' : 'انتخابی') ?>
+                    </span>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php endif; ?>
 
     <?php if (!empty($detail['can_edit'])): ?>
