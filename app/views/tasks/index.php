@@ -338,6 +338,7 @@ $statusLabels = [
         const reminder = taskKind !== 'organizational';
         document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
+        observerWrap.classList.toggle('d-none', reminder);
         if (reminder) hierarchyCheckbox.checked = false;
         document.getElementById('taskAudienceSearchWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         const branchReminder = taskKind === 'branch_reminder';
