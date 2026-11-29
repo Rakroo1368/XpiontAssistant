@@ -109,8 +109,10 @@ function event_h($value): string
 
     <section class="card shadow-sm">
         <div class="card-header bg-white"><strong>فهرست ایونت‌های قابل مشاهده</strong></div>
-        <div class="p-3">
-            <input class="form-control" type="search" id="eventListSearch" placeholder="جست‌وجوی عنوان، نوع فعالیت، محل یا ثبت‌کننده">
+        <div class="row g-2 p-3">
+            <div class="col-md-6"><input class="form-control" type="search" id="eventListSearch" placeholder="جست‌وجوی عنوان، نوع فعالیت، محل یا ثبت‌کننده"></div>
+            <div class="col-md-3"><select class="form-select" id="eventListTypeFilter"><option value="">همه انواع ایونت</option></select></div>
+            <div class="col-md-3"><select class="form-select" id="eventListUnitFilter"><option value="">همه واحدها</option></select></div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -121,7 +123,7 @@ function event_h($value): string
                 <?php else: ?>
                     <?php foreach ($events as $event): ?>
                     <?php $eventSearch = mb_strtolower(($event['title'] ?? '') . ' ' . ($event['event_type'] ?? '') . ' ' . ($event['branch_name'] ?? '') . ' ' . ($event['region_name'] ?? '') . ' ' . ($event['location_text'] ?? '') . ' ' . ($event['creator_name'] ?? ''), 'UTF-8'); ?>
-                    <tr class="eventListRow" data-search="<?= event_h($eventSearch) ?>">
+                    <tr class="eventListRow" data-search="<?= event_h($eventSearch) ?>" data-type="<?= event_h($event['event_type']) ?>" data-unit="<?= event_h($event['unit_name'] ?? '') ?>">
                         <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
                         <td><?= event_h($event['event_type'] ?: '—') ?></td>
                         <td><?= event_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $event['occurred_at']) ?></td>
@@ -148,13 +150,25 @@ function event_h($value): string
     const rows = Array.from(document.querySelectorAll('.eventListRow'));
     const search = document.getElementById('eventListSearch');
     const info = document.getElementById('eventListPageInfo');
+    const typeFilter = document.getElementById('eventListTypeFilter');
+    const unitFilter = document.getElementById('eventListUnitFilter');
     const prev = document.getElementById('eventListPrev');
     const next = document.getElementById('eventListNext');
     const size = 10;
     let page = 1;
+    function populateFilter(select, key) {
+        const values = Array.from(new Set(rows.map(row => row.dataset[key]).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fa'));
+        values.forEach(value => select.add(new Option(value, value)));
+    }
+    populateFilter(typeFilter, 'type');
+    populateFilter(unitFilter, 'unit');
     function render() {
         const q = search.value.trim().toLocaleLowerCase('fa');
-        const filtered = rows.filter(row => !q || row.dataset.search.includes(q));
+        const filtered = rows.filter(row =>
+            (!q || row.dataset.search.includes(q)) &&
+            (!typeFilter.value || row.dataset.type === typeFilter.value) &&
+            (!unitFilter.value || row.dataset.unit === unitFilter.value)
+        );
         const pages = Math.max(1, Math.ceil(filtered.length / size));
         page = Math.min(page, pages);
         const start = (page - 1) * size;
@@ -165,6 +179,8 @@ function event_h($value): string
         next.disabled = page >= pages || !filtered.length;
     }
     search.addEventListener('input', () => { page = 1; render(); });
+    typeFilter.addEventListener('change', () => { page = 1; render(); });
+    unitFilter.addEventListener('change', () => { page = 1; render(); });
     prev.addEventListener('click', () => { page--; render(); });
     next.addEventListener('click', () => { page++; render(); });
     render();
