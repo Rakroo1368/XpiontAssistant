@@ -89,6 +89,7 @@ final class TaskController
              INNER JOIN tasks t ON t.id = tob.task_id AND t.deleted_at IS NULL
              INNER JOIN users creator ON creator.id = t.creator_user_id
              WHERE tob.observer_user_id = ?
+               AND t.status IN ('active','awaiting_review')
              ORDER BY CASE WHEN t.status IN ('active','awaiting_review') THEN 0 ELSE 1 END,
                       COALESCE(t.due_at, t.created_at) ASC, t.id DESC
              LIMIT 300",
