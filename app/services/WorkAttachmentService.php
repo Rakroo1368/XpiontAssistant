@@ -254,10 +254,8 @@ final class WorkAttachmentService
     {
         $this->assertOwnerPermission($ownerType);
         if ($ownerType === 'task') {
-            $detail = $this->tasks->taskDetail($ownerId);
-            if (!empty($detail['read_only_observer'])) {
-                throw new RuntimeException('ناظر سلسله‌مراتبی اجازه مشاهده پیوست‌های تسک را ندارد.');
-            }
+            // taskDetail enforces task visibility, including read-only observers.
+            $this->tasks->taskDetail($ownerId);
             return;
         }
         if ($ownerType === 'event') {
@@ -279,6 +277,9 @@ final class WorkAttachmentService
             );
             if (!$row) throw new RuntimeException('پاسخ موردنظر پیدا نشد.');
             $task = $this->tasks->taskForActor((int)$row['task_id']);
+            // Observers may read response attachments, but upload access remains restricted.
+            $taskDetail = $this->tasks->taskDetail((int)$row['task_id']);
+            if (!empty($taskDetail['read_only_observer'])) return;
             if ((int)$task['creator_user_id'] === $this->actorId || (int)$row['submitted_by'] === $this->actorId) return;
 
             $recipient = $this->fetchOne(
