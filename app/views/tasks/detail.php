@@ -143,6 +143,7 @@ foreach ($detail['recipients'] as $recipient) {
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                 <input type="hidden" name="task_kind" value="<?= task_detail_h($task['task_kind']) ?>">
+                <input type="hidden" name="observers_present" value="1">
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label" for="editTaskTitle">عنوان</label>
@@ -167,6 +168,7 @@ foreach ($detail['recipients'] as $recipient) {
                     </div>
                     <?php if ($task['task_kind'] === 'organizational'): ?>
                     <div class="col-md-4">
+                        <input type="hidden" name="hierarchy_visibility" value="0">
                         <div class="form-check mt-3">
                             <input class="form-check-input" type="checkbox" value="1" id="editHierarchyVisibility" name="hierarchy_visibility" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="editHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
