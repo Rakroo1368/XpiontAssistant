@@ -24,7 +24,7 @@ final class TaskObserverService
         $this->audience = new TaskAudienceService($db, $this->actorId);
     }
 
-    public function syncForTask(int $taskId, bool $hierarchyEnabled, array $selection = []): void
+    public function syncForTask(int $taskId, bool $hierarchyEnabled, array $selection = []): array
     {
         $task = $this->fetchOne(
             "SELECT id, creator_user_id, title, task_kind FROM tasks WHERE id = ? AND deleted_at IS NULL",
@@ -116,6 +116,7 @@ final class TaskObserverService
             );
         }
 
+        $newObserverIds = [];
         foreach ($desired as $userId => $observer) {
             $isNew = !isset($existing[(int)$userId]);
             $this->execute(
@@ -129,6 +130,7 @@ final class TaskObserverService
                 [$taskId, (int)$userId, $observer['type'], $observer['name'], $observer['role']]
             );
             if ($isNew) {
+                $newObserverIds[] = (int)$userId;
                 $this->execute(
                     "INSERT INTO task_notifications
                         (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
@@ -137,22 +139,27 @@ final class TaskObserverService
                 );
             }
         }
+        return $newObserverIds;
     }
 
-    public function notifyTaskObservers(int $taskId, string $notificationType, string $title, string $message, int $excludeUserId = 0): void
+    public function notifyTaskObservers(int $taskId, string $notificationType, string $title, string $message, array $excludeUserIds = []): void
     {
         if (!preg_match('/^task_observer_[a-z0-9_]+$/', $notificationType)) {
             throw new InvalidArgumentException('نوع اعلان مطلع معتبر نیست.');
         }
-        $this->execute(
-            "INSERT INTO task_notifications
-                (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-             SELECT observer_user_id, ?, ?, ?, ?, NOW(), 'pending'
-             FROM task_observers
-             WHERE task_id = ? AND observer_user_id <> ?
-             ON DUPLICATE KEY UPDATE id = id",
-            [$taskId, $notificationType, $title, mb_substr($message, 0, 500, 'UTF-8'), $taskId, $excludeUserId]
-        );
+        $excludeUserIds = $this->normalizeIds($excludeUserIds);
+        $sql = "INSERT INTO task_notifications
+                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                SELECT observer_user_id, ?, ?, ?, ?, NOW(), 'pending'
+                FROM task_observers
+                WHERE task_id = ?";
+        $params = [$taskId, $notificationType, $title, mb_substr($message, 0, 500, 'UTF-8'), $taskId];
+        if ($excludeUserIds) {
+            $marks = implode(',', array_fill(0, count($excludeUserIds), '?'));
+            $sql .= " AND observer_user_id NOT IN ({$marks})";
+            $params = array_merge($params, $excludeUserIds);
+        }
+        $this->execute($sql, $params);
     }
 
     private function resolveSelectedObservers(array $selection): array
