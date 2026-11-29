@@ -394,11 +394,14 @@ foreach ($detail['recipients'] as $recipient) {
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong><?= !empty($detail['is_observer']) ? 'پاسخ‌ها و ایونت‌های مخاطبان' : 'پاسخ‌ها و ایونت‌های ثبت‌شده توسط شما' ?></strong></div>
         <div class="card-body">
-            <div class="mb-3"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی پاسخ‌دهنده یا متن پاسخ"></div>
+            <div class="row g-2 mb-3">
+                <div class="col-md-8"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی پاسخ‌دهنده یا متن پاسخ"></div>
+                <div class="col-md-4"><select class="form-select" id="taskResponseKindFilter"><option value="">همه انواع پاسخ</option><option value="report">گزارش</option><option value="question">سؤال</option></select></div>
+            </div>
             <div id="taskResponseList">
             <?php foreach ($detail['responses'] as $response): ?>
                 <?php $responseSearch = mb_strtolower(($response['submitter_name'] ?? '') . ' ' . ($response['response_text'] ?? ''), 'UTF-8'); ?>
-                <div class="taskResponseCard border-bottom pb-3 mb-3" data-search="<?= task_detail_h($responseSearch) ?>">
+                <div class="taskResponseCard border-bottom pb-3 mb-3" data-search="<?= task_detail_h($responseSearch) ?>" data-kind="<?= task_detail_h($response['response_kind'] ?? 'report') ?>">
                     <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
                         <span><?= task_detail_h($response['submitter_name']) ?></span>
                         <span><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_detail_h($response['created_at']) ?></span>
@@ -660,6 +663,7 @@ foreach ($detail['recipients'] as $recipient) {
     const responseCards = Array.from(document.querySelectorAll('.taskResponseCard'));
     if (responseCards.length) {
         const search = document.getElementById('taskResponseSearch');
+        const kind = document.getElementById('taskResponseKindFilter');
         const info = document.getElementById('taskResponsePageInfo');
         const prev = document.getElementById('taskResponsePrev');
         const next = document.getElementById('taskResponseNext');
@@ -667,7 +671,7 @@ foreach ($detail['recipients'] as $recipient) {
         const size = 10;
         function renderResponses() {
             const q = search.value.trim().toLocaleLowerCase('fa');
-            const filtered = responseCards.filter(card => !q || card.dataset.search.includes(q));
+            const filtered = responseCards.filter(card => (!q || card.dataset.search.includes(q)) && (!kind.value || card.dataset.kind === kind.value));
             const pages = Math.max(1, Math.ceil(filtered.length / size));
             page = Math.min(page, pages);
             const start = (page - 1) * size;
@@ -678,6 +682,7 @@ foreach ($detail['recipients'] as $recipient) {
             next.disabled = page >= pages || !filtered.length;
         }
         search.addEventListener('input', () => { page = 1; renderResponses(); });
+        kind.addEventListener('change', () => { page = 1; renderResponses(); });
         prev.addEventListener('click', () => { page--; renderResponses(); });
         next.addEventListener('click', () => { page++; renderResponses(); });
         renderResponses();
