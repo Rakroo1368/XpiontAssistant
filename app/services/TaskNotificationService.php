@@ -23,8 +23,7 @@ final class TaskNotificationService
                AND (
                 n.task_id IS NULL
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
-                 OR
-                OR EXISTS (
+                 OR EXISTS (
                     SELECT 1 FROM task_recipients tr
                     WHERE tr.task_id = n.task_id AND tr.is_active = 1
                       AND (
@@ -65,8 +64,7 @@ final class TaskNotificationService
                AND (
                     n.task_id IS NULL
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
-                 OR
-                    OR EXISTS (
+                 OR EXISTS (
                         SELECT 1
                         FROM task_recipients tr
                         WHERE tr.task_id = n.task_id AND tr.is_active = 1
@@ -182,8 +180,7 @@ final class TaskNotificationService
                AND (
                 n.task_id IS NULL
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
-                 OR
-                OR EXISTS (
+                 OR EXISTS (
                     SELECT 1 FROM task_recipients tr
                     WHERE tr.task_id = n.task_id AND tr.is_active = 1
                       AND (
