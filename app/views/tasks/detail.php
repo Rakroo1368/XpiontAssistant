@@ -51,7 +51,7 @@ foreach ($detail['recipients'] as $recipient) {
         </div>
     </div>
 
-    <?php if ($detail['is_creator']): ?>
+    <?php if ($detail['is_creator'] || !empty($detail['is_observer'])): ?>
     <?php
         $activeRecipients = array_values(array_filter($detail['recipients'], static fn($r) => !empty($r['is_active'])));
         $respondedRecipients = count(array_filter($activeRecipients, static fn($r) => $r['response_status'] === 'responded'));
@@ -65,7 +65,12 @@ foreach ($detail['recipients'] as $recipient) {
         <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">دارای اصلاح پاسخ</small><div class="fs-4 fw-bold"><?= number_format($changedRecipients) ?></div></div></div></div>
     </div>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2"><strong>وضعیت مخاطبان</strong><a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a></div>
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <strong>وضعیت مخاطبان</strong>
+            <?php if ($detail['is_creator']): ?>
+                <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a>
+            <?php endif; ?>
+        </div>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
