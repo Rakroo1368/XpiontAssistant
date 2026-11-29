@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/TaskScopeService.php';
 require_once __DIR__ . '/TaskAudienceService.php';
+require_once __DIR__ . '/TaskObserverService.php';
 
 final class TaskWorkflowService
 {
@@ -219,6 +220,14 @@ $latest = $this->fetchOne(
                 );
             }
 
+            (new TaskObserverService($this->db, $this->actorId))->notifyTaskObservers(
+                $taskId,
+                'task_observer_response',
+                (string)$task['title'],
+                'پاسخ جدیدی برای این تسک ثبت شد.',
+                $this->actorId
+            );
+
             $this->db->commit();
             return $responseId;
         } catch (Throwable $e) {
@@ -292,6 +301,14 @@ $latest = $this->fetchOne(
                 ]
             );
             
+
+            (new TaskObserverService($this->db, $this->actorId))->notifyTaskObservers(
+                $taskId,
+                'task_observer_status',
+                (string)$task['title'],
+                'وضعیت اجرای یکی از مخاطبان این تسک تغییر کرد.',
+                $this->actorId
+            );
 
             $this->db->commit();
         } catch (Throwable $e) {
@@ -798,6 +815,25 @@ $latest = $this->fetchOne(
             "INSERT IGNORE INTO task_response_events (response_id, event_id) VALUES (?, ?)",
             'ii',
             [$responseId, $eventId]
+        );
+        $task = $this->fetchOne("SELECT title FROM tasks WHERE id = ?", [$taskId]);
+        $this->notifyTaskObservers(
+            $taskId,
+            'task_observer_event',
+            (string)($task['title'] ?? 'تسک'),
+            'یک ایونت جدید به پاسخ مخاطب متصل شد.',
+            $this->actorId
+        );
+    }
+
+    private function notifyTaskObservers(int $taskId, string $type, string $title, string $message, int $excludeUserId = 0): void
+    {
+        (new TaskObserverService($this->db, $this->actorId))->notifyTaskObservers(
+            $taskId,
+            $type,
+            $title,
+            $message,
+            $excludeUserId
         );
     }
 
