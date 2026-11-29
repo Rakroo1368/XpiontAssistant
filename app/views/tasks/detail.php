@@ -99,7 +99,10 @@ foreach ($detail['recipients'] as $recipient) {
         $editMode = $task['task_kind'] === 'branch_reminder' || $task['task_kind'] === 'personal_reminder'
             ? 'reminders'
             : ($hasBranchAudience ? 'branches' : 'individuals');
-        $selectedObserverIds = array_map('intval', array_column($detail['observers'] ?? [], 'observer_user_id'));
+        $selectedObserverIds = array_map(
+            'intval',
+            array_column(array_values(array_filter($detail['observers'] ?? [], static fn($row) => in_array($row['observer_type'], ['selected', 'both'], true))), 'observer_user_id')
+        );
     ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>ویرایش تسک و مخاطبان</strong></div>
