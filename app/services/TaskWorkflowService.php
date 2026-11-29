@@ -409,6 +409,14 @@ $latest = $this->fetchOne(
                 ]
             );
 
+            $this->notifyTaskObservers(
+                $taskId,
+                'task_observer_closed',
+                (string)$task['title'],
+                'این تسک توسط ثبت‌کننده بسته شد.',
+                $this->actorId
+            );
+
             $this->db->commit();
         } catch (Throwable $e) {
             $this->db->rollback();
@@ -493,6 +501,14 @@ $latest = $this->fetchOne(
                     json_encode(['status' => 'active'], JSON_UNESCAPED_UNICODE),
                     $reason,
                 ]
+            );
+
+            $this->notifyTaskObservers(
+                $taskId,
+                'task_observer_reopened',
+                (string)$task['title'],
+                'این تسک توسط ثبت‌کننده بازگشایی شد.',
+                $this->actorId
             );
 
             $this->db->commit();
