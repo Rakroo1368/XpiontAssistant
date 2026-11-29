@@ -179,6 +179,10 @@ foreach ($detail['recipients'] as $recipient) {
                             <h6>مطلعین (CC)</h6>
                             <p class="text-muted small">اعضای سمت‌های انتخاب‌شده در لحظه ذخیره ثابت می‌شوند. مطلعین فقط امکان مشاهده جزئیات و روند تسک را دارند.</p>
                             <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label" for="editObserverSearch">جست‌وجوی سمت یا فرد</label>
+                                    <input class="form-control" type="search" id="editObserverSearch" placeholder="نام سمت یا فرد را وارد کنید">
+                                </div>
                                 <div class="col-md-4">
                                     <label class="form-label">واحدهای مجاز</label>
                                     <select class="form-select" name="observers[unit_ids][]" multiple size="5">
@@ -641,6 +645,20 @@ foreach ($detail['recipients'] as $recipient) {
             }
         });
     });
+
+    const editObserverSearch = document.getElementById('editObserverSearch');
+    if (editObserverSearch) {
+        const observerSelects = [
+            document.querySelector('select[name="observers[role_ids][]"]'),
+            document.querySelector('select[name="observers[user_ids][]"]')
+        ].filter(Boolean);
+        editObserverSearch.addEventListener('input', () => {
+            const query = editObserverSearch.value.trim().toLocaleLowerCase('fa');
+            observerSelects.forEach(select => Array.from(select.options).forEach(option => {
+                option.hidden = !!query && !option.text.toLocaleLowerCase('fa').includes(query);
+            }));
+        });
+    }
 
     const executionForm = document.getElementById('taskExecutionStatusForm');
     if (executionForm) {
