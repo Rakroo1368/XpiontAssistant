@@ -36,6 +36,10 @@ $statusLabels = [
 
     <div class="card shadow-sm">
         <div class="card-header bg-white"><strong>جزئیات عملکرد تسک‌ها</strong></div>
+        <div class="row g-2 p-3">
+            <div class="col-md-8"><input type="search" class="form-control" id="taskReportSearch" placeholder="جست‌وجوی عنوان یا نوع تسک"></div>
+            <div class="col-md-4"><select class="form-select" id="taskReportStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+        </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead><tr><th>عنوان</th><th>نوع</th><th>وضعیت</th><th>مخاطبان فعال</th><th>پاسخ‌داده</th><th>پاسخ‌نداده</th><th>تغییرات پاسخ</th><th>مهلت</th></tr></thead>
@@ -44,7 +48,8 @@ $statusLabels = [
                     <tr><td colspan="8" class="text-center text-muted py-4">هنوز تسکی ثبت نکرده‌اید.</td></tr>
                 <?php else: ?>
                     <?php foreach ($tasks as $task): ?>
-                    <tr>
+                    <?php $taskSearch = mb_strtolower(($task['title'] ?? '') . ' ' . ($kindLabels[$task['task_kind']] ?? $task['task_kind']), 'UTF-8'); ?>
+                    <tr class="taskReportRow" data-search="<?= task_report_h($taskSearch) ?>" data-status="<?= task_report_h($task['status']) ?>">
                         <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_report_h($task['title']) ?></a></td>
                         <td><?= task_report_h($kindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_report_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
@@ -59,6 +64,42 @@ $statusLabels = [
                 </tbody>
             </table>
         </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+            <small class="text-muted" id="taskReportPageInfo"></small>
+            <div class="btn-group" dir="ltr">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="taskReportPrev">قبلی</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="taskReportNext">بعدی</button>
+            </div>
+        </div>
     </div>
 </div>
+<script>
+(() => {
+    const rows = Array.from(document.querySelectorAll('.taskReportRow'));
+    const search = document.getElementById('taskReportSearch');
+    const status = document.getElementById('taskReportStatus');
+    const info = document.getElementById('taskReportPageInfo');
+    const prev = document.getElementById('taskReportPrev');
+    const next = document.getElementById('taskReportNext');
+    let page = 1;
+    const size = 10;
+    function render() {
+        const q = search.value.trim().toLocaleLowerCase('fa');
+        const filtered = rows.filter(row => (!q || row.dataset.search.includes(q)) && (!status.value || row.dataset.status === status.value));
+        const pages = Math.max(1, Math.ceil(filtered.length / size));
+        page = Math.min(page, pages);
+        const start = (page - 1) * size;
+        const visible = new Set(filtered.slice(start, start + size));
+        rows.forEach(row => row.classList.toggle('d-none', !visible.has(row)));
+        info.textContent = filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' تسک — صفحه ' + page + ' از ' + pages : 'تسکی پیدا نشد';
+        prev.disabled = page <= 1 || !filtered.length;
+        next.disabled = page >= pages || !filtered.length;
+    }
+    search.addEventListener('input', () => { page = 1; render(); });
+    status.addEventListener('change', () => { page = 1; render(); });
+    prev.addEventListener('click', () => { page--; render(); });
+    next.addEventListener('click', () => { page++; render(); });
+    render();
+})();
+</script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
