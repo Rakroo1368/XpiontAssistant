@@ -220,6 +220,44 @@ final class TaskAudienceService
     }
 
     /**
+     * Active users in units the actor is explicitly allowed to target as CC observers.
+     * Unlike actionable recipients, observers need not be descendants in the role tree.
+     */
+    public function eligibleObserverUsers(array $filters = []): array
+    {
+        $unitId = (int)($filters['unit_id'] ?? 0);
+        $roleIds = $this->normalizeIds($filters['role_ids'] ?? []);
+        $search = trim((string)($filters['search'] ?? ''));
+        $allowedUnitIds = array_map('intval', array_column($this->eligibleUnits(), 'id'));
+        if ($unitId <= 0 || !in_array($unitId, $allowedUnitIds, true)) {
+            throw new InvalidArgumentException('واحد انتخابی برای مطلعین خارج از محدوده مجاز شماست.');
+        }
+
+        $conditions = ['u.status = 1', 'u.deleted_at IS NULL', 'r.is_active = 1', 'r.unit_id = ?'];
+        $params = [$unitId];
+        if ($roleIds) {
+            $marks = implode(',', array_fill(0, count($roleIds), '?'));
+            $conditions[] = "r.id IN ({$marks})";
+            $params = array_merge($params, $roleIds);
+        }
+        if ($search !== '') {
+            $conditions[] = '(u.full_name LIKE ? OR r.role_name LIKE ?)';
+            $needle = '%' . $search . '%';
+            $params[] = $needle;
+            $params[] = $needle;
+        }
+
+        return fetch_all(
+            "SELECT u.id, u.full_name, u.role_id, r.role_name, r.role_slug, r.unit_id
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             WHERE " . implode(' AND ', $conditions) . "
+             ORDER BY r.role_name, u.full_name, u.id",
+            $params
+        ) ?: [];
+    }
+
+    /**
      * Validate and expand a submitted audience.
      *
      * Supported selection modes:
