@@ -38,7 +38,8 @@ $statusLabels = [
         <div class="card-header bg-white"><strong>جزئیات عملکرد تسک‌ها</strong></div>
         <div class="row g-2 p-3">
             <div class="col-md-8"><input type="search" class="form-control" id="taskReportSearch" placeholder="جست‌وجوی عنوان یا نوع تسک"></div>
-            <div class="col-md-4"><select class="form-select" id="taskReportStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+            <div class="col-md-3"><select class="form-select" id="taskReportStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+            <div class="col-md-3"><select class="form-select" id="taskReportKind"><option value="">همه انواع</option><option value="organizational">سازمانی</option><option value="personal_reminder">یادآوری شخصی</option><option value="branch_reminder">یادآوری هم‌شعبه‌ای</option></select></div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -49,7 +50,7 @@ $statusLabels = [
                 <?php else: ?>
                     <?php foreach ($tasks as $task): ?>
                     <?php $taskSearch = mb_strtolower(($task['title'] ?? '') . ' ' . ($kindLabels[$task['task_kind']] ?? $task['task_kind']), 'UTF-8'); ?>
-                    <tr class="taskReportRow" data-search="<?= task_report_h($taskSearch) ?>" data-status="<?= task_report_h($task['status']) ?>">
+                    <tr class="taskReportRow" data-search="<?= task_report_h($taskSearch) ?>" data-status="<?= task_report_h($task['status']) ?>" data-kind="<?= task_report_h($task['task_kind']) ?>">
                         <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_report_h($task['title']) ?></a></td>
                         <td><?= task_report_h($kindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_report_h($statusLabels[$task['status']] ?? $task['status']) ?></td>
@@ -78,6 +79,7 @@ $statusLabels = [
     const rows = Array.from(document.querySelectorAll('.taskReportRow'));
     const search = document.getElementById('taskReportSearch');
     const status = document.getElementById('taskReportStatus');
+    const kind = document.getElementById('taskReportKind');
     const info = document.getElementById('taskReportPageInfo');
     const prev = document.getElementById('taskReportPrev');
     const next = document.getElementById('taskReportNext');
@@ -85,7 +87,7 @@ $statusLabels = [
     const size = 10;
     function render() {
         const q = search.value.trim().toLocaleLowerCase('fa');
-        const filtered = rows.filter(row => (!q || row.dataset.search.includes(q)) && (!status.value || row.dataset.status === status.value));
+        const filtered = rows.filter(row => (!q || row.dataset.search.includes(q)) && (!status.value || row.dataset.status === status.value) && (!kind.value || row.dataset.kind === kind.value));
         const pages = Math.max(1, Math.ceil(filtered.length / size));
         page = Math.min(page, pages);
         const start = (page - 1) * size;
@@ -97,6 +99,7 @@ $statusLabels = [
     }
     search.addEventListener('input', () => { page = 1; render(); });
     status.addEventListener('change', () => { page = 1; render(); });
+    kind.addEventListener('change', () => { page = 1; render(); });
     prev.addEventListener('click', () => { page--; render(); });
     next.addEventListener('click', () => { page++; render(); });
     render();
