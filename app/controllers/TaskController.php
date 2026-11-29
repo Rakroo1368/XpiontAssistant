@@ -236,9 +236,7 @@ final class TaskController
             }
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
             $attachmentService = new WorkAttachmentService($this->db);
-            $taskAttachments = !empty($detail['read_only_observer'])
-                ? []
-                : $attachmentService->listForOwner('task', (int)$taskId);
+            $taskAttachments = $attachmentService->listForOwner('task', (int)$taskId);
             $responseAttachments = [];
             foreach ($detail['responses'] as $responseRow) {
                 $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
