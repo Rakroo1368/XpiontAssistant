@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/TaskAudienceService.php';
+require_once __DIR__ . '/TaskObserverService.php';
 
 /**
  * Transactional task creation and recipient fan-out.
@@ -16,6 +17,7 @@ final class TaskService
     private int $actorId;
     private TaskScopeService $scope;
     private TaskAudienceService $audiences;
+    private TaskObserverService $observers;
 
     public function __construct(mysqli $db, ?int $actorId = null)
     {
@@ -23,6 +25,7 @@ final class TaskService
         $this->scope = new TaskScopeService($db, $actorId);
         $this->actorId = $this->scope->actorId();
         $this->audiences = new TaskAudienceService($db, $this->actorId);
+        $this->observers = new TaskObserverService($db, $this->actorId);
     }
 
     /**
@@ -45,7 +48,7 @@ final class TaskService
         $description = trim((string)($input['description'] ?? ''));
         $priority = trim((string)($input['priority'] ?? 'normal'));
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
-        $hierarchyVisibility = 0;
+        $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
         $branchPolicy = trim((string)($input['branch_response_policy'] ?? 'any_member'));
 
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
@@ -195,6 +198,12 @@ final class TaskService
                     }
                 }
             }
+
+            $this->observers->syncForTask(
+                $taskId,
+                (bool)$hierarchyVisibility,
+                is_array($input['observers'] ?? null) ? $input['observers'] : []
+            );
 
             foreach (array_keys($notificationUsers) as $recipientUserId) {
                 $this->execute(
