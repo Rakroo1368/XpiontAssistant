@@ -220,7 +220,7 @@ $latest = $this->fetchOne(
                 );
             }
 
-            (new TaskObserverService($this->db, $this->actorId))->notifyTaskObservers(
+            $this->notifyTaskObservers(
                 $taskId,
                 'task_observer_response',
                 (string)$task['title'],
@@ -297,12 +297,11 @@ $latest = $this->fetchOne(
                     $recipientId,
                     $this->actorId,
                     json_encode($before, JSON_UNESCAPED_UNICODE),
-                    json_encode(['execution_status' => $status], JSON_UNESCAPED_UNICODE),
-                ]
+                    json_encode(['execution_status' => $status], JSON_UNESCAPED_UNICODE),                ]
             );
             
 
-            (new TaskObserverService($this->db, $this->actorId))->notifyTaskObservers(
+            $this->notifyTaskObservers(
                 $taskId,
                 'task_observer_status',
                 (string)$task['title'],
@@ -597,8 +596,7 @@ $latest = $this->fetchOne(
         try {
             $original = $this->fetchOne(
                 "SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
-                [$originalTaskId]
-            );
+                [$originalTaskId]            );
             if (!$original) throw new RuntimeException('تسک اصلی پیدا نشد.');
             if ((int)$original['creator_user_id'] !== $this->actorId) {
                 throw new RuntimeException('فقط ثبت‌کننده تسک اصلی می‌تواند تسک پیگیری بسازد.');
@@ -897,8 +895,7 @@ $latest = $this->fetchOne(
             unset($responseRow);
             $responseEvents = $this->fetchAll(
                 "SELECT re.response_id, e.id AS event_id, e.title, e.occurred_at
-                 FROM task_response_events re
-                 INNER JOIN events e ON e.id = re.event_id AND e.deleted_at IS NULL
+                 FROM task_response_events re                 INNER JOIN events e ON e.id = re.event_id AND e.deleted_at IS NULL
                  WHERE re.response_id IN ({$marks})
                  ORDER BY e.occurred_at DESC",
                 $responseIds
@@ -912,10 +909,6 @@ $latest = $this->fetchOne(
         }
 
         $isCreator = (int)$task['creator_user_id'] === $this->actorId;
-        $isObserver = !$isCreator && !$isRecipient && (bool)$this->fetchOne(
-            "SELECT id FROM task_observers WHERE task_id = ? AND observer_user_id = ? LIMIT 1",
-            [$taskId, $this->actorId]
-        );
         $observers = $isCreator ? $this->fetchAll(
             "SELECT observer_user_id, observer_type, observer_name_snapshot, observer_role_snapshot
              FROM task_observers WHERE task_id = ? ORDER BY observer_type, observer_name_snapshot",
