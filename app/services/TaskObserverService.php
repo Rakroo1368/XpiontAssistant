@@ -169,7 +169,7 @@ final class TaskObserverService
 
         $eligibleById = [];
         foreach ($unitIds as $unitId) {
-            $rows = $this->audience->eligibleUsers('organizational', [
+            $rows = $this->audience->eligibleObserverUsers([
                 'unit_id' => $unitId,
                 'role_ids' => $roleIds,
             ]);
@@ -190,7 +190,7 @@ final class TaskObserverService
             if (!isset($eligibleById[$userId])) {
                 $found = false;
                 foreach ($unitIds as $unitId) {
-                    $rows = $this->audience->eligibleUsers('organizational', ['unit_id' => $unitId]);
+                    $rows = $this->audience->eligibleObserverUsers(['unit_id' => $unitId]);
                     foreach ($rows as $row) {
                         if ((int)$row['id'] === $userId) {
                             $eligibleById[$userId] = $row;
