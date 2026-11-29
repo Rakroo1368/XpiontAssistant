@@ -864,7 +864,10 @@ foreach ($detail['recipients'] as $recipient) {
             regionSelect.addEventListener('change', () => refreshBranches());
             branchSelect.addEventListener('change', () => {
                 const selected = branchSelect.selectedOptions[0];
-                if (selected && selected.dataset.regionId) regionSelect.value = selected.dataset.regionId;
+                if (selected && selected.dataset.regionId) {
+                    regionSelect.value = selected.dataset.regionId;
+                    refreshBranches(branchSelect.value);
+                }
             });
             if (branchSelect.dataset.branchScoped === '1') {
                 regionSelect.addEventListener('change', () => {
