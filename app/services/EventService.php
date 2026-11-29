@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/TaskScopeService.php';
 require_once __DIR__ . '/TaskWorkflowService.php';
+require_once __DIR__ . '/TaskObserverService.php';
 
 final class EventService
 {
@@ -47,6 +48,7 @@ final class EventService
 
             $this->syncParticipants($eventId, $data['participant_user_ids']);
             $this->syncTasks($eventId, $data['task_ids']);
+            $this->notifyLinkedTaskObservers($data['task_ids'], $data['title']);
 
             foreach ($data['participant_user_ids'] as $userId) {
                 $this->execute(
@@ -610,6 +612,24 @@ final class EventService
                 "INSERT INTO event_participants (event_id, user_id, added_by) VALUES (?, ?, ?)",
                 'iii',
                 [$eventId, $userId, $this->actorId]
+            );
+        }
+    }
+
+    private function notifyLinkedTaskObservers(array $taskIds, string $eventTitle): void
+    {
+        $taskIds = array_values(array_unique(array_filter(array_map('intval', $taskIds), static fn($id) => $id > 0)));
+        if (!$taskIds) return;
+        $observerService = new TaskObserverService($this->db, $this->actorId);
+        foreach ($taskIds as $taskId) {
+            $task = $this->fetchOne("SELECT title FROM tasks WHERE id = ? AND deleted_at IS NULL", [$taskId]);
+            if (!$task) continue;
+            $observerService->notifyTaskObservers(
+                $taskId,
+                'task_observer_event',
+                (string)$task['title'],
+                'ایونت «' . mb_substr($eventTitle, 0, 160, 'UTF-8') . '» به این تسک متصل شد.',
+                [$this->actorId]
             );
         }
     }
