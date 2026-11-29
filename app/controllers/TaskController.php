@@ -258,6 +258,27 @@ final class TaskController
                 ]);
             }
 
+            if ($operation === 'eligible_observer_roles') {
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
+                $service = new TaskAudienceService($this->db);
+                json_response([
+                    'success' => true,
+                    'roles' => $service->eligibleObserverRoles((int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? '')),
+                ]);
+            }
+
+            if ($operation === 'eligible_observer_users') {
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
+                $service = new TaskAudienceService($this->db);
+                json_response([
+                    'success' => true,
+                    'users' => $service->eligibleObserverUsers([
+                        'unit_id' => (int)($_POST['unit_id'] ?? 0),
+                        'search' => (string)($_POST['search'] ?? ''),
+                    ]),
+                ]);
+            }
+
             if ($operation === 'eligible_branches') {
                 if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
