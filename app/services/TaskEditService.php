@@ -49,6 +49,9 @@ final class TaskEditService
                 [$taskId]
             );
             if (!$task) throw new RuntimeException('تسک موردنظر پیدا نشد.');
+            if (!array_key_exists('hierarchy_visibility', $input) || $input['hierarchy_visibility'] === null) {
+                $hierarchyVisibility = (int)($task['hierarchy_visibility'] ?? 0);
+            }
             if ((int)$task['creator_user_id'] !== $this->actorId) {
                 throw new RuntimeException('فقط ثبت‌کننده تسک می‌تواند آن را ویرایش کند.');
             }
@@ -311,19 +314,21 @@ final class TaskEditService
                 );
             }
 
-            $observerService = new TaskObserverService($this->db, $this->actorId);
-            $newObserverIds = $observerService->syncForTask(
-                $taskId,
-                (bool)$hierarchyVisibility,
-                is_array($input['observers'] ?? null) ? $input['observers'] : []
-            );
-            $observerService->notifyTaskObservers(
-                $taskId,
-                'task_observer_updated',
-                $title,
-                'تغییر مهمی در مشخصات این تسک ثبت شد.',
-                array_values(array_unique(array_merge($newObserverIds, [$this->actorId])))
-            );
+            if (is_array($input['observers'] ?? null)) {
+                $observerService = new TaskObserverService($this->db, $this->actorId);
+                $newObserverIds = $observerService->syncForTask(
+                    $taskId,
+                    (bool)$hierarchyVisibility,
+                    $input['observers']
+                );
+                $observerService->notifyTaskObservers(
+                    $taskId,
+                    'task_observer_updated',
+                    $title,
+                    'تغییر مهمی در مشخصات این تسک ثبت شد.',
+                    array_values(array_unique(array_merge($newObserverIds, [$this->actorId])))
+                );
+            }
 
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total FROM task_recipients
