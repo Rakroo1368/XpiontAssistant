@@ -71,12 +71,21 @@ foreach ($detail['recipients'] as $recipient) {
                 <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a>
             <?php endif; ?>
         </div>
+        <div class="row g-2 p-3">
+            <div class="col-md-6"><input class="form-control" type="search" id="taskDetailRecipientSearch" placeholder="جست‌وجوی مخاطب یا پاسخ‌دهنده"></div>
+            <div class="col-md-3"><select class="form-select" id="taskDetailRecipientResponseFilter"><option value="">همه وضعیت‌های پاسخ</option><option value="pending">پاسخ نداده</option><option value="responded">پاسخ داده</option><option value="not_required">بدون نیاز به پاسخ</option></select></div>
+            <div class="col-md-3"><select class="form-select" id="taskDetailRecipientExecutionFilter"><option value="">همه وضعیت‌های اجرا</option><option value="new">جدید</option><option value="tracking">در حال پیگیری</option><option value="in_progress">در حال انجام</option><option value="done">انجام‌شده</option></select></div>
+        </div>
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0 align-middle">
                 <thead><tr><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>زمان پاسخ</th></tr></thead>
                 <tbody>
                 <?php foreach ($detail['recipients'] as $recipient): ?>
-                    <tr>
+                    <?php $recipientSearch = mb_strtolower(($recipient['recipient_name_snapshot'] ?? '') . ' ' . ($recipient['response_user_name'] ?? ''), 'UTF-8'); ?>
+                    <tr class="taskDetailRecipientRow"
+                        data-search="<?= task_detail_h($recipientSearch) ?>"
+                        data-response="<?= task_detail_h($recipient['response_status']) ?>"
+                        data-execution="<?= task_detail_h($recipient['execution_status']) ?>">
                         <td><?= task_detail_h($recipient['recipient_name_snapshot'] ?: $recipient['recipient_branch_snapshot']) ?></td>
                         <td><?= $recipient['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
                         <td><?= empty($recipient['is_active']) ? 'از مخاطبان حذف شده' : ($recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده')) ?></td>
@@ -87,6 +96,13 @@ foreach ($detail['recipients'] as $recipient) {
                 <?php endforeach; ?>
                 </tbody>
             </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+            <small class="text-muted" id="taskDetailRecipientPageInfo"></small>
+            <div class="btn-group" dir="ltr">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="taskDetailRecipientPrev">قبلی</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="taskDetailRecipientNext">بعدی</button>
+            </div>
         </div>
     </div>
     <?php if ($detail['is_creator'] && !empty($detail['observers'])): ?>
@@ -551,6 +567,40 @@ foreach ($detail['recipients'] as $recipient) {
 
 <script>
 (() => {
+    const recipientRows = Array.from(document.querySelectorAll('.taskDetailRecipientRow'));
+    if (recipientRows.length) {
+        const search = document.getElementById('taskDetailRecipientSearch');
+        const responseFilter = document.getElementById('taskDetailRecipientResponseFilter');
+        const executionFilter = document.getElementById('taskDetailRecipientExecutionFilter');
+        const info = document.getElementById('taskDetailRecipientPageInfo');
+        const prev = document.getElementById('taskDetailRecipientPrev');
+        const next = document.getElementById('taskDetailRecipientNext');
+        let page = 1;
+        const size = 10;
+        function renderRecipientRows() {
+            const q = search.value.trim().toLocaleLowerCase('fa');
+            const filtered = recipientRows.filter(row =>
+                (!q || row.dataset.search.includes(q)) &&
+                (!responseFilter.value || row.dataset.response === responseFilter.value) &&
+                (!executionFilter.value || row.dataset.execution === executionFilter.value)
+            );
+            const pages = Math.max(1, Math.ceil(filtered.length / size));
+            page = Math.min(page, pages);
+            const start = (page - 1) * size;
+            const visible = new Set(filtered.slice(start, start + size));
+            recipientRows.forEach(row => row.classList.toggle('d-none', !visible.has(row)));
+            info.textContent = filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' مخاطب — صفحه ' + page + ' از ' + pages : 'مخاطبی پیدا نشد';
+            prev.disabled = page <= 1 || !filtered.length;
+            next.disabled = page >= pages || !filtered.length;
+        }
+        search.addEventListener('input', () => { page = 1; renderRecipientRows(); });
+        responseFilter.addEventListener('change', () => { page = 1; renderRecipientRows(); });
+        executionFilter.addEventListener('change', () => { page = 1; renderRecipientRows(); });
+        prev.addEventListener('click', () => { page--; renderRecipientRows(); });
+        next.addEventListener('click', () => { page++; renderRecipientRows(); });
+        renderRecipientRows();
+    }
+
     async function sendForm(form, operation, messageElement, confirmText) {
         if (confirmText && !window.confirm(confirmText)) return;
         const button = form.querySelector('button[type="submit"]');
