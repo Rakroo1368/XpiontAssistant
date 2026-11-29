@@ -257,6 +257,22 @@ final class TaskAudienceService
         ) ?: [];
     }
 
+    public function eligibleObserverRoles(int $unitId, string $search = ''): array
+    {
+        $users = $this->eligibleObserverUsers(['unit_id' => $unitId, 'search' => $search]);
+        $roles = [];
+        foreach ($users as $user) {
+            $id = (int)$user['role_id'];
+            $roles[$id] = [
+                'id' => $id,
+                'role_name' => (string)$user['role_name'],
+                'role_slug' => (string)$user['role_slug'],
+                'unit_id' => (int)$user['unit_id'],
+            ];
+        }
+        return array_values($roles);
+    }
+
     /**
      * Validate and expand a submitted audience.
      *
