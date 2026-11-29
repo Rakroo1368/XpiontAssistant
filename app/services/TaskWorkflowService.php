@@ -805,6 +805,13 @@ $latest = $this->fetchOne(
             'iis',
             [$responseId, $this->actorId, $comment]
         );
+        $this->notifyTaskObservers(
+            $taskId,
+            'task_observer_response_comment',
+            (string)$task['title'],
+            'توضیح جدیدی درباره پاسخ مخاطب ثبت شد.',
+            $this->actorId
+        );
     }
 
     public function assertCanCreateEventForResponse(int $taskId, int $responseId): void
