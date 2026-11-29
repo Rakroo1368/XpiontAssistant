@@ -242,7 +242,8 @@ final class TaskObserverService
     {
         if (!$recipientIds) return [];
         $users = $this->fetchAll(
-            "SELECT id FROM users WHERE status = 1 AND deleted_at IS NULL AND role_id IS NOT NULL"
+            "SELECT id FROM users WHERE status = 1 AND deleted_at IS NULL AND role_id IS NOT NULL",
+            []
         );
         $observers = [];
         foreach ($recipientIds as $recipientId) {
