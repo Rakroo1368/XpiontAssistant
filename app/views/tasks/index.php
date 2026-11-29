@@ -171,13 +171,19 @@ $statusLabels = [
     <?php
     $renderTaskTable = static function (array $rows, bool $created, bool $observer = false) use ($taskKindLabels, $statusLabels): void {
         ?>
+        <div class="taskListPanel">
+        <div class="row g-2 p-3">
+            <div class="col-md-8"><input type="search" class="form-control taskListSearch" placeholder="جست‌وجوی عنوان، ثبت‌کننده، اولویت یا نوع تسک"></div>
+            <div class="col-md-4"><select class="form-select taskListStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+        </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت</th><th><?= $created ? 'تعداد مخاطب' : ($observer ? 'نوع اطلاع' : 'وضعیت پاسخ شما') ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
                 <tbody>
                 <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($rows as $task): ?>
-                    <tr>
+                    <?php $taskSearch = mb_strtolower(($task['title'] ?? '') . ' ' . ($task['creator_name'] ?? '') . ' ' . ($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) . ' ' . ($task['priority'] ?? ''), 'UTF-8'); ?>
+                    <tr class="taskListRow" data-search="<?= task_h($taskSearch) ?>" data-status="<?= task_h($task['status']) ?>">
                         <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_h($task['title']) ?></a></td>
                         <td><?= task_h($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_h($task['creator_name']) ?></td>
@@ -197,6 +203,14 @@ $statusLabels = [
                 </tbody>
             </table>
         </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+            <small class="text-muted taskListPageInfo"></small>
+            <div class="btn-group" dir="ltr">
+                <button type="button" class="btn btn-outline-secondary btn-sm taskListPrev">قبلی</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm taskListNext">بعدی</button>
+            </div>
+        </div>
+        </div>
         <?php
     };
     ?>
@@ -213,6 +227,43 @@ $statusLabels = [
         <?php $renderTaskTable($observerTasks, false, true); ?>
     </section>
 </div>
+
+<script>
+(() => {
+    document.querySelectorAll('.taskListPanel').forEach(panel => {
+        const rows = Array.from(panel.querySelectorAll('.taskListRow'));
+        const search = panel.querySelector('.taskListSearch');
+        const status = panel.querySelector('.taskListStatus');
+        const info = panel.querySelector('.taskListPageInfo');
+        const prev = panel.querySelector('.taskListPrev');
+        const next = panel.querySelector('.taskListNext');
+        let page = 1;
+        const size = 10;
+        function renderList() {
+            const q = search.value.trim().toLocaleLowerCase('fa');
+            const filtered = rows.filter(row =>
+                (!q || row.dataset.search.includes(q)) &&
+                (!status.value || row.dataset.status === status.value)
+            );
+            const pages = Math.max(1, Math.ceil(filtered.length / size));
+            page = Math.min(page, pages);
+            const start = (page - 1) * size;
+            const visible = new Set(filtered.slice(start, start + size));
+            rows.forEach(row => row.classList.toggle('d-none', !visible.has(row)));
+            info.textContent = filtered.length
+                ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' مورد — صفحه ' + page + ' از ' + pages
+                : 'موردی پیدا نشد';
+            prev.disabled = page <= 1 || !filtered.length;
+            next.disabled = page >= pages || !filtered.length;
+        }
+        search.addEventListener('input', () => { page = 1; renderList(); });
+        status.addEventListener('change', () => { page = 1; renderList(); });
+        prev.addEventListener('click', () => { page--; renderList(); });
+        next.addEventListener('click', () => { page++; renderList(); });
+        renderList();
+    });
+})();
+</script>
 
 <?php if ($canCreate): ?>
 <script>
