@@ -61,8 +61,23 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
                                     <div class="mt-2"><strong>ایونت‌ها:</strong> <?php foreach ($response['events'] as $event): ?><a class="ms-2" href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['event_id'] ?>"><?= task_recipient_status_h($event['title']) ?></a><?php endforeach; ?></div>
                                 <?php endif; ?>
                                 <?php foreach (($response['comments'] ?? []) as $comment): ?>
-                                    <div class="border-top mt-2 pt-2"><strong><?= task_recipient_status_h($comment['author_name']) ?></strong><div><?= nl2br(task_recipient_status_h($comment['comment_text'])) ?></div></div>
+                                    <div class="border-top mt-2 pt-2">
+                                        <div class="d-flex justify-content-between flex-wrap gap-2">
+                                            <strong><?= task_recipient_status_h($comment['author_name']) ?></strong>
+                                            <small class="text-muted"><?= !empty($comment['created_at']) && function_exists('jdate') ? task_recipient_status_h(jdate('Y/m/d H:i', strtotime($comment['created_at']))) : task_recipient_status_h($comment['created_at'] ?? '') ?></small>
+                                        </div>
+                                        <div style="white-space:pre-wrap"><?= task_recipient_status_h($comment['comment_text']) ?></div>
+                                    </div>
                                 <?php endforeach; ?>
+                                <form class="recipientStatusCommentForm border-top mt-3 pt-3">
+                                    <input type="hidden" name="_csrf_token" value="<?= task_recipient_status_h($csrf) ?>">
+                                    <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                                    <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
+                                    <label class="form-label"><?= ($response['response_kind'] ?? 'report') === 'question' ? 'پاسخ ثبت‌کننده به سؤال مخاطب' : 'پاسخ / توضیح ثبت‌کننده درباره این گزارش' ?></label>
+                                    <textarea class="form-control mb-2" name="comment_text" rows="2" maxlength="5000" required placeholder="پاسخ یا توضیح خود را بنویسید..."></textarea>
+                                    <button class="btn btn-sm btn-primary" type="submit">ثبت پاسخ</button>
+                                    <span class="text-muted ms-2 recipientStatusCommentMessage" role="status"></span>
+                                </form>
                             </div>
                         <?php endforeach; ?>
                         </div>
@@ -119,6 +134,34 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     execution.addEventListener('change', () => { currentPage = 1; render(); });
     prev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
     next.addEventListener('click', () => { currentPage++; render(); });
+    document.querySelectorAll('.recipientStatusCommentForm').forEach(form => {
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            const message = form.querySelector('.recipientStatusCommentMessage');
+            const body = new FormData(form);
+            body.append('operation', 'add_response_comment');
+            button.disabled = true;
+            message.textContent = 'در حال ثبت پاسخ...';
+            try {
+                const response = await fetch('/tasks/ajax-handler', {
+                    method: 'POST',
+                    body,
+                    credentials: 'same-origin'
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'ثبت پاسخ انجام نشد.');
+                }
+                message.textContent = result.message || 'پاسخ ثبت شد.';
+                window.location.reload();
+            } catch (error) {
+                message.textContent = error.message || 'خطا در ثبت پاسخ.';
+                button.disabled = false;
+            }
+        });
+    });
+
     render();
 })();
 </script>
