@@ -1,17 +1,16 @@
 <?php
 require_once BASE_PATH . '/app/views/includes/header.php';
 
-<style>
-    jdp-container {
-        z-index: 1060 !important;
-    }
-</style>
-
 function event_h($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 ?>
+<style>
+    jdp-container {
+        z-index: 1060 !important;
+    }
+</style>
 <div class="container-fluid py-4" dir="rtl">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
