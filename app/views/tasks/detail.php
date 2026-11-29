@@ -850,6 +850,7 @@ foreach ($detail['recipients'] as $recipient) {
         const regionSelect = form.querySelector('.responseEventRegion');
         const branchSelect = form.querySelector('.responseEventBranch');
         if (regionSelect && branchSelect) {
+            if (branchSelect.dataset.branchScoped === '1') branchSelect.required = true;
             const allBranchOptions = Array.from(branchSelect.options).slice(1).map(option => option.cloneNode(true));
             const refreshBranches = (selectedBranchId = '') => {
                 const regionId = regionSelect.value;
