@@ -419,7 +419,16 @@ $statusLabels = [
     observerUnits.addEventListener('change', loadObserverOptions);
     observerSearch.addEventListener('input', filterObserverOptions);
 
-    kind.addEventListener('change', loadAudience);
+    kind.addEventListener('change', async () => {
+        await loadAudience();
+        if (kind.value === 'organizational') {
+            await loadObserverOptions();
+        } else {
+            observerUnits.selectedIndex = -1;
+            observerRoles.innerHTML = '';
+            observerUsers.innerHTML = '';
+        }
+    });
     targetUnit.addEventListener('change', loadAudience);
     searchInput.addEventListener('input', filterAudienceOptions);
     mode.addEventListener('change', loadAudience);
