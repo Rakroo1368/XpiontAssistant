@@ -311,10 +311,18 @@ final class TaskEditService
                 );
             }
 
-            (new TaskObserverService($this->db, $this->actorId))->syncForTask(
+            $observerService = new TaskObserverService($this->db, $this->actorId);
+            $newObserverIds = $observerService->syncForTask(
                 $taskId,
                 (bool)$hierarchyVisibility,
                 is_array($input['observers'] ?? null) ? $input['observers'] : []
+            );
+            $observerService->notifyTaskObservers(
+                $taskId,
+                'task_observer_updated',
+                $title,
+                'تغییر مهمی در مشخصات این تسک ثبت شد.',
+                array_values(array_unique(array_merge($newObserverIds, [$this->actorId])))
             );
 
             $pending = $this->fetchOne(
