@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/TaskAudienceService.php';
+require_once __DIR__ . '/TaskObserverService.php';
 
 final class TaskEditService
 {
@@ -28,7 +29,7 @@ final class TaskEditService
         $description = trim((string)($input['description'] ?? ''));
         $priority = (string)($input['priority'] ?? 'normal');
         $dueAt = $this->normalizeDateTime($input['due_at'] ?? null);
-        $hierarchyVisibility = 0;
+        $hierarchyVisibility = !empty($input['hierarchy_visibility']) ? 1 : 0;
         $branchPolicy = 'any_member';
         $popupEnabled = !empty($input['popup_enabled']) ? 1 : 0;
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
@@ -309,6 +310,12 @@ final class TaskEditService
                     [$userId, $taskId, $title]
                 );
             }
+
+            (new TaskObserverService($this->db, $this->actorId))->syncForTask(
+                $taskId,
+                (bool)$hierarchyVisibility,
+                is_array($input['observers'] ?? null) ? $input['observers'] : []
+            );
 
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total FROM task_recipients
