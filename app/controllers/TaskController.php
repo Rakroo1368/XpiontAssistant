@@ -81,6 +81,19 @@ final class TaskController
         unset($visibleTask);
         $createdTasks = array_values(array_filter($tasks, static fn($row) => (int)$row['creator_user_id'] === $userId));
         $receivedTasks = array_values(array_filter($tasks, static fn($row) => (int)$row['creator_user_id'] !== $userId));
+        $observerTasks = fetch_all(
+            "SELECT t.id, t.task_kind, t.delivery_type, t.title, t.priority,
+                    t.due_at, t.status, t.created_at, t.creator_user_id,
+                    creator.full_name AS creator_name, tob.observer_type
+             FROM task_observers tob
+             INNER JOIN tasks t ON t.id = tob.task_id AND t.deleted_at IS NULL
+             INNER JOIN users creator ON creator.id = t.creator_user_id
+             WHERE tob.observer_user_id = ?
+             ORDER BY CASE WHEN t.status IN ('active','awaiting_review') THEN 0 ELSE 1 END,
+                      COALESCE(t.due_at, t.created_at) ASC, t.id DESC
+             LIMIT 300",
+            [$userId]
+        ) ?: [];
 
         $canCreate = can('create_tasks');
         $csrf = csrf_token();
@@ -170,12 +183,21 @@ final class TaskController
             $editAudienceUsers = [];
             $editAudienceBranches = [];
             $editAudienceUnits = [];
+            $editObserverUnits = [];
+            $editObserverUsers = [];
             $currentTargetUnitId = (int)($detail['task']['target_unit_id'] ?? $detail['task']['creator_unit_id'] ?? 0);
             $currentUserIds = [];
             $currentBranchIds = [];
             if (!empty($detail['can_edit'])) {
                 $audienceService = new TaskAudienceService($this->db);
                 $editAudienceUnits = $audienceService->eligibleUnits();
+                $editObserverUnits = $editAudienceUnits;
+                foreach ($editObserverUnits as $observerUnit) {
+                    foreach ($audienceService->eligibleObserverUsers(['unit_id' => (int)$observerUnit['id']]) as $observerUser) {
+                        $editObserverUsers[(int)$observerUser['id']] = $observerUser;
+                    }
+                }
+                $editObserverUsers = array_values($editObserverUsers);
                 $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind'], ['unit_id' => $currentTargetUnitId]);
                 $editAudienceBranches = $detail['task']['task_kind'] === 'organizational'
                     ? $audienceService->eligibleBranches($currentTargetUnitId)
