@@ -94,6 +94,7 @@ foreach ($detail['recipients'] as $recipient) {
         $editMode = $task['task_kind'] === 'branch_reminder' || $task['task_kind'] === 'personal_reminder'
             ? 'reminders'
             : ($hasBranchAudience ? 'branches' : 'individuals');
+        $selectedObserverIds = array_map('intval', array_column($detail['observers'] ?? [], 'observer_user_id'));
     ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>ویرایش تسک و مخاطبان</strong></div>
@@ -124,6 +125,46 @@ foreach ($detail['recipients'] as $recipient) {
                         <label class="form-label" for="editTaskDescription">شرح</label>
                         <textarea class="form-control" id="editTaskDescription" name="description" rows="3"><?= task_detail_h($task['description'] ?? '') ?></textarea>
                     </div>
+                    <?php if ($task['task_kind'] === 'organizational'): ?>
+                    <div class="col-md-4">
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox" value="1" id="editHierarchyVisibility" name="hierarchy_visibility" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="editHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="border rounded p-3">
+                            <h6>مطلعین (CC)</h6>
+                            <p class="text-muted small">اعضای سمت‌های انتخاب‌شده در لحظه ذخیره ثابت می‌شوند. مطلعین فقط امکان مشاهده جزئیات و روند تسک را دارند.</p>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">واحدهای مجاز</label>
+                                    <select class="form-select" name="observers[unit_ids][]" multiple size="5">
+                                        <?php foreach ($editObserverUnits as $unit): ?>
+                                            <option value="<?= (int)$unit['id'] ?>" selected><?= task_detail_h($unit['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">افزودن بر اساس سمت</label>
+                                    <select class="form-select" name="observers[role_ids][]" multiple size="5">
+                                        <?php foreach ($editObserverRoles as $role): ?>
+                                            <option value="<?= (int)$role['id'] ?>"><?= task_detail_h($role['role_name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">مطلعین فعلی / انتخاب افراد</label>
+                                    <select class="form-select" name="observers[user_ids][]" multiple size="5">
+                                        <?php foreach ($editObserverUsers as $person): ?>
+                                            <option value="<?= (int)$person['id'] ?>" <?= in_array((int)$person['id'], $selectedObserverIds, true) ? 'selected' : '' ?>><?= task_detail_h($person['full_name']) ?> — <?= task_detail_h($person['role_name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
                     <?php if ($task['task_kind'] === 'organizational' && !$detail['snapshot']): ?>
                     <div class="col-md-4">
                         <label class="form-label" for="editTargetUnit">واحد مقصد</label>
@@ -303,9 +344,9 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
-    <?php if ($detail['responses']): ?>
+    <?php if ($detail['responses'] && (!$detail['is_creator'] || !empty($detail['is_observer']))): ?>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong>سوابق پاسخ</strong></div>
+        <div class="card-header bg-white"><strong><?= !empty($detail['is_observer']) ? 'پاسخ‌ها و ایونت‌های مخاطبان' : 'پاسخ‌ها و ایونت‌های ثبت‌شده توسط شما' ?></strong></div>
         <div class="card-body">
             <?php foreach ($detail['responses'] as $response): ?>
                 <div class="border-bottom pb-3 mb-3">
