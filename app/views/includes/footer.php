@@ -58,7 +58,7 @@
 <script>
     // Initialize the Jalali date/time picker after page controls have been rendered.
     if (window.jalaliDatepicker && typeof window.jalaliDatepicker.startWatch === 'function') {
-        window.jalaliDatepicker.startWatch({ time: true, persianDigits: false });
+        window.jalaliDatepicker.startWatch({ time: true, persianDigits: false, targetValueInput: 'attr', targetValueType: 'attr' });
     }
 </script>
 
