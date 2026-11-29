@@ -66,7 +66,7 @@ final class TaskObserverService
         }
         $recipientIds = array_values(array_unique(array_filter($recipientIds)));
 
-        $selected = $this->resolveSelectedObservers($selection);
+        $selected = $this->resolveSelectedObservers($selection, $taskId);
         $hierarchical = $hierarchyEnabled ? $this->resolveHierarchicalObservers($recipientIds) : [];
         $recipientSet = array_fill_keys($recipientIds, true);
         $desired = [];
@@ -162,7 +162,7 @@ final class TaskObserverService
         $this->execute($sql, $params);
     }
 
-    private function resolveSelectedObservers(array $selection): array
+    private function resolveSelectedObservers(array $selection, int $taskId): array
     {
         $userIds = $this->normalizeIds($selection['user_ids'] ?? []);
         $roleIds = $this->normalizeIds($selection['role_ids'] ?? []);
@@ -207,6 +207,23 @@ final class TaskObserverService
                     }
                 }
                 if (!$found) {
+                    $existing = $this->fetchOne(
+                        "SELECT observer_name_snapshot, observer_role_snapshot
+                         FROM task_observers
+                         WHERE task_id = ? AND observer_user_id = ? LIMIT 1",
+                        [$taskId, $userId]
+                    );
+                    if ($existing) {
+                        $eligibleById[$userId] = [
+                            'id' => $userId,
+                            'full_name' => (string)$existing['observer_name_snapshot'],
+                            'role_name' => (string)$existing['observer_role_snapshot'],
+                            'role_id' => 0,
+                        ];
+                        $found = true;
+                    }
+                }
+                if (!$found) {
                     throw new InvalidArgumentException('یک یا چند فرد انتخاب‌شده برای مطلع خارج از محدوده مجاز شماست.');
                 }
             }
@@ -214,7 +231,7 @@ final class TaskObserverService
 
         $selected = [];
         foreach ($eligibleById as $id => $row) {
-            if (($roleIds && in_array((int)$row['role_id'], $roleIds, true)) || in_array($id, $userIds, true)) {
+            if ($id !== $this->actorId && (($roleIds && in_array((int)$row['role_id'], $roleIds, true)) || in_array($id, $userIds, true))) {
                 $selected[$id] = ['name' => (string)$row['full_name'], 'role' => (string)$row['role_name']];
             }
         }
