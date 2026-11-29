@@ -174,7 +174,8 @@ $statusLabels = [
         <div class="taskListPanel">
         <div class="row g-2 p-3">
             <div class="col-md-8"><input type="search" class="form-control taskListSearch" placeholder="جست‌وجوی عنوان، ثبت‌کننده، اولویت یا نوع تسک"></div>
-            <div class="col-md-4"><select class="form-select taskListStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+            <div class="col-md-3"><select class="form-select taskListStatus"><option value="">همه وضعیت‌ها</option><option value="active">در جریان</option><option value="awaiting_review">در انتظار بررسی</option><option value="closed">بسته‌شده</option><option value="cancelled">لغوشده</option></select></div>
+            <div class="col-md-3"><select class="form-select taskListPriority"><option value="">همه اولویت‌ها</option><option value="normal">عادی</option><option value="important">مهم</option><option value="urgent">فوری</option></select></div>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -183,7 +184,7 @@ $statusLabels = [
                 <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($rows as $task): ?>
                     <?php $taskSearch = mb_strtolower(($task['title'] ?? '') . ' ' . ($task['creator_name'] ?? '') . ' ' . ($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) . ' ' . ($task['priority'] ?? ''), 'UTF-8'); ?>
-                    <tr class="taskListRow" data-search="<?= task_h($taskSearch) ?>" data-status="<?= task_h($task['status']) ?>">
+                    <tr class="taskListRow" data-search="<?= task_h($taskSearch) ?>" data-status="<?= task_h($task['status']) ?>" data-priority="<?= task_h($task['priority']) ?>">
                         <td><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$task['id'] ?>"><?= task_h($task['title']) ?></a></td>
                         <td><?= task_h($taskKindLabels[$task['task_kind']] ?? $task['task_kind']) ?></td>
                         <td><?= task_h($task['creator_name']) ?></td>
@@ -234,6 +235,7 @@ $statusLabels = [
         const rows = Array.from(panel.querySelectorAll('.taskListRow'));
         const search = panel.querySelector('.taskListSearch');
         const status = panel.querySelector('.taskListStatus');
+        const priority = panel.querySelector('.taskListPriority');
         const info = panel.querySelector('.taskListPageInfo');
         const prev = panel.querySelector('.taskListPrev');
         const next = panel.querySelector('.taskListNext');
@@ -243,7 +245,8 @@ $statusLabels = [
             const q = search.value.trim().toLocaleLowerCase('fa');
             const filtered = rows.filter(row =>
                 (!q || row.dataset.search.includes(q)) &&
-                (!status.value || row.dataset.status === status.value)
+                (!status.value || row.dataset.status === status.value) &&
+                (!priority.value || row.dataset.priority === priority.value)
             );
             const pages = Math.max(1, Math.ceil(filtered.length / size));
             page = Math.min(page, pages);
@@ -258,6 +261,7 @@ $statusLabels = [
         }
         search.addEventListener('input', () => { page = 1; renderList(); });
         status.addEventListener('change', () => { page = 1; renderList(); });
+        priority.addEventListener('change', () => { page = 1; renderList(); });
         prev.addEventListener('click', () => { page--; renderList(); });
         next.addEventListener('click', () => { page++; renderList(); });
         renderList();
