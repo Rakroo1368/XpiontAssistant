@@ -109,6 +109,9 @@ function event_h($value): string
 
     <section class="card shadow-sm">
         <div class="card-header bg-white"><strong>فهرست ایونت‌های قابل مشاهده</strong></div>
+        <div class="p-3">
+            <input class="form-control" type="search" id="eventListSearch" placeholder="جست‌وجوی عنوان، نوع فعالیت، محل یا ثبت‌کننده">
+        </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead><tr><th>عنوان</th><th>نوع</th><th>تاریخ وقوع</th><th>محل</th><th>ثبت‌کننده</th></tr></thead>
@@ -117,7 +120,8 @@ function event_h($value): string
                     <tr><td colspan="5" class="text-center text-muted py-4">ایونتی برای نمایش وجود ندارد.</td></tr>
                 <?php else: ?>
                     <?php foreach ($events as $event): ?>
-                    <tr>
+                    <?php $eventSearch = mb_strtolower(($event['title'] ?? '') . ' ' . ($event['event_type'] ?? '') . ' ' . ($event['branch_name'] ?? '') . ' ' . ($event['region_name'] ?? '') . ' ' . ($event['location_text'] ?? '') . ' ' . ($event['creator_name'] ?? ''), 'UTF-8'); ?>
+                    <tr class="eventListRow" data-search="<?= event_h($eventSearch) ?>">
                         <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
                         <td><?= event_h($event['event_type'] ?: '—') ?></td>
                         <td><?= event_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $event['occurred_at']) ?></td>
@@ -129,8 +133,43 @@ function event_h($value): string
                 </tbody>
             </table>
         </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-3">
+            <small class="text-muted" id="eventListPageInfo"></small>
+            <div class="btn-group" dir="ltr">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="eventListPrev">قبلی</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="eventListNext">بعدی</button>
+            </div>
+        </div>
     </section>
 </div>
+
+<script>
+(() => {
+    const rows = Array.from(document.querySelectorAll('.eventListRow'));
+    const search = document.getElementById('eventListSearch');
+    const info = document.getElementById('eventListPageInfo');
+    const prev = document.getElementById('eventListPrev');
+    const next = document.getElementById('eventListNext');
+    const size = 10;
+    let page = 1;
+    function render() {
+        const q = search.value.trim().toLocaleLowerCase('fa');
+        const filtered = rows.filter(row => !q || row.dataset.search.includes(q));
+        const pages = Math.max(1, Math.ceil(filtered.length / size));
+        page = Math.min(page, pages);
+        const start = (page - 1) * size;
+        const visible = new Set(filtered.slice(start, start + size));
+        rows.forEach(row => row.classList.toggle('d-none', !visible.has(row)));
+        info.textContent = filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' ایونت — صفحه ' + page + ' از ' + pages : 'ایونتی پیدا نشد';
+        prev.disabled = page <= 1 || !filtered.length;
+        next.disabled = page >= pages || !filtered.length;
+    }
+    search.addEventListener('input', () => { page = 1; render(); });
+    prev.addEventListener('click', () => { page--; render(); });
+    next.addEventListener('click', () => { page++; render(); });
+    render();
+})();
+</script>
 
 <?php if ($canCreate): ?>
 <script>
