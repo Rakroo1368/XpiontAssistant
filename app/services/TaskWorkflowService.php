@@ -839,14 +839,6 @@ $latest = $this->fetchOne(
             'ii',
             [$responseId, $eventId]
         );
-        $task = $this->fetchOne("SELECT title FROM tasks WHERE id = ?", [$taskId]);
-        $this->notifyTaskObservers(
-            $taskId,
-            'task_observer_event',
-            (string)($task['title'] ?? 'تسک'),
-            'یک ایونت جدید به پاسخ مخاطب متصل شد.',
-            $this->actorId
-        );
     }
 
     private function notifyTaskObservers(int $taskId, string $type, string $title, string $message, int $excludeUserId = 0): void
