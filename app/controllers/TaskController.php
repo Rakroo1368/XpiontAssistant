@@ -342,7 +342,6 @@ final class TaskController
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
                     'observers' => is_array($_POST['observers'] ?? null) ? $_POST['observers'] : [],
-                    'observers' => is_array($_POST['observers'] ?? null) ? $_POST['observers'] : [],
                 ]);
                 json_response(['success' => true, 'task_id' => $taskId, 'message' => 'تسک با موفقیت ثبت شد.']);
             }
@@ -431,6 +430,7 @@ final class TaskController
                     'branch_response_policy' => 'any_member',
                     'popup_enabled' => $_POST['popup_enabled'] ?? 0,
                     'audience' => is_array($_POST['audience'] ?? null) ? $_POST['audience'] : [],
+                    'observers' => is_array($_POST['observers'] ?? null) ? $_POST['observers'] : [],
                 ]);
                 json_response(['success' => true, 'message' => 'تسک و مخاطبان آن به‌روزرسانی شدند.']);
             }
