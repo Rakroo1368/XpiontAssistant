@@ -56,6 +56,13 @@
 
 
 <script>
+    // Initialize the Jalali date/time picker after page controls have been rendered.
+    if (window.jalaliDatepicker && typeof window.jalaliDatepicker.startWatch === 'function') {
+        window.jalaliDatepicker.startWatch({ time: true, persianDigits: false });
+    }
+</script>
+
+<script>
     (function() {
         // گرفتن URL جاری
         var url = window.location.href;
