@@ -833,7 +833,7 @@ $latest = $this->fetchOne(
             $type,
             $title,
             $message,
-            $excludeUserId
+            $excludeUserId > 0 ? [$excludeUserId] : []
         );
     }
 
