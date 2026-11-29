@@ -213,8 +213,10 @@ final class TaskController
                 }
                 $editObserverUsers = array_values($editObserverUsers);
                 foreach ($editObserverUsers as $observerUser) {
-                    $editObserverRoles[(int)$observerUser['role_id']] = [
-                        'id' => (int)$observerUser['role_id'],
+                    $observerRoleId = (int)($observerUser['role_id'] ?? 0);
+                    if ($observerRoleId <= 0) continue;
+                    $editObserverRoles[$observerRoleId] = [
+                        'id' => $observerRoleId,
                         'role_name' => (string)$observerUser['role_name'],
                     ];
                 }
