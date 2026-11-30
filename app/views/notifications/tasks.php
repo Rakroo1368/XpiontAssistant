@@ -33,8 +33,8 @@ function notification_h($value): string
             <?php $targetUrl = $notification['task_id'] ? BASE_URL . 'tasks/detail?id=' . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
             <article class="card notificationCard" data-search="<?= notification_h(mb_strtolower($notification['title'].' '.$notification['message'].' '.$relatedTitle, 'UTF-8')) ?>">
                 <div class="card-body d-flex justify-content-between gap-3">
-                    <div><strong><?= notification_h($notification['title']) ?></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
-                        <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>
+                    <div><strong><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($notification['title']) ?></a></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
+                        <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>
                         <small class="text-muted"><?= function_exists('jdate') ? notification_h(jdate('Y/m/d H:i', strtotime($notification['scheduled_at']))) : notification_h($notification['scheduled_at']) ?></small>
                     </div>
                     <button class="btn btn-sm btn-outline-secondary markNotificationRead" type="button" data-id="<?= (int)$notification['id'] ?>">خواندم</button>
@@ -50,7 +50,7 @@ function notification_h($value): string
             <?php $targetUrl = $notification['task_id'] ? BASE_URL . 'tasks/detail?id=' . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
             <article class="card notificationCard" data-search="<?= notification_h(mb_strtolower($notification['title'].' '.$notification['message'].' '.$relatedTitle, 'UTF-8')) ?>">
                 <div class="card-body"><strong><?= notification_h($notification['title']) ?></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
-                    <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>
+                    <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>
                     <small class="text-muted"><?= function_exists('jdate') ? notification_h(jdate('Y/m/d H:i', strtotime($notification['scheduled_at']))) : notification_h($notification['scheduled_at']) ?></small>
                 </div>
             </article>
@@ -109,6 +109,19 @@ function notification_h($value): string
     if (taskSearch) taskSearch.addEventListener('input', () => {
         const q = taskSearch.value.trim().toLocaleLowerCase('fa');
         document.querySelectorAll('.recipientTaskCard').forEach(card => card.classList.toggle('d-none', !!q && !card.dataset.search.includes(q)));
+    });
+
+    document.querySelectorAll('.notificationOpen').forEach(link => {
+        link.addEventListener('click', async event => {
+            event.preventDefault();
+            const target = event.currentTarget.href;
+            try {
+                await post('mark_read', event.currentTarget.dataset.notificationId);
+                window.location.href = target;
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        });
     });
 
     document.querySelectorAll('.markNotificationRead').forEach(button => {
