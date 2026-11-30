@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-29 10:16:25
+-- Generated: 2026-11-30 13:29:36
 -- No data rows are exported.
 
 
@@ -903,7 +903,7 @@ CREATE TABLE `events` (
   CONSTRAINT `fk_events_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_unit` FOREIGN KEY (`unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -959,7 +959,7 @@ CREATE TABLE `event_history` (
   KEY `idx_event_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_event_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_event_history_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1130,7 +1130,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1425 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1441 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2423,7 +2423,7 @@ CREATE TABLE `tasks` (
   CONSTRAINT `fk_tasks_creator_unit` FOREIGN KEY (`creator_unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tasks_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tasks_target_unit` FOREIGN KEY (`target_unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2534,7 +2534,7 @@ CREATE TABLE `task_history` (
   KEY `idx_task_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_task_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_history_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2586,7 +2586,7 @@ CREATE TABLE `task_notifications` (
   CONSTRAINT `fk_task_notifications_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_notifications_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_notification_parent` CHECK (`task_id` is not null or `event_id` is not null)
-) ENGINE=InnoDB AUTO_INCREMENT=160 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=382 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2638,7 +2638,7 @@ CREATE TABLE `task_observers` (
   KEY `idx_task_observers_task_type` (`task_id`,`observer_type`),
   CONSTRAINT `fk_task_observers_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_observers_user` FOREIGN KEY (`observer_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2703,7 +2703,7 @@ CREATE TABLE `task_recipients` (
   CONSTRAINT `fk_task_recipients_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_recipients_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_recipient_target` CHECK (`recipient_type` = 'individual' and `recipient_user_id` is not null and `recipient_branch_id` is null or `recipient_type` = 'branch' and `recipient_branch_id` is not null and `recipient_user_id` is null)
-) ENGINE=InnoDB AUTO_INCREMENT=129 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=309 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2719,6 +2719,8 @@ CREATE TABLE `task_recipients` (
 -- response_user_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- first_responded_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- completed_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- activity_version | bigint(20) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- creator_read_version | bigint(20) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
 -- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
 -- removed_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- removed_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
@@ -2772,7 +2774,7 @@ CREATE TABLE `task_recipient_history` (
   KEY `idx_task_recipient_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_task_recipient_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_recipient_history_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=177 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2816,7 +2818,7 @@ CREATE TABLE `task_responses` (
   CONSTRAINT `fk_task_responses_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_submitter` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_supersedes` FOREIGN KEY (`supersedes_response_id`) REFERENCES `task_responses` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2857,7 +2859,7 @@ CREATE TABLE `task_response_comments` (
   KEY `fk_task_response_comments_author` (`author_user_id`),
   CONSTRAINT `fk_task_response_comments_author` FOREIGN KEY (`author_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_response_comments_response` FOREIGN KEY (`response_id`) REFERENCES `task_responses` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3368,7 +3370,7 @@ CREATE TABLE `work_attachments` (
   KEY `fk_work_attachments_deleted_by` (`deleted_by`),
   CONSTRAINT `fk_work_attachments_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_work_attachments_uploader` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
