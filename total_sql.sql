@@ -2681,6 +2681,8 @@ CREATE TABLE `task_recipients` (
   `response_user_id` int(11) DEFAULT NULL,
   `first_responded_at` datetime DEFAULT NULL,
   `completed_at` datetime DEFAULT NULL,
+  `activity_version` bigint(20) unsigned NOT NULL DEFAULT 0,
+  `creator_read_version` bigint(20) unsigned NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `removed_at` datetime DEFAULT NULL,
   `removed_by` int(11) DEFAULT NULL,
