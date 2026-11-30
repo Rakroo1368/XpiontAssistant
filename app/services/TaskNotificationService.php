@@ -22,6 +22,11 @@ final class TaskNotificationService
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
                AND (
                 n.task_id IS NULL
+                 OR EXISTS (
+                    SELECT 1 FROM tasks nt
+                    WHERE nt.id = n.task_id AND nt.creator_user_id = n.recipient_user_id
+                      AND nt.deleted_at IS NULL
+                 )
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
                  OR EXISTS (
                     SELECT 1 FROM task_recipients tr
@@ -63,6 +68,11 @@ final class TaskNotificationService
              WHERE n.recipient_user_id = ? AND n.status <> 'cancelled'
                AND (
                     n.task_id IS NULL
+                 OR EXISTS (
+                    SELECT 1 FROM tasks nt
+                    WHERE nt.id = n.task_id AND nt.creator_user_id = n.recipient_user_id
+                      AND nt.deleted_at IS NULL
+                 )
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
                  OR EXISTS (
                         SELECT 1
@@ -179,6 +189,11 @@ final class TaskNotificationService
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
                AND (
                 n.task_id IS NULL
+                 OR EXISTS (
+                    SELECT 1 FROM tasks nt
+                    WHERE nt.id = n.task_id AND nt.creator_user_id = n.recipient_user_id
+                      AND nt.deleted_at IS NULL
+                 )
                  OR EXISTS (SELECT 1 FROM task_observers tob WHERE tob.task_id = n.task_id AND tob.observer_user_id = n.recipient_user_id)
                  OR EXISTS (
                     SELECT 1 FROM task_recipients tr
