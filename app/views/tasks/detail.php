@@ -710,9 +710,9 @@ foreach ($detail['recipients'] as $recipient) {
         const size = 10;
         function renderResponses() {
             const q = search.value.trim().toLocaleLowerCase('fa');
+            const hasRecipientPicker = recipientRows.length > 0;
             const filtered = responseCards.filter(card =>
-                selectedRecipientId !== '' &&
-                card.dataset.recipientId === selectedRecipientId &&
+                (!hasRecipientPicker || (selectedRecipientId !== '' && card.dataset.recipientId === selectedRecipientId)) &&
                 (!q || card.dataset.search.includes(q)) &&
                 (!kind.value || card.dataset.kind === kind.value)
             );
@@ -721,7 +721,9 @@ foreach ($detail['recipients'] as $recipient) {
             const start = (page - 1) * size;
             const visible = new Set(filtered.slice(start, start + size));
             responseCards.forEach(card => card.classList.toggle('d-none', !visible.has(card)));
-            info.textContent = selectedRecipientId === '' ? 'برای نمایش پاسخ‌ها یک مخاطب را انتخاب کنید.' : (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'برای این مخاطب پاسخی ثبت نشده است');
+            info.textContent = !hasRecipientPicker
+                ? (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ و گفت‌وگوی شما' : 'هنوز پاسخی برای این تسک ثبت نکرده‌اید.')
+                : (selectedRecipientId === '' ? 'برای نمایش پاسخ‌ها یک مخاطب را انتخاب کنید.' : (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'برای این مخاطب پاسخی ثبت نشده است'));
             prev.disabled = page <= 1 || !filtered.length;
             next.disabled = page >= pages || !filtered.length;
         }
