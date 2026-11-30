@@ -851,11 +851,26 @@ $latest = $this->fetchOne(
         $this->assertCanCreateEventForResponse($taskId, $responseId);
         $event = $this->fetchOne("SELECT id FROM events WHERE id = ? AND creator_user_id = ? AND deleted_at IS NULL", [$eventId, $this->actorId]);
         if (!$event) throw new RuntimeException('ایونت معتبر یا متعلق به شما نیست.');
-        $this->execute(
-            "INSERT IGNORE INTO task_response_events (response_id, event_id) VALUES (?, ?)",
-            'ii',
+        $existingLink = $this->fetchOne(
+            "SELECT response_id FROM task_response_events WHERE response_id = ? AND event_id = ? LIMIT 1",
             [$responseId, $eventId]
         );
+        if (!$existingLink) {
+            $this->execute(
+                "INSERT IGNORE INTO task_response_events (response_id, event_id) VALUES (?, ?)",
+                'ii',
+                [$responseId, $eventId]
+            );
+            $this->execute(
+                "UPDATE task_recipients tr
+                 INNER JOIN task_responses r ON r.task_recipient_id = tr.id
+                 INNER JOIN tasks t ON t.id = tr.task_id
+                 SET tr.activity_version = tr.activity_version + 1
+                 WHERE r.id = ? AND tr.task_id = ? AND t.creator_user_id <> ?",
+                'iii',
+                [$responseId, $taskId, $this->actorId]
+            );
+        }
     }
 
     private function notifyTaskObservers(int $taskId, string $type, string $title, string $message, int $excludeUserId = 0): void
