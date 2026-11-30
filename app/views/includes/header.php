@@ -222,6 +222,61 @@ if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && func
 </script>
 <?php endif; ?>
 
+<?php
+$taskUnreadNotificationCount = 0;
+if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
+    try {
+        $unreadNotificationRow = fetch_one(
+            "SELECT COUNT(*) AS total
+             FROM task_notifications n
+             WHERE n.recipient_user_id = ?
+               AND n.read_at IS NULL
+               AND n.status <> 'cancelled'
+               AND (
+                    n.task_id IS NULL
+                    OR EXISTS (
+                        SELECT 1 FROM tasks nt
+                        WHERE nt.id = n.task_id
+                          AND nt.creator_user_id = n.recipient_user_id
+                          AND nt.deleted_at IS NULL
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM task_observers tob
+                        WHERE tob.task_id = n.task_id
+                          AND tob.observer_user_id = n.recipient_user_id
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM task_recipients tr
+                        WHERE tr.task_id = n.task_id
+                          AND tr.is_active = 1
+                          AND (
+                                (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
+                                OR
+                                (tr.recipient_type = 'branch' AND (
+                                    tr.recipient_branch_id = (
+                                        SELECT u.user_branch_id FROM users u
+                                        WHERE u.id = n.recipient_user_id
+                                          AND u.status = 1 AND u.deleted_at IS NULL
+                                        LIMIT 1
+                                    )
+                                    OR EXISTS (
+                                        SELECT 1 FROM user_branches ub
+                                        WHERE ub.user_id = n.recipient_user_id
+                                          AND ub.branch_id = tr.recipient_branch_id
+                                    )
+                                ))
+                          )
+                    )
+               )",
+            [(int)$_SESSION['user_id']]
+        );
+        $taskUnreadNotificationCount = (int)($unreadNotificationRow['total'] ?? 0);
+    } catch (Throwable $notificationCountError) {
+        error_log('[Task notification unread count] ' . $notificationCountError->getMessage());
+    }
+}
+?>
+
         <!-- Left side column. contains the logo and sidebar -->
         <aside class="main-sidebar">
 
@@ -308,7 +363,7 @@ if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && func
                     <li><a href="<?= BASE_URL ?>events"><i class="fa fa-calendar-check"></i> <span>ایونت‌های کاری</span></a></li>
                     <?php endif ?>
                     <?php if (!empty($_SESSION['user_id'])): ?>
-                    <li><a href="<?= BASE_URL ?>notifications/tasks"><i class="fa fa-bell"></i> <span>اعلان‌ها</span></a></li>
+                    <li><a href="<?= BASE_URL ?>notifications/tasks"><i class="fa fa-bell"></i> <span>اعلان</span><?php if ($taskUnreadNotificationCount > 0): ?> <span class="label label-danger pull-left"><?= number_format($taskUnreadNotificationCount) ?></span><?php endif; ?></a></li>
                     <?php endif ?>
                     <?php if (can(['voip_management', 'View_Calls_List'])): ?>
                     <li class="treeview">
