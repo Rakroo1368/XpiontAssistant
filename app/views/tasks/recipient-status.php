@@ -24,7 +24,7 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     <div class="card shadow-sm mb-3">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>مخاطب</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>آخرین پاسخ</th><th>وضعیت بررسی</th></tr></thead>
+                <thead><tr><th>مخاطب</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>پاسخ‌دهنده</th><th>زمان آخرین پاسخ</th><th>وضعیت بررسی</th></tr></thead>
                 <tbody id="recipientStatusRows">
                 <?php foreach ($detail['recipients'] as $recipient): ?>
                     <?php
@@ -45,7 +45,7 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
                         <td><?= task_recipient_status_h($statusLabels[$recipient['response_status']] ?? $recipient['response_status']) ?></td>
                         <td><?= task_recipient_status_h($executionLabels[$recipient['execution_status']] ?? $recipient['execution_status']) ?></td>
                         <td><?= task_recipient_status_h($recipient['response_user_name'] ?? '—') ?></td>
-                        <td><?= !empty($recipient['first_responded_at']) && function_exists('jdate') ? task_recipient_status_h(jdate('Y/m/d H:i', strtotime($recipient['first_responded_at']))) : '—' ?></td>
+                        <td><?= !empty($recipient['last_response_at']) && function_exists('jdate') ? task_recipient_status_h(jdate('Y/m/d H:i', strtotime($recipient['last_response_at']))) : '—' ?></td>
                         <td class="recipientReadState">
                             <?php if ($unread): ?><span class="badge bg-warning text-dark">بررسی‌نشده</span><?php else: ?><span class="text-muted small">بررسی‌شده</span><?php endif; ?>
                         </td>
