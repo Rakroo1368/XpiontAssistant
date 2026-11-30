@@ -64,13 +64,16 @@ foreach ($detail['recipients'] as $recipient) {
         <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">پاسخ‌نداده</small><div class="fs-4 fw-bold"><?= number_format($pendingRecipients) ?></div></div></div></div>
         <div class="col-6 col-lg-3"><div class="card"><div class="card-body py-2"><small class="text-muted">دارای اصلاح پاسخ</small><div class="fs-4 fw-bold"><?= number_format($changedRecipients) ?></div></div></div></div>
     </div>
+    <?php if ($detail['is_creator']): ?>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <strong>وضعیت مخاطبان</strong>
-            <?php if ($detail['is_creator']): ?>
-                <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">صفحه مستقل وضعیت پاسخ‌ها</a>
-            <?php endif; ?>
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div><strong>وضعیت پاسخ مخاطبان</strong><div class="text-muted small">برای مشاهده پاسخ‌ها، گفت‌وگوها و فعالیت‌های جدید هر مخاطب وارد صفحه مستقل شوید.</div></div>
+            <a class="btn btn-primary" href="<?= BASE_URL ?>tasks/recipient-status?id=<?= (int)$task['id'] ?>">مشاهده وضعیت پاسخ مخاطبان</a>
         </div>
+    </div>
+    <?php else: ?>
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-white"><strong>وضعیت مخاطبان</strong></div>
         <div class="row g-2 p-3">
             <div class="col-md-6"><input class="form-control" type="search" id="taskDetailRecipientSearch" placeholder="جست‌وجوی مخاطب یا پاسخ‌دهنده"></div>
             <div class="col-md-3"><select class="form-select" id="taskDetailRecipientResponseFilter"><option value="">همه وضعیت‌های پاسخ</option><option value="pending">پاسخ نداده</option><option value="responded">پاسخ داده</option><option value="not_required">بدون نیاز به پاسخ</option></select></div>
@@ -82,10 +85,12 @@ foreach ($detail['recipients'] as $recipient) {
                 <tbody>
                 <?php foreach ($detail['recipients'] as $recipient): ?>
                     <?php $recipientSearch = mb_strtolower(($recipient['recipient_name_snapshot'] ?? '') . ' ' . ($recipient['response_user_name'] ?? ''), 'UTF-8'); ?>
-                    <tr class="taskDetailRecipientRow"
+                    <tr class="taskDetailRecipientRow" role="button" tabindex="0"
+                        data-recipient-id="<?= (int)$recipient['id'] ?>"
                         data-search="<?= task_detail_h($recipientSearch) ?>"
                         data-response="<?= task_detail_h($recipient['response_status']) ?>"
-                        data-execution="<?= task_detail_h($recipient['execution_status']) ?>">
+                        data-execution="<?= task_detail_h($recipient['execution_status']) ?>"
+                        style="cursor:pointer">
                         <td><?= task_detail_h($recipient['recipient_name_snapshot'] ?: $recipient['recipient_branch_snapshot']) ?></td>
                         <td><?= $recipient['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
                         <td><?= empty($recipient['is_active']) ? 'از مخاطبان حذف شده' : ($recipient['response_status'] === 'responded' ? 'پاسخ داده' : ($recipient['response_status'] === 'not_required' ? 'نیازی به پاسخ نیست' : 'پاسخ نداده')) ?></td>
@@ -104,7 +109,9 @@ foreach ($detail['recipients'] as $recipient) {
                 <button type="button" class="btn btn-outline-secondary btn-sm" id="taskDetailRecipientNext">بعدی</button>
             </div>
         </div>
+        <div class="px-3 pb-3 text-muted small">برای مشاهده پاسخ‌ها و گفت‌وگوی یک مخاطب، ردیف او را انتخاب کنید.</div>
     </div>
+    <?php endif; ?>
     <?php if ($detail['is_creator'] && !empty($detail['observers'])): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>مطلعین تسک</strong></div>
@@ -390,18 +397,20 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
-    <?php if ($detail['responses'] && (!$detail['is_creator'] || !empty($detail['is_observer']))): ?>
-    <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong><?= !empty($detail['is_observer']) ? 'پاسخ‌ها و ایونت‌های مخاطبان' : 'پاسخ‌ها و ایونت‌های ثبت‌شده توسط شما' ?></strong></div>
+    <?php if (($detail['responses'] && (!$detail['is_creator'] || !empty($detail['is_observer']))) || !empty($detail['is_observer'])): ?>
+    <div class="card shadow-sm mb-3" id="taskObserverResponseSection">
+        <div class="card-header bg-white"><strong>پاسخ‌ها و ایونت‌های مخاطبان</strong></div>
         <div class="card-body">
+            <div class="small text-muted mb-2" id="taskSelectedRecipientLabel">ابتدا یک مخاطب را از جدول وضعیت مخاطبان انتخاب کنید.</div>
             <div class="row g-2 mb-3">
                 <div class="col-md-8"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی پاسخ‌دهنده یا متن پاسخ"></div>
                 <div class="col-md-4"><select class="form-select" id="taskResponseKindFilter"><option value="">همه انواع پاسخ</option><option value="report">گزارش</option><option value="question">سؤال</option></select></div>
             </div>
             <div id="taskResponseList">
+            <?php if (!$detail['responses']): ?><div class="text-muted">برای این تسک هنوز پاسخی ثبت نشده است.</div><?php endif; ?>
             <?php foreach ($detail['responses'] as $response): ?>
                 <?php $responseSearch = mb_strtolower(($response['submitter_name'] ?? '') . ' ' . ($response['response_text'] ?? ''), 'UTF-8'); ?>
-                <div class="taskResponseCard border-bottom pb-3 mb-3" data-search="<?= task_detail_h($responseSearch) ?>" data-kind="<?= task_detail_h($response['response_kind'] ?? 'report') ?>">
+                <div class="taskResponseCard border-bottom pb-3 mb-3" data-recipient-id="<?= (int)$response['task_recipient_id'] ?>" data-search="<?= task_detail_h($responseSearch) ?>" data-kind="<?= task_detail_h($response['response_kind'] ?? 'report') ?>">
                     <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
                         <span><?= task_detail_h($response['submitter_name']) ?></span>
                         <span><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_detail_h($response['created_at']) ?></span>
@@ -616,6 +625,7 @@ foreach ($detail['recipients'] as $recipient) {
 
 <script>
 (() => {
+    let selectedRecipientId = '';
     const recipientRows = Array.from(document.querySelectorAll('.taskDetailRecipientRow'));
     if (recipientRows.length) {
         const search = document.getElementById('taskDetailRecipientSearch');
@@ -700,16 +710,35 @@ foreach ($detail['recipients'] as $recipient) {
         const size = 10;
         function renderResponses() {
             const q = search.value.trim().toLocaleLowerCase('fa');
-            const filtered = responseCards.filter(card => (!q || card.dataset.search.includes(q)) && (!kind.value || card.dataset.kind === kind.value));
+            const filtered = responseCards.filter(card =>
+                selectedRecipientId !== '' &&
+                card.dataset.recipientId === selectedRecipientId &&
+                (!q || card.dataset.search.includes(q)) &&
+                (!kind.value || card.dataset.kind === kind.value)
+            );
             const pages = Math.max(1, Math.ceil(filtered.length / size));
             page = Math.min(page, pages);
             const start = (page - 1) * size;
             const visible = new Set(filtered.slice(start, start + size));
             responseCards.forEach(card => card.classList.toggle('d-none', !visible.has(card)));
-            info.textContent = filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'پاسخی پیدا نشد';
+            info.textContent = selectedRecipientId === '' ? 'برای نمایش پاسخ‌ها یک مخاطب را انتخاب کنید.' : (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'برای این مخاطب پاسخی ثبت نشده است');
             prev.disabled = page <= 1 || !filtered.length;
             next.disabled = page >= pages || !filtered.length;
         }
+        recipientRows.forEach(row => {
+            row.addEventListener('click', () => {
+                selectedRecipientId = row.dataset.recipientId || '';
+                recipientRows.forEach(item => item.classList.toggle('table-active', item === row));
+                const label = document.getElementById('taskSelectedRecipientLabel');
+                if (label) label.textContent = 'نمایش پاسخ‌ها و گفت‌وگوی مخاطب: ' + row.cells[0].innerText.trim();
+                page = 1;
+                renderResponses();
+                document.getElementById('taskObserverResponseSection')?.scrollIntoView({behavior:'smooth', block:'start'});
+            });
+            row.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
+            });
+        });
         search.addEventListener('input', () => { page = 1; renderResponses(); });
         kind.addEventListener('change', () => { page = 1; renderResponses(); });
         prev.addEventListener('click', () => { page--; renderResponses(); });
