@@ -186,7 +186,8 @@ $latest = $this->fetchOne(
                  SET response_status = 'responded',
                      response_user_id = ?,
                      first_responded_at = COALESCE(first_responded_at, NOW()),
-                     execution_status = CASE WHEN execution_status = 'new' THEN 'tracking' ELSE execution_status END
+                     execution_status = CASE WHEN execution_status = 'new' THEN 'tracking' ELSE execution_status END,
+                     activity_version = activity_version + 1
                  WHERE id = ?",
                 'ii',
                 [$this->actorId, (int)$recipient['id']]
@@ -283,10 +284,11 @@ $latest = $this->fetchOne(
             $this->execute(
                 "UPDATE task_recipients
                  SET execution_status = ?,
-                     completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END
+                     completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END,
+                     activity_version = activity_version + CASE WHEN execution_status <> ? THEN 1 ELSE 0 END
                  WHERE id = ?",
-                'ssi',
-                [$status, $status, $recipientId]
+                'sssi',
+                [$status, $status, $status, $recipientId]
             );
             $this->execute(
                 "INSERT INTO task_recipient_history
@@ -777,6 +779,23 @@ $latest = $this->fetchOne(
     }
 
 
+    public function markRecipientRead(int $taskId, int $recipientId): void
+    {
+        $this->assertActiveActor();
+        $task = $this->fetchOne(
+            "SELECT creator_user_id FROM tasks WHERE id = ? AND deleted_at IS NULL",
+            [$taskId]
+        );
+        if (!$task || (int)$task['creator_user_id'] !== $this->actorId) {
+            throw new RuntimeException('فقط ثبت‌کننده تسک می‌تواند وضعیت مشاهده مخاطبان را تغییر دهد.');
+        }
+        $this->execute(
+            "UPDATE task_recipients SET creator_read_version = activity_version WHERE id = ? AND task_id = ? AND is_active = 1",
+            'ii',
+            [$recipientId, $taskId]
+        );
+    }
+
     public function addResponseComment(int $taskId, int $responseId, string $comment): void
     {
         $this->assertActiveActor();
@@ -851,8 +870,11 @@ $latest = $this->fetchOne(
     public function taskDetail(int $taskId): array
     {
         $task = $this->taskForActor($taskId);
+        $isCreator = (int)$task['creator_user_id'] === $this->actorId;
+        $recipientOrder = $isCreator ? "tr.activity_version > tr.creator_read_version DESC, " : "";
         $recipients = $this->fetchAll(
             "SELECT tr.*,
+                    CASE WHEN tr.activity_version > tr.creator_read_version THEN 1 ELSE 0 END AS creator_unread,
                     responder.full_name AS response_user_name,
                     (SELECT COUNT(*) FROM task_responses rr
                      WHERE rr.task_recipient_id = tr.id AND rr.supersedes_response_id IS NOT NULL) AS response_change_count,
@@ -861,7 +883,7 @@ $latest = $this->fetchOne(
              FROM task_recipients tr
              LEFT JOIN users responder ON responder.id = tr.response_user_id
              WHERE tr.task_id = ?
-             ORDER BY response_change_count DESC, last_response_change_at DESC, tr.recipient_type, tr.recipient_name_snapshot, tr.id",
+             ORDER BY {$recipientOrder}response_change_count DESC, last_response_change_at DESC, tr.recipient_type, tr.recipient_name_snapshot, tr.id",
             [$taskId]
         );
 
@@ -905,7 +927,6 @@ $latest = $this->fetchOne(
             unset($responseRow);
         }
 
-        $isCreator = (int)$task['creator_user_id'] === $this->actorId;
         $observers = $isCreator ? $this->fetchAll(
             "SELECT observer_user_id, observer_type, observer_name_snapshot, observer_role_snapshot
              FROM task_observers WHERE task_id = ? ORDER BY observer_type, observer_name_snapshot",
