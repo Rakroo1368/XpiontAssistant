@@ -304,6 +304,24 @@ final class TaskEditService
                 }
             }
 
+            $activeRecipients = $this->fetchAll(
+                "SELECT recipient_type, recipient_user_id, recipient_branch_id
+                 FROM task_recipients
+                 WHERE task_id = ? AND is_active = 1",
+                [$taskId]
+            );
+            foreach ($activeRecipients as $activeRecipient) {
+                if ($activeRecipient['recipient_type'] === 'individual') {
+                    $activeUserId = (int)$activeRecipient['recipient_user_id'];
+                    if ($activeUserId > 0 && $activeUserId !== $this->actorId) {
+                        $notificationUsers[$activeUserId] = true;
+                    }
+                } else {
+                    $this->addBranchMembersToNotifications((int)$activeRecipient['recipient_branch_id'], $notificationUsers);
+                }
+            }
+            unset($notificationUsers[$this->actorId]);
+
             foreach (array_keys($notificationUsers) as $userId) {
                 $this->execute(
                     "INSERT INTO task_notifications
@@ -314,21 +332,22 @@ final class TaskEditService
                 );
             }
 
+            $observerService = new TaskObserverService($this->db, $this->actorId);
+            $newObserverIds = [];
             if (is_array($input['observers'] ?? null)) {
-                $observerService = new TaskObserverService($this->db, $this->actorId);
                 $newObserverIds = $observerService->syncForTask(
                     $taskId,
                     (bool)$hierarchyVisibility,
                     $input['observers']
                 );
-                $observerService->notifyTaskObservers(
-                    $taskId,
-                    'task_observer_updated',
-                    $title,
-                    'تغییر مهمی در مشخصات این تسک ثبت شد.',
-                    array_values(array_unique(array_merge($newObserverIds, [$this->actorId])))
-                );
             }
+            $observerService->notifyTaskObservers(
+                $taskId,
+                'task_observer_updated',
+                $title,
+                'تغییر مهمی در مشخصات این تسک ثبت شد.',
+                array_values(array_unique(array_merge($newObserverIds, [$this->actorId])))
+            );
 
             $pending = $this->fetchOne(
                 "SELECT COUNT(*) AS total FROM task_recipients
