@@ -281,14 +281,16 @@ $latest = $this->fetchOne(
                 'execution_status' => $recipient['execution_status'],
                 'completed_at' => $recipient['completed_at'],
             ];
+            $activityVersionSql = $before['execution_status'] !== $status
+                ? ', activity_version = activity_version + 1'
+                : '';
             $this->execute(
                 "UPDATE task_recipients
                  SET execution_status = ?,
-                     completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END,
-                     activity_version = activity_version + CASE WHEN execution_status <> ? THEN 1 ELSE 0 END
+                     completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, NOW()) ELSE NULL END{$activityVersionSql}
                  WHERE id = ?",
-                'sssi',
-                [$status, $status, $status, $recipientId]
+                'ssi',
+                [$status, $status, $recipientId]
             );
             $this->execute(
                 "INSERT INTO task_recipient_history
