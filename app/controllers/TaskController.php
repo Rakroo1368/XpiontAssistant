@@ -373,6 +373,13 @@ final class TaskController
                 json_response(['success' => true, 'message' => 'وضعیت اجرای مخاطب به‌روزرسانی شد.']);
             }
 
+            if ($operation === 'mark_recipient_read') {
+                $recipientId = filter_var($_POST['recipient_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$recipientId || $recipientId <= 0) throw new InvalidArgumentException('شناسه مخاطب معتبر نیست.');
+                $workflow->markRecipientRead((int)$taskId, (int)$recipientId);
+                json_response(['success' => true, 'message' => 'وضعیت مشاهده ثبت شد.']);
+            }
+
             if ($operation === 'submit_response') {
                 $hasFiles = isset($_FILES['attachments']) && (
                     (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
