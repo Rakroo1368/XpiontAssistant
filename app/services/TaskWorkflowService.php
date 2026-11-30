@@ -229,6 +229,16 @@ $latest = $this->fetchOne(
                 $this->actorId
             );
 
+            if ($responseKind === 'question' && (int)$task['creator_user_id'] !== $this->actorId) {
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, 'task_question', ?, 'یکی از مخاطبان درباره این تسک سؤال ثبت کرده است.', NOW(), 'pending')",
+                    'iis',
+                    [(int)$task['creator_user_id'], $taskId, (string)$task['title']]
+                );
+            }
+
             $this->db->commit();
             return $responseId;
         } catch (Throwable $e) {
@@ -810,7 +820,7 @@ $latest = $this->fetchOne(
             throw new RuntimeException('فقط ثبت‌کننده تسک می‌تواند به پاسخ مخاطب توضیح اضافه کند.');
         }
         $response = $this->fetchOne(
-            "SELECT r.id FROM task_responses r
+            "SELECT r.id, r.submitted_by, r.response_kind FROM task_responses r
              INNER JOIN task_recipients tr ON tr.id = r.task_recipient_id
              WHERE r.id = ? AND tr.task_id = ? AND tr.is_active = 1 LIMIT 1",
             [$responseId, $taskId]
@@ -822,6 +832,15 @@ $latest = $this->fetchOne(
             'iis',
             [$responseId, $this->actorId, $comment]
         );
+        if ($response['response_kind'] === 'question' && (int)$response['submitted_by'] !== $this->actorId) {
+            $this->execute(
+                "INSERT INTO task_notifications
+                    (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                 VALUES (?, ?, 'task_question_answered', ?, 'ثبت‌کننده تسک به سؤال شما پاسخ داده است.', NOW(), 'pending')",
+                'iis',
+                [(int)$response['submitted_by'], $taskId, (string)$task['title']]
+            );
+        }
         $this->notifyTaskObservers(
             $taskId,
             'task_observer_response_comment',
