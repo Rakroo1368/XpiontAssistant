@@ -221,21 +221,24 @@ $latest = $this->fetchOne(
                 );
             }
 
-            $this->notifyTaskObservers(
-                $taskId,
-                'task_observer_response',
-                (string)$task['title'],
-                'پاسخ جدیدی برای این تسک ثبت شد.',
-                $this->actorId
-            );
-
-            if ($responseKind === 'question' && (int)$task['creator_user_id'] !== $this->actorId) {
+            // Notify only the task creator (never observers): a question or a report
+            // from a recipient is a conversation between recipient and creator.
+            if ((int)$task['creator_user_id'] !== $this->actorId) {
+                $isQuestion = $responseKind === 'question';
                 $this->execute(
                     "INSERT INTO task_notifications
                         (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                     VALUES (?, ?, 'task_question', ?, 'یکی از مخاطبان درباره این تسک سؤال ثبت کرده است.', NOW(), 'pending')",
-                    'iis',
-                    [(int)$task['creator_user_id'], $taskId, (string)$task['title']]
+                     VALUES (?, ?, ?, ?, ?, NOW(), 'pending')",
+                    'iisss',
+                    [
+                        (int)$task['creator_user_id'],
+                        $taskId,
+                        $isQuestion ? 'task_question' : 'task_response',
+                        (string)$task['title'],
+                        $isQuestion
+                            ? 'یکی از مخاطبان درباره این تسک سؤال ثبت کرده است.'
+                            : 'یکی از مخاطبان پاسخ جدیدی برای این تسک ثبت کرده است.',
+                    ]
                 );
             }
 
@@ -832,22 +835,26 @@ $latest = $this->fetchOne(
             'iis',
             [$responseId, $this->actorId, $comment]
         );
-        if ($response['response_kind'] === 'question' && (int)$response['submitted_by'] !== $this->actorId) {
+        // Notify only the recipient who wrote the response/question the creator answered;
+        // observers are intentionally not notified of the conversation.
+        if ((int)$response['submitted_by'] !== $this->actorId) {
+            $isQuestion = $response['response_kind'] === 'question';
             $this->execute(
                 "INSERT INTO task_notifications
                     (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                 VALUES (?, ?, 'task_question_answered', ?, 'ثبت‌کننده تسک به سؤال شما پاسخ داده است.', NOW(), 'pending')",
-                'iis',
-                [(int)$response['submitted_by'], $taskId, (string)$task['title']]
+                 VALUES (?, ?, ?, ?, ?, NOW(), 'pending')",
+                'iisss',
+                [
+                    (int)$response['submitted_by'],
+                    $taskId,
+                    $isQuestion ? 'task_question_answered' : 'task_response_comment',
+                    (string)$task['title'],
+                    $isQuestion
+                        ? 'ثبت‌کننده تسک به سؤال شما پاسخ داده است.'
+                        : 'ثبت‌کننده تسک درباره پاسخ شما توضیح جدیدی ثبت کرده است.',
+                ]
             );
         }
-        $this->notifyTaskObservers(
-            $taskId,
-            'task_observer_response_comment',
-            (string)$task['title'],
-            'توضیح جدیدی درباره پاسخ مخاطب ثبت شد.',
-            $this->actorId
-        );
     }
 
     public function assertCanCreateEventForResponse(int $taskId, int $responseId): void
