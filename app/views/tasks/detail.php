@@ -138,10 +138,6 @@ foreach ($detail['recipients'] as $recipient) {
         $editMode = $task['task_kind'] === 'branch_reminder' || $task['task_kind'] === 'personal_reminder'
             ? 'reminders'
             : ($hasBranchAudience ? 'branches' : 'individuals');
-        $selectedObserverIds = array_map(
-            'intval',
-            array_column(array_values(array_filter($detail['observers'] ?? [], static fn($row) => in_array($row['observer_type'], ['selected', 'both'], true))), 'observer_user_id')
-        );
     ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>ویرایش تسک و مخاطبان</strong></div>
@@ -183,40 +179,19 @@ foreach ($detail['recipients'] as $recipient) {
                     </div>
                     <?php endif; ?>
                     <div class="col-12">
-                        <div class="border rounded p-3">
-                            <h6>مطلعین (CC)</h6>
-                            <p class="text-muted small">اعضای سمت‌های انتخاب‌شده در لحظه ذخیره ثابت می‌شوند. مطلعین فقط امکان مشاهده جزئیات و روند تسک را دارند.</p>
-                            <div class="row g-3">
-                                <div class="col-12">
-                                    <label class="form-label" for="editObserverSearch">جست‌وجوی سمت یا فرد</label>
-                                    <input class="form-control" type="search" id="editObserverSearch" placeholder="نام سمت یا فرد را وارد کنید">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">واحدهای مجاز</label>
-                                    <select class="form-select" name="observers[unit_ids][]" multiple size="5">
-                                        <?php foreach ($editObserverUnits as $unit): ?>
-                                            <option value="<?= (int)$unit['id'] ?>" selected><?= task_detail_h($unit['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">افزودن بر اساس سمت</label>
-                                    <select class="form-select" name="observers[role_ids][]" multiple size="5">
-                                        <?php foreach ($editObserverRoles as $role): ?>
-                                            <option value="<?= (int)$role['id'] ?>"><?= task_detail_h($role['role_name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">مطلعین فعلی / انتخاب افراد</label>
-                                    <select class="form-select" name="observers[user_ids][]" multiple size="5">
-                                        <?php foreach ($editObserverUsers as $person): ?>
-                                            <option value="<?= (int)$person['id'] ?>" <?= in_array((int)$person['id'], $selectedObserverIds, true) ? 'selected' : '' ?>><?= task_detail_h($person['full_name']) ?> — <?= task_detail_h($person['role_name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
+                        <?php
+                        $observerPickerId = 'editObserverPicker';
+                        $observerPickerExisting = [];
+                        foreach (($detail['observers'] ?? []) as $existingObserverRow) {
+                            if (!in_array($existingObserverRow['observer_type'], ['selected', 'both'], true)) continue;
+                            $observerPickerExisting[] = [
+                                'id' => (int)$existingObserverRow['observer_user_id'],
+                                'label' => trim((string)$existingObserverRow['observer_name_snapshot'] . ' — ' . ((string)$existingObserverRow['observer_role_snapshot'] ?: 'بدون سمت')),
+                            ];
+                        }
+                        $observerPickerLock = true;
+                        include BASE_PATH . '/app/views/tasks/_observer_picker.php';
+                        ?>
                     </div>
                     <?php if ($task['task_kind'] === 'organizational' && !$detail['snapshot']): ?>
                     <div class="col-md-4">
@@ -746,21 +721,6 @@ foreach ($detail['recipients'] as $recipient) {
         prev.addEventListener('click', () => { page--; renderResponses(); });
         next.addEventListener('click', () => { page++; renderResponses(); });
         renderResponses();
-    }
-
-    const editObserverSearch = document.getElementById('editObserverSearch');
-    if (editObserverSearch) {
-        const observerSelects = [
-            document.querySelector('select[name="observers[unit_ids][]"]'),
-            document.querySelector('select[name="observers[role_ids][]"]'),
-            document.querySelector('select[name="observers[user_ids][]"]')
-        ].filter(Boolean);
-        editObserverSearch.addEventListener('input', () => {
-            const query = editObserverSearch.value.trim().toLocaleLowerCase('fa');
-            observerSelects.forEach(select => Array.from(select.options).forEach(option => {
-                option.hidden = !!query && !option.text.toLocaleLowerCase('fa').includes(query);
-            }));
-        });
     }
 
     const executionForm = document.getElementById('taskExecutionStatusForm');

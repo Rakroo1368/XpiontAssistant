@@ -128,28 +128,12 @@ $statusLabels = [
                         <small class="text-muted">مدیران مجاز در زنجیره نقش مخاطبان، فقط برای مشاهده مطلع می‌شوند.</small>
                     </div>
                     <div class="col-12" id="taskObserversWrap">
-                        <div class="border rounded p-3">
-                            <h6 class="mb-2">مطلعین (CC)</h6>
-                            <p class="text-muted small">مطلعین مسئول پاسخ‌گویی نیستند. اعضای سمت‌های انتخاب‌شده در لحظه ثبت تسک ثابت می‌شوند و از ایجاد تسک و تغییرات مهم، پاسخ‌ها و ایونت‌ها مطلع خواهند شد.</p>
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label" for="taskObserverUnits">واحدهای مجاز</label>
-                                    <select class="form-select" id="taskObserverUnits" name="observers[unit_ids][]" multiple size="5"></select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="taskObserverRoles">سمت‌ها</label>
-                                    <select class="form-select" id="taskObserverRoles" name="observers[role_ids][]" multiple size="5"></select>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label" for="taskObserverUsers">افراد مشخص</label>
-                                    <select class="form-select" id="taskObserverUsers" name="observers[user_ids][]" multiple size="5"></select>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label" for="taskObserverSearch">جست‌وجوی سمت یا فرد</label>
-                                    <input class="form-control" type="search" id="taskObserverSearch" placeholder="نام فرد یا سمت را جست‌وجو کنید">
-                                </div>
-                            </div>
-                        </div>
+                        <?php
+                        $observerPickerId = 'taskObserverPicker';
+                        $observerPickerExisting = [];
+                        $observerPickerLock = false;
+                        include BASE_PATH . '/app/views/tasks/_observer_picker.php';
+                        ?>
                     </div>
 
                     <div class="col-12">
@@ -289,11 +273,6 @@ $statusLabels = [
     const branches = document.getElementById('taskBranches');
     const hierarchyWrap = document.getElementById('taskHierarchyWrap');
     const hierarchyCheckbox = document.getElementById('taskHierarchyVisibility');
-    const observerWrap = document.getElementById('taskObserversWrap');
-    const observerUnits = document.getElementById('taskObserverUnits');
-    const observerRoles = document.getElementById('taskObserverRoles');
-    const observerUsers = document.getElementById('taskObserverUsers');
-    const observerSearch = document.getElementById('taskObserverSearch');
     const message = document.getElementById('taskFormMessage');
     const submit = document.getElementById('taskSubmitButton');
     const csrf = form.querySelector('[name="_csrf_token"]').value;
@@ -317,10 +296,8 @@ $statusLabels = [
     async function loadUnits() {
         const data = await post('eligible_units');
         targetUnit.innerHTML = '';
-        observerUnits.innerHTML = '';
         (data.units || []).forEach(item => {
             targetUnit.add(new Option(item.name, item.id));
-            observerUnits.add(new Option(item.name, item.id));
         });
     }
 
@@ -387,37 +364,6 @@ $statusLabels = [
         filterAudienceOptions();
     }
 
-    async function loadObserverOptions() {
-        const unitIds = selected(observerUnits);
-        observerRoles.innerHTML = '';
-        observerUsers.innerHTML = '';
-        const roleMap = new Map();
-        const userMap = new Map();
-        for (const unitId of unitIds) {
-            const [roleData, userData] = await Promise.all([
-                post('eligible_observer_roles', {unit_id: unitId}),
-                post('eligible_observer_users', {unit_id: unitId})
-            ]);
-            (roleData.roles || []).forEach(item => roleMap.set(String(item.id), item));
-            (userData.users || []).forEach(item => userMap.set(String(item.id), item));
-        }
-        roleMap.forEach(item => observerRoles.add(new Option(item.role_name, item.id)));
-        userMap.forEach(item => observerUsers.add(new Option(item.full_name + ' — ' + item.role_name, item.id)));
-        filterObserverOptions();
-    }
-
-    function filterObserverOptions() {
-        const query = observerSearch.value.trim().toLocaleLowerCase('fa');
-        [observerUnits, observerRoles, observerUsers].forEach(select => {
-            Array.from(select.options).forEach(option => {
-                option.hidden = !!query && !option.text.toLocaleLowerCase('fa').includes(query);
-            });
-        });
-    }
-
-    observerUnits.addEventListener('change', loadObserverOptions);
-    observerSearch.addEventListener('input', filterObserverOptions);
-
     kind.addEventListener('change', loadAudience);
     targetUnit.addEventListener('change', loadAudience);
     searchInput.addEventListener('input', filterAudienceOptions);
@@ -459,7 +405,7 @@ $statusLabels = [
         }
     });
 
-    loadUnits().then(async () => { await loadAudience(); await loadObserverOptions(); }).catch(error => { message.textContent = error.message; });
+    loadUnits().then(async () => { await loadAudience(); }).catch(error => { message.textContent = error.message; });
 })();
 </script>
 <?php endif; ?>

@@ -191,43 +191,12 @@ final class TaskController
             $editAudienceUsers = [];
             $editAudienceBranches = [];
             $editAudienceUnits = [];
-            $editObserverUnits = [];
-            $editObserverUsers = [];
-            $editObserverRoles = [];
             $currentTargetUnitId = (int)($detail['task']['target_unit_id'] ?? $detail['task']['creator_unit_id'] ?? 0);
             $currentUserIds = [];
             $currentBranchIds = [];
             if (!empty($detail['can_edit'])) {
                 $audienceService = new TaskAudienceService($this->db);
                 $editAudienceUnits = $audienceService->eligibleUnits();
-                $editObserverUnits = $editAudienceUnits;
-                foreach ($editObserverUnits as $observerUnit) {
-                    foreach ($audienceService->eligibleObserverUsers(['unit_id' => (int)$observerUnit['id']]) as $observerUser) {
-                        $editObserverUsers[(int)$observerUser['id']] = $observerUser;
-                    }
-                }
-                foreach (($detail['observers'] ?? []) as $existingObserver) {
-                    if (!in_array($existingObserver['observer_type'], ['selected', 'both'], true)) continue;
-                    $existingObserverId = (int)$existingObserver['observer_user_id'];
-                    if ($existingObserverId > 0 && !isset($editObserverUsers[$existingObserverId])) {
-                        $editObserverUsers[$existingObserverId] = [
-                            'id' => $existingObserverId,
-                            'full_name' => (string)$existingObserver['observer_name_snapshot'],
-                            'role_name' => (string)$existingObserver['observer_role_snapshot'],
-                            'role_id' => 0,
-                        ];
-                    }
-                }
-                $editObserverUsers = array_values($editObserverUsers);
-                foreach ($editObserverUsers as $observerUser) {
-                    $observerRoleId = (int)($observerUser['role_id'] ?? 0);
-                    if ($observerRoleId <= 0) continue;
-                    $editObserverRoles[$observerRoleId] = [
-                        'id' => $observerRoleId,
-                        'role_name' => (string)$observerUser['role_name'],
-                    ];
-                }
-                $editObserverRoles = array_values($editObserverRoles);
                 $editAudienceUsers = $audienceService->eligibleUsers((string)$detail['task']['task_kind'], ['unit_id' => $currentTargetUnitId]);
                 $editAudienceBranches = $detail['task']['task_kind'] === 'organizational'
                     ? $audienceService->eligibleBranches($currentTargetUnitId)
