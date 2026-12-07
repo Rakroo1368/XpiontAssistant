@@ -55,9 +55,25 @@ final class TaskNotificationService
         return (int)($row['total'] ?? 0);
     }
 
-    public function list(int $limit = 100): array
+    /**
+     * Paged notification list. $state: 'all' | 'unread' | 'read'.
+     * $search is matched in the database against title, message and related task/event title.
+     * Fetches $limit + 1 rows so callers can tell whether more rows exist (see listPage()).
+     */
+    public function list(int $limit = 100, int $offset = 0, string $search = '', string $state = 'all'): array
     {
         $limit = max(1, min(300, $limit));
+        $offset = max(0, $offset);
+        $params = [$this->userId];
+        $extra = '';
+        if ($state === 'unread') $extra .= ' AND n.read_at IS NULL';
+        elseif ($state === 'read') $extra .= ' AND n.read_at IS NOT NULL';
+        $search = trim($search);
+        if ($search !== '') {
+            $like = '%' . strtr(mb_substr($search, 0, 100, 'UTF-8'), ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+            $extra .= ' AND (n.title LIKE ? OR n.message LIKE ? OR t.title LIKE ? OR e.title LIKE ?)';
+            array_push($params, $like, $like, $like, $like);
+        }
         return $this->fetchAll(
             "SELECT n.id, n.task_id, n.event_id, n.notification_type,
                     n.title, n.message, n.scheduled_at, n.sent_at, n.read_at,
@@ -97,10 +113,21 @@ final class TaskNotificationService
                           )
                     )
                )
-             ORDER BY (n.read_at IS NULL) DESC, n.scheduled_at DESC, n.id DESC
-             LIMIT {$limit}",
-            [$this->userId]
+               {$extra}
+             ORDER BY n.scheduled_at DESC, n.id DESC
+             LIMIT {$limit} OFFSET {$offset}",
+            $params
         );
+    }
+
+    /** One page of $pageSize rows plus a has_more flag. */
+    public function listPage(int $offset = 0, string $search = '', string $state = 'all', int $pageSize = 20): array
+    {
+        $pageSize = max(1, min(100, $pageSize));
+        $rows = $this->list($pageSize + 1, $offset, $search, $state);
+        $hasMore = count($rows) > $pageSize;
+        if ($hasMore) array_pop($rows);
+        return ['items' => $rows, 'has_more' => $hasMore, 'next_offset' => $offset + count($rows)];
     }
 
     public function recipientTasks(int $limit = 200): array

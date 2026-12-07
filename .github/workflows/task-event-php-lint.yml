@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/task-event-system
+      - feature/task-event-system-v2
   pull_request:
     branches:
       - main

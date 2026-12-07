@@ -16,7 +16,8 @@ final class TaskNotificationController
     {
         require_login();
         $service = new TaskNotificationService($this->db);
-        $notifications = $service->list(200);
+        $unreadPage = $service->listPage(0, '', 'unread', 20);
+        $readPage = $service->listPage(0, '', 'read', 20);
         $recipientTasks = $service->recipientTasks(200);
         $unreadCount = $service->unreadCount();
         $csrf = csrf_token();
@@ -43,6 +44,21 @@ final class TaskNotificationController
 
             $service = new TaskNotificationService($this->db);
             $operation = (string)($_POST['operation'] ?? '');
+            if ($operation === 'list') {
+                $state = (string)($_POST['state'] ?? 'all');
+                if (!in_array($state, ['all', 'unread', 'read'], true)) $state = 'all';
+                $offset = max(0, (int)filter_var($_POST['offset'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['default' => 0]]));
+                $page = $service->listPage($offset, (string)($_POST['search'] ?? ''), $state, 20);
+                foreach ($page['items'] as &$item) {
+                    $item['url'] = $item['task_id']
+                        ? BASE_URL . 'tasks/detail?id=' . (int)$item['task_id']
+                        : ($item['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$item['event_id'] : '#');
+                    $item['related_title'] = $item['task_title'] ?: ($item['event_title'] ?: '');
+                    $item['date_text'] = function_exists('jdate') ? jdate('Y/m/d H:i', strtotime((string)$item['scheduled_at'])) : (string)$item['scheduled_at'];
+                }
+                unset($item);
+                json_response(['success' => true] + $page);
+            }
             if ($operation === 'mark_read') {
                 $id = filter_var($_POST['notification_id'] ?? null, FILTER_VALIDATE_INT);
                 if (!$id || $id <= 0) throw new InvalidArgumentException('شناسه اعلان معتبر نیست.');
