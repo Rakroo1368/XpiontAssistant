@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="<?= BASE_URL ?>build/bootstrap/assets/dist/css/dropdowns.css">
     <link href="<?= BASE_URL ?>build/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <link href="<?= BASE_URL ?>build/css/jalalidatepicker.css" rel="stylesheet">
+    <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css">
+    <script src="<?= BASE_URL ?>build/js/xpoint-theme.js"></script>
     <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
     <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
     <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->

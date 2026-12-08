@@ -17,6 +17,8 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
     <link href='<?= BASE_URL ?>build/img/favicon.png' type='image/x-icon' rel='shortcut icon' />
 
     <link rel="stylesheet" href="<?= BASE_URL ?>build/css/dashboard.min.rtl.css?ver=5.3.0" />
+    <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css">
+    <script src="<?= BASE_URL ?>build/js/xpoint-theme.js"></script>
 
 
     <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
