@@ -495,16 +495,31 @@ foreach ($detail['recipients'] as $recipient) {
     <?php endif; ?>
 
     <?php if ($detail['is_creator'] && $detail['snapshot'] && $detail['snapshot_items']): ?>
+    <?php
+        $snapshotExecLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری', 'in_progress' => 'در حال انجام', 'done' => 'انجام‌شده'];
+        $snapshotRespLabels = ['pending' => 'بدون پاسخ', 'responded' => 'پاسخ داده', 'not_required' => 'نیاز به پاسخ ندارد'];
+    ?>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong>ایجاد تسک پیگیری از فهرست نهایی پاسخ‌نداده‌ها</strong></div>
+        <div class="card-header bg-white"><strong>ایجاد تسک جدید بر اساس وضعیت مخاطبان در زمان بستن</strong></div>
         <div class="card-body">
-            <p class="text-muted">این فهرست در زمان <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($detail['snapshot']['snapshot_at']))) : task_detail_h($detail['snapshot']['snapshot_at']) ?> تثبیت شده است و با پاسخ‌های دیرهنگام تغییر نمی‌کند.</p>
+            <p class="text-muted">وضعیت مخاطبان در زمان <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($detail['snapshot']['snapshot_at']))) : task_detail_h($detail['snapshot']['snapshot_at']) ?> ثبت شده است. مخاطبان را با فیلتر وضعیت انتخاب کنید و برای هر گروه یک تسک «مرحله بعد» یا «پیگیری» جداگانه بسازید؛ این کار را می‌توانید برای گروه‌های دیگر دوباره تکرار کنید.</p>
             <form id="taskFollowUpForm">
                 <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
                 <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <input type="hidden" name="original_title" value="<?= task_detail_h($task['title']) ?>">
                 <div class="row g-3 mb-3">
+                    <div class="col-12">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="purpose" id="followUpPurposeNext" value="next_stage">
+                            <label class="form-check-label" for="followUpPurposeNext">مرحله بعد (برای انجام‌دهندگان)</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="purpose" id="followUpPurposeFollowup" value="followup" checked>
+                            <label class="form-check-label" for="followUpPurposeFollowup">پیگیری (برای انجام‌ندادگان)</label>
+                        </div>
+                    </div>
                     <div class="col-md-6">
-                        <label class="form-label" for="followUpTitle">عنوان تسک پیگیری</label>
+                        <label class="form-label" for="followUpTitle">عنوان تسک جدید</label>
                         <input class="form-control" id="followUpTitle" name="title" maxlength="200" value="<?= task_detail_h('پیگیری: ' . $task['title']) ?>" required>
                     </div>
                     <div class="col-md-3">
@@ -521,19 +536,47 @@ foreach ($detail['recipients'] as $recipient) {
                         <input type="hidden" id="followUpDueGregorian" name="due_at">
                     </div>
                     <div class="col-12">
-                        <label class="form-label" for="followUpDescription">شرح پیگیری</label>
+                        <label class="form-label" for="followUpDescription">شرح تسک جدید</label>
                         <textarea class="form-control" id="followUpDescription" name="description" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="snapshotRespFilter">وضعیت پاسخ</label>
+                        <select class="form-select form-select-sm" id="snapshotRespFilter">
+                            <option value="">همه</option>
+                            <?php foreach ($snapshotRespLabels as $k => $label): ?><option value="<?= task_detail_h($k) ?>"><?= task_detail_h($label) ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small mb-1" for="snapshotExecFilter">وضعیت اجرا</label>
+                        <select class="form-select form-select-sm" id="snapshotExecFilter">
+                            <option value="">همه</option>
+                            <?php foreach ($snapshotExecLabels as $k => $label): ?><option value="<?= task_detail_h($k) ?>"><?= task_detail_h($label) ?></option><?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-6 d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="snapshotSelectVisible">انتخاب موارد نمایش‌داده‌شده</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="snapshotClearSelection">پاک‌کردن انتخاب</button>
+                        <span class="small text-muted align-self-center" id="snapshotSelectedCount"></span>
                     </div>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle">
-                        <thead><tr><th>انتخاب</th><th>مخاطب نهایی</th><th>نوع</th><th>سمت</th><th>شعبه</th></tr></thead>
+                        <thead><tr><th>انتخاب</th><th>مخاطب</th><th>نوع</th><th>وضعیت پاسخ</th><th>وضعیت اجرا</th><th>سمت</th><th>شعبه</th></tr></thead>
                         <tbody>
                         <?php foreach ($detail['snapshot_items'] as $item): ?>
-                            <tr>
-                                <td><input class="form-check-input" type="checkbox" name="snapshot_item_ids[]" value="<?= (int)$item['id'] ?>" checked></td>
+                            <?php
+                                $itemResp = $item['response_status'] ?? null;
+                                $itemExec = $item['execution_status'] ?? null;
+                                if ($itemResp === null && !empty($item['in_unanswered_list'])) { $itemResp = 'pending'; }
+                            ?>
+                            <tr class="snapshotItemRow" data-response="<?= task_detail_h((string)$itemResp) ?>" data-execution="<?= task_detail_h((string)$itemExec) ?>">
+                                <td><input class="form-check-input snapshotItemCheck" type="checkbox" name="snapshot_item_ids[]" value="<?= (int)$item['id'] ?>"></td>
                                 <td><?= task_detail_h($item['recipient_name_snapshot'] ?: $item['recipient_branch_snapshot']) ?></td>
                                 <td><?= $item['recipient_type'] === 'branch' ? 'شعبه مشترک' : 'فرد' ?></td>
+                                <td><?= task_detail_h($itemResp !== null ? ($snapshotRespLabels[$itemResp] ?? $itemResp) : '—') ?></td>
+                                <td><?= task_detail_h($itemExec !== null ? ($snapshotExecLabels[$itemExec] ?? $itemExec) : '—') ?></td>
                                 <td><?= task_detail_h($item['recipient_role_snapshot'] ?: '—') ?></td>
                                 <td><?= task_detail_h($item['recipient_branch_snapshot'] ?: '—') ?></td>
                             </tr>
@@ -541,7 +584,7 @@ foreach ($detail['recipients'] as $recipient) {
                         </tbody>
                     </table>
                 </div>
-                <button class="btn btn-primary" type="submit">ساخت تسک پیگیری برای موارد انتخاب‌شده</button>
+                <button class="btn btn-primary" type="submit">ساخت تسک جدید برای موارد انتخاب‌شده</button>
                 <span id="taskFollowUpMessage" class="text-muted ms-2" role="status"></span>
             </form>
         </div>
@@ -550,11 +593,11 @@ foreach ($detail['recipients'] as $recipient) {
 
     <?php if (!empty($detail['followups'])): ?>
     <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white"><strong>تسک‌های پیگیری ایجادشده</strong></div>
+        <div class="card-header bg-white"><strong>تسک‌های جدید ایجادشده از این تسک</strong></div>
         <div class="card-body">
             <ul class="mb-0">
                 <?php foreach ($detail['followups'] as $followup): ?>
-                    <li><a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$followup['id'] ?>"><?= task_detail_h($followup['title']) ?></a> — <?= task_detail_h($statusLabels[$followup['status']] ?? $followup['status']) ?> — <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($followup['created_at']))) : task_detail_h($followup['created_at']) ?></li>
+                    <li><span class="badge bg-secondary"><?= ($followup['purpose'] ?? 'followup') === 'next_stage' ? 'مرحله بعد' : 'پیگیری' ?></span> <a href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$followup['id'] ?>"><?= task_detail_h($followup['title']) ?></a> — <?= task_detail_h($statusLabels[$followup['status']] ?? $followup['status']) ?> — <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($followup['created_at']))) : task_detail_h($followup['created_at']) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
@@ -883,6 +926,41 @@ foreach ($detail['recipients'] as $recipient) {
 
     const followUpForm = document.getElementById('taskFollowUpForm');
     if (followUpForm) {
+        const rows = Array.from(followUpForm.querySelectorAll('.snapshotItemRow'));
+        const respFilter = document.getElementById('snapshotRespFilter');
+        const execFilter = document.getElementById('snapshotExecFilter');
+        const countLabel = document.getElementById('snapshotSelectedCount');
+        const titleInput = document.getElementById('followUpTitle');
+        const originalTitle = followUpForm.querySelector('[name="original_title"]').value;
+        let titleEdited = false;
+        titleInput.addEventListener('input', () => { titleEdited = true; });
+        const updateCount = () => {
+            countLabel.textContent = followUpForm.querySelectorAll('.snapshotItemCheck:checked').length + ' مورد انتخاب شده';
+        };
+        const applyFilter = () => {
+            rows.forEach(row => {
+                const okResp = !respFilter.value || row.dataset.response === respFilter.value;
+                const okExec = !execFilter.value || row.dataset.execution === execFilter.value;
+                row.hidden = !(okResp && okExec);
+            });
+        };
+        respFilter.addEventListener('change', applyFilter);
+        execFilter.addEventListener('change', applyFilter);
+        document.getElementById('snapshotSelectVisible').addEventListener('click', () => {
+            rows.forEach(row => { if (!row.hidden) row.querySelector('.snapshotItemCheck').checked = true; });
+            updateCount();
+        });
+        document.getElementById('snapshotClearSelection').addEventListener('click', () => {
+            rows.forEach(row => { row.querySelector('.snapshotItemCheck').checked = false; });
+            updateCount();
+        });
+        followUpForm.addEventListener('change', event => {
+            if (event.target.classList.contains('snapshotItemCheck')) updateCount();
+            if (event.target.name === 'purpose' && !titleEdited) {
+                titleInput.value = (event.target.value === 'next_stage' ? 'مرحله بعد: ' : 'پیگیری: ') + originalTitle;
+            }
+        });
+        updateCount();
         followUpForm.addEventListener('submit', event => {
             event.preventDefault();
             sendForm(followUpForm, 'create_follow_up', document.getElementById('taskFollowUpMessage'), 'برای مخاطبان انتخاب‌شده یک تسک جدید ایجاد شود؟');

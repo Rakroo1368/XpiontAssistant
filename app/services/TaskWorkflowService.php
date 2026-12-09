@@ -332,6 +332,81 @@ $latest = $this->fetchOne(
         }
     }
 
+    /**
+     * Records every active recipient with the status they have at close time.
+     * Membership of the "unanswered" list stays frozen (in_unanswered_list); only statuses are refreshed.
+     */
+    private function captureCloseSnapshot(int $taskId): void
+    {
+        $snapshot = $this->fetchOne(
+            "SELECT id FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
+            [$taskId]
+        );
+        $isNewSnapshot = !$snapshot;
+        if ($isNewSnapshot) {
+            $this->execute(
+                "INSERT INTO task_unanswered_snapshots (task_id, generated_by, snapshot_reason, snapshot_at)
+                 VALUES (?, ?, 'creator_closed', NOW())",
+                'ii',
+                [$taskId, $this->actorId]
+            );
+            $snapshotId = (int)$this->db->insert_id;
+        } else {
+            $snapshotId = (int)$snapshot['id'];
+        }
+
+        $recipients = $this->fetchAll(
+            "SELECT recipient_type, recipient_user_id, recipient_branch_id, recipient_name_snapshot,
+                    recipient_role_snapshot, recipient_branch_snapshot, response_status, execution_status
+             FROM task_recipients
+             WHERE task_id = ? AND is_active = 1",
+            [$taskId]
+        );
+        $existing = [];
+        foreach ($this->fetchAll(
+            "SELECT id, recipient_type, recipient_user_id, recipient_branch_id
+             FROM task_unanswered_snapshot_items WHERE snapshot_id = ?",
+            [$snapshotId]
+        ) as $row) {
+            $existing[$row['recipient_type'] . ':' . (int)($row['recipient_user_id'] ?? $row['recipient_branch_id'])] = (int)$row['id'];
+        }
+
+        foreach ($recipients as $item) {
+            $key = $item['recipient_type'] . ':' . (int)($item['recipient_user_id'] ?? $item['recipient_branch_id']);
+            if (isset($existing[$key])) {
+                $this->execute(
+                    "UPDATE task_unanswered_snapshot_items
+                     SET response_status = ?, execution_status = ?, status_captured_at = NOW()
+                     WHERE id = ?",
+                    'ssi',
+                    [$item['response_status'], $item['execution_status'], $existing[$key]]
+                );
+                continue;
+            }
+            $inUnanswered = ($isNewSnapshot && $item['response_status'] === 'pending') ? 1 : 0;
+            $this->execute(
+                "INSERT INTO task_unanswered_snapshot_items
+                    (snapshot_id, recipient_type, recipient_user_id, recipient_branch_id,
+                     recipient_name_snapshot, recipient_role_snapshot, recipient_branch_snapshot,
+                     response_status, execution_status, status_captured_at, in_unanswered_list)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)",
+                'isiisssssi',
+                [
+                    $snapshotId,
+                    $item['recipient_type'],
+                    $item['recipient_user_id'] === null ? null : (int)$item['recipient_user_id'],
+                    $item['recipient_branch_id'] === null ? null : (int)$item['recipient_branch_id'],
+                    $item['recipient_name_snapshot'],
+                    $item['recipient_role_snapshot'],
+                    $item['recipient_branch_snapshot'],
+                    $item['response_status'],
+                    $item['execution_status'],
+                    $inUnanswered,
+                ]
+            );
+        }
+    }
+
     public function closeTask(int $taskId, string $reason = ''): void
     {
         $this->assertActiveActor();
@@ -363,46 +438,7 @@ $latest = $this->fetchOne(
                 throw new InvalidArgumentException('برای بستن تسک پیش از دریافت همه پاسخ‌ها، ثبت دلیل الزامی است.');
             }
 
-            $snapshot = $this->fetchOne(
-                "SELECT id FROM task_unanswered_snapshots WHERE task_id = ? LIMIT 1",
-                [$taskId]
-            );
-            if (!$snapshot) {
-                $this->execute(
-                    "INSERT INTO task_unanswered_snapshots
-                        (task_id, generated_by, snapshot_reason, snapshot_at)
-                     VALUES (?, ?, 'creator_closed', NOW())",
-                    'ii',
-                    [$taskId, $this->actorId]
-                );
-                $snapshotId = (int)$this->db->insert_id;
-
-                $unanswered = $this->fetchAll(
-                    "SELECT recipient_type, recipient_user_id, recipient_branch_id,
-                            recipient_name_snapshot, recipient_role_snapshot, recipient_branch_snapshot
-                     FROM task_recipients
-                     WHERE task_id = ? AND is_active = 1 AND response_status = 'pending'",
-                    [$taskId]
-                );
-                foreach ($unanswered as $item) {
-                    $this->execute(
-                        "INSERT INTO task_unanswered_snapshot_items
-                            (snapshot_id, recipient_type, recipient_user_id, recipient_branch_id,
-                             recipient_name_snapshot, recipient_role_snapshot, recipient_branch_snapshot)
-                         VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        'isiisss',
-                        [
-                            $snapshotId,
-                            $item['recipient_type'],
-                            $item['recipient_user_id'] === null ? null : (int)$item['recipient_user_id'],
-                            $item['recipient_branch_id'] === null ? null : (int)$item['recipient_branch_id'],
-                            $item['recipient_name_snapshot'],
-                            $item['recipient_role_snapshot'],
-                            $item['recipient_branch_snapshot'],
-                        ]
-                    );
-                }
-            }
+            $this->captureCloseSnapshot($taskId);
 
             $this->execute(
                 "UPDATE tasks
@@ -592,12 +628,16 @@ $latest = $this->fetchOne(
             static fn($id) => $id > 0
         )));
         if (!$snapshotItemIds) {
-            throw new InvalidArgumentException('حداقل یک مخاطب از فهرست نهایی پاسخ‌نداده‌ها را انتخاب کنید.');
+            throw new InvalidArgumentException('حداقل یک مخاطب از فهرست نهایی را انتخاب کنید.');
         }
 
+        $purpose = (string)($input['purpose'] ?? 'followup');
+        if (!in_array($purpose, ['followup', 'next_stage'], true)) {
+            throw new InvalidArgumentException('نوع تسک جدید معتبر نیست.');
+        }
         $title = trim((string)($input['title'] ?? ''));
         if ($title === '') {
-            $title = 'پیگیری: ' . trim((string)($input['original_title'] ?? ''));
+            $title = ($purpose === 'next_stage' ? 'مرحله بعد: ' : 'پیگیری: ') . trim((string)($input['original_title'] ?? ''));
         }
         if ($title === '' || mb_strlen($title, 'UTF-8') > 200) {
             throw new InvalidArgumentException('عنوان تسک پیگیری الزامی و حداکثر ۲۰۰ کاراکتر است.');
@@ -678,14 +718,14 @@ $latest = $this->fetchOne(
                      description, priority, due_at, hierarchy_visibility, popup_enabled,
                      branch_response_policy, status)
                  VALUES (?, ?, ?, ?, 'report', ?, ?, ?, ?, 0, ?, 'any_member', 'active')",
-                'iiissssssi',
+                'iiisssssi',
                 [
                     $this->actorId,
                     $creatorUnitId,
                     $targetUnitId > 0 ? $targetUnitId : null,
                     $original['task_kind'],
                     $title,
-                    $input['description'] ?? ('پیگیری تسک شماره ' . $originalTaskId),
+                    $input['description'] ?? (($purpose === 'next_stage' ? 'مرحله بعد تسک شماره ' : 'پیگیری تسک شماره ') . $originalTaskId),
                     $priority,
                     $dueAt,
                     !empty($original['popup_enabled']) ? 1 : 0,
@@ -751,10 +791,10 @@ $latest = $this->fetchOne(
             }
 
             $this->execute(
-                "INSERT INTO task_followups (original_task_id, followup_task_id, snapshot_id, created_by)
-                 VALUES (?, ?, ?, ?)",
-                'iiii',
-                [$originalTaskId, $followupTaskId, (int)$snapshot['id'], $this->actorId]
+                "INSERT INTO task_followups (original_task_id, followup_task_id, snapshot_id, purpose, created_by)
+                 VALUES (?, ?, ?, ?, ?)",
+                'iiisi',
+                [$originalTaskId, $followupTaskId, (int)$snapshot['id'], $purpose, $this->actorId]
             );
             $this->execute(
                 "INSERT INTO task_history (task_id, actor_user_id, action, before_data, after_data, reason)
@@ -767,8 +807,9 @@ $latest = $this->fetchOne(
                         'follow_up_of_task_id' => $originalTaskId,
                         'snapshot_id' => (int)$snapshot['id'],
                         'snapshot_item_ids' => $snapshotItemIds,
+                        'purpose' => $purpose,
                     ], JSON_UNESCAPED_UNICODE),
-                    'پیگیری مخاطبان پاسخ‌نداده تسک شماره ' . $originalTaskId,
+                    ($purpose === 'next_stage' ? 'مرحله بعد برای مخاطبان تسک شماره ' : 'پیگیری مخاطبان تسک شماره ') . $originalTaskId,
                 ]
             );
 
@@ -986,7 +1027,7 @@ $latest = $this->fetchOne(
             [(int)$snapshot['id']]
         ) : [];
         $followups = $isCreator ? $this->fetchAll(
-            "SELECT t.id, t.title, t.status, t.created_at
+            "SELECT t.id, t.title, t.status, t.created_at, f.purpose
              FROM task_followups f
              INNER JOIN tasks t ON t.id = f.followup_task_id
              WHERE f.original_task_id = ? AND t.deleted_at IS NULL

@@ -433,12 +433,14 @@ final class TaskController
                         'description' => $_POST['description'] ?? '',
                         'priority' => $_POST['priority'] ?? 'important',
                         'due_at' => $_POST['due_at'] ?? null,
+                        'purpose' => $_POST['purpose'] ?? 'followup',
+                        'original_title' => $_POST['original_title'] ?? '',
                     ]
                 );
                 json_response([
                     'success' => true,
                     'task_id' => $followupTaskId,
-                    'message' => 'تسک پیگیری ثبت شد.',
+                    'message' => (($_POST['purpose'] ?? '') === 'next_stage') ? 'تسک مرحله بعد ثبت شد.' : 'تسک پیگیری ثبت شد.',
                 ]);
             }
 
