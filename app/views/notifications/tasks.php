@@ -30,7 +30,7 @@ function notification_h($value): string
         <?php if (!$unreadPage['items']): ?><div class="text-muted py-3 emptyNote">اعلان خوانده‌نشده‌ای وجود ندارد.</div><?php endif; ?>
         <?php foreach ($unreadPage['items'] as $notification): ?>
             <?php $targetUrl = $notification['task_id'] ? BASE_URL . 'tasks/detail?id=' . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
-            <article class="card notificationCard">
+            <article class="card notificationCard notificationCardUnread" style="cursor:pointer" data-notification-id="<?= (int)$notification['id'] ?>" data-url="<?= notification_h($targetUrl) ?>">
                 <div class="card-body d-flex justify-content-between gap-3">
                     <div><strong><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($notification['title']) ?></a></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
                         <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>
@@ -107,7 +107,7 @@ function notification_h($value): string
         const related = n.related_title ? `<div class="mt-2"><a class="notificationOpen" data-notification-id="${n.id}" href="${esc(n.url)}">${esc(n.related_title)}</a></div>` : '';
         const date = `<small class="text-muted">${esc(n.date_text)}</small>`;
         if (state === 'unread') {
-            return `<article class="card notificationCard"><div class="card-body d-flex justify-content-between gap-3"><div><strong><a class="notificationOpen" data-notification-id="${n.id}" href="${esc(n.url)}">${esc(n.title)}</a></strong><div>${esc(n.message)}</div>${related}${date}</div><button class="btn btn-sm btn-outline-secondary markNotificationRead" type="button" data-id="${n.id}">خواندم</button></div></article>`;
+            return `<article class="card notificationCard notificationCardUnread" style="cursor:pointer" data-notification-id="${n.id}" data-url="${esc(n.url)}"><div class="card-body d-flex justify-content-between gap-3"><div><strong><a class="notificationOpen" data-notification-id="${n.id}" href="${esc(n.url)}">${esc(n.title)}</a></strong><div>${esc(n.message)}</div>${related}${date}</div><button class="btn btn-sm btn-outline-secondary markNotificationRead" type="button" data-id="${n.id}">خواندم</button></div></article>`;
         }
         return `<article class="card notificationCard"><div class="card-body"><strong>${esc(n.title)}</strong><div>${esc(n.message)}</div>${related}${date}</div></article>`;
     };
@@ -160,6 +160,22 @@ function notification_h($value): string
                     await post('mark_read', event.currentTarget.dataset.notificationId);
                     window.location.href = target;
                 } catch (error) {
+                    message.textContent = error.message;
+                }
+            });
+        });
+        root.querySelectorAll('.notificationCardUnread:not([data-bound])').forEach(card => {
+            card.dataset.bound = '1';
+            card.addEventListener('click', async event => {
+                // Links and the "خواندم" button keep their own handlers.
+                if (event.target.closest('a, button') || card.dataset.busy) return;
+                const target = card.dataset.url;
+                card.dataset.busy = '1';
+                try {
+                    await post('mark_read', card.dataset.notificationId);
+                    if (!target || target === '#') window.location.reload(); else window.location.href = target;
+                } catch (error) {
+                    delete card.dataset.busy;
                     message.textContent = error.message;
                 }
             });

@@ -233,6 +233,34 @@ final class EventService
         );
 
         $seen = array_fill_keys(array_map(static fn($row) => (int)$row['id'], $rows), true);
+
+        // Superiors see standalone events (and any other events) registered by
+        // users whose role sits below theirs in the role tree.
+        $subordinateRoleIds = $this->scope->descendantRoleIdsForUser($this->actorId);
+        if ($subordinateRoleIds) {
+            $placeholders = implode(',', array_fill(0, count($subordinateRoleIds), '?'));
+            $subordinateEvents = $this->fetchAll(
+                "SELECT e.*, creator.full_name AS creator_name,
+                        r.name AS region_name, b.branch_name, un.name AS unit_name
+                 FROM events e
+                 INNER JOIN users creator ON creator.id = e.creator_user_id
+                 LEFT JOIN regions r ON r.id = e.region_id
+                 LEFT JOIN branches b ON b.id = e.branch_id
+                 LEFT JOIN units un ON un.id = e.unit_id
+                 WHERE e.deleted_at IS NULL
+                   AND creator.role_id IN ({$placeholders})
+                 ORDER BY e.occurred_at DESC, e.id DESC
+                 LIMIT 300",
+                $subordinateRoleIds
+            );
+            foreach ($subordinateEvents as $row) {
+                if (!isset($seen[(int)$row['id']])) {
+                    $rows[] = $row;
+                    $seen[(int)$row['id']] = true;
+                }
+            }
+        }
+
         $linked = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT DISTINCT e.*, creator.full_name AS creator_name,
                     r.name AS region_name, b.branch_name, un.name AS unit_name,
@@ -268,6 +296,10 @@ final class EventService
             }
         }
 
+        usort($rows, static function ($a, $b) {
+            return [$b['occurred_at'], (int)$b['id']] <=> [$a['occurred_at'], (int)$a['id']];
+        });
+
         return $rows;
     }
 
@@ -294,6 +326,9 @@ final class EventService
             [$eventId, $this->actorId]
         );
 
+        $isSuperior = !$isCreator
+            && $this->scope->isRoleAncestorOfUser($this->actorId, (int)$event['creator_user_id']);
+
         $linkedTasks = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT t.id, t.title, t.status, t.creator_user_id, t.hierarchy_visibility
              FROM event_tasks et
@@ -309,13 +344,13 @@ final class EventService
                 break;
             }
         }
-        if (!$isCreator && !$isParticipant && !$canSeeThroughTask) {
+        if (!$isCreator && !$isParticipant && !$isSuperior && !$canSeeThroughTask) {
             throw new RuntimeException('شما به این ایونت دسترسی ندارید.');
         }
 
         $participants = [];
         $tasks = [];
-        if ($isCreator) {
+        if ($isCreator || $isSuperior) {
             $participants = $this->fetchAll(
                 "SELECT u.id, u.full_name
                  FROM event_participants ep
@@ -338,6 +373,7 @@ final class EventService
             'tasks' => $tasks,
             'is_creator' => $isCreator,
             'is_participant' => $isParticipant,
+            'is_superior' => $isSuperior,
             'can_edit' => $isCreator,
             'can_delete' => $isCreator,
         ];

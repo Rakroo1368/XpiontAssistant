@@ -260,7 +260,7 @@ final class WorkAttachmentService
         }
         if ($ownerType === 'event') {
             $detail = $this->events->eventDetail($ownerId);
-            if (empty($detail['is_creator']) && empty($detail['is_participant'])) {
+            if (empty($detail['is_creator']) && empty($detail['is_participant']) && empty($detail['is_superior'])) {
                 throw new RuntimeException('ناظر فقط‌خواندنی اجازه مشاهده پیوست‌های ایونت را ندارد.');
             }
             return;

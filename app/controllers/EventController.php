@@ -46,7 +46,7 @@ final class EventController
             $detail = $service->eventDetail((int)$eventId);
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
             $attachmentService = new WorkAttachmentService($this->db);
-            $eventAttachments = ($detail['is_creator'] || $detail['is_participant'])
+            $eventAttachments = ($detail['is_creator'] || $detail['is_participant'] || !empty($detail['is_superior']))
                 ? $attachmentService->listForOwner('event', (int)$eventId)
                 : [];
             $participants = $detail['is_creator'] ? $service->eligibleParticipants() : [];

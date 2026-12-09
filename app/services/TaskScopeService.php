@@ -245,6 +245,48 @@ final class TaskScopeService
 
 
     /**
+     * Role ids strictly below the user's role in the role tree (children,
+     * grandchildren, ...). The user's own role is never included, so peers
+     * stay peers. Used for "superior can see subordinates' records" rules.
+     */
+    public function descendantRoleIdsForUser(int $userId): array
+    {
+        $user = $this->userRow($userId);
+        if (!$user || empty($user['role_id'])) {
+            return [];
+        }
+        if ($this->roleParentCache === null) {
+            $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
+            $this->roleParentCache = [];
+            foreach ($roles as $role) {
+                $this->roleParentCache[(int)$role['id']] = $role['parent_role_id'] === null
+                    ? null
+                    : (int)$role['parent_role_id'];
+            }
+        }
+        $childrenByParent = [];
+        foreach ($this->roleParentCache as $roleId => $parentId) {
+            if ($parentId !== null) {
+                $childrenByParent[$parentId][] = $roleId;
+            }
+        }
+        $rootId = (int)$user['role_id'];
+        $found = [];
+        $queue = $childrenByParent[$rootId] ?? [];
+        while ($queue) {
+            $id = array_shift($queue);
+            if ($id === $rootId || isset($found[$id])) {
+                continue;
+            }
+            $found[$id] = true;
+            foreach ($childrenByParent[$id] ?? [] as $childId) {
+                $queue[] = $childId;
+            }
+        }
+        return array_keys($found);
+    }
+
+    /**
      * A cross-unit grant is directional: A -> B does not imply B -> A.
      * This check only authorizes task creation for the target unit; it does
      * not grant access to that unit's unrelated records.

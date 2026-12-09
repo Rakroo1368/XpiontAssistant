@@ -36,7 +36,7 @@ if (!empty($event['occurred_at'])) {
         </div>
     </div>
 
-    <?php if ($detail['is_creator']): ?>
+    <?php if ($detail['is_creator'] || !empty($detail['is_superior'])): ?>
     <div class="card shadow-sm mb-3">
         <div class="card-header bg-white"><strong>افراد مرتبط</strong></div>
         <div class="card-body">
