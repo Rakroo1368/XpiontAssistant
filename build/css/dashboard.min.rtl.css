@@ -13384,7 +13384,7 @@ a:hover {
 
 .content-header {
 	position: relative;
-	padding: 15px 15px 0
+	padding: 30px 15px 0;
 }
 
 .content-header>h1 {
@@ -13478,7 +13478,7 @@ a:hover {
 	}
 
 	.main-header .navbar {
-		margin: 0
+		margin: 0px;
 	}
 
 	.main-header .navbar-custom-menu {
@@ -18370,7 +18370,7 @@ pre {
 }
 
 .skin-blue .main-header .navbar .sidebar-toggle:hover {
-	background-color: ##626875
+	background-color: #626875
 }
 
 @media (max-width:767px) {
@@ -18398,7 +18398,7 @@ pre {
 }
 
 .skin-blue .main-header li.user-header {
-	background-color: #6B7280
+	background-color: #e4e4e4
 }
 
 .skin-blue .content-header {
