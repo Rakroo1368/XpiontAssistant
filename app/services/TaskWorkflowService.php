@@ -159,7 +159,7 @@ final class TaskWorkflowService
             }
 $latest = $this->fetchOne(
                 "SELECT id FROM task_responses
-                 WHERE task_recipient_id = ?
+                 WHERE task_recipient_id = ? AND author_side = 'recipient'
                  ORDER BY id DESC LIMIT 1",
                 [(int)$recipient['id']]
             );
@@ -244,6 +244,146 @@ $latest = $this->fetchOne(
 
             $this->db->commit();
             return $responseId;
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    private function isActorRecipientMember(array $recipient): bool
+    {
+        if ($recipient['recipient_type'] === 'individual') {
+            return (int)$recipient['recipient_user_id'] === $this->actorId;
+        }
+        return in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
+    }
+
+    /**
+     * One chat message in a recipient's conversation, from either side.
+     * - creator: allowed any time (task not deleted); notifies the recipient(s)
+     * - recipient member: only while the task accepts responses; the first message of a
+     *   still-pending recipient is a normal report (submitResponse) so statuses stay consistent
+     * The kind (report|question) only drives the creator's notification text.
+     */
+    public function postThreadMessage(int $taskId, int $recipientId, string $text, string $kind = 'report', bool $hasAttachments = false): int
+    {
+        $this->assertActiveActor();
+        $text = trim($text);
+        if ($text === '' && !$hasAttachments) {
+            throw new InvalidArgumentException('متن پیام یا حداقل یک فایل پیوست کنید.');
+        }
+        if (mb_strlen($text, 'UTF-8') > 50000) {
+            throw new InvalidArgumentException('متن پیام بیش از حد مجاز است.');
+        }
+        if (!in_array($kind, ['report', 'question'], true)) {
+            throw new InvalidArgumentException('نوع پیام معتبر نیست.');
+        }
+
+        $task = $this->fetchOne("SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL", [$taskId]);
+        if (!$task) throw new RuntimeException('تسک موردنظر پیدا نشد.');
+        $recipient = $this->fetchOne(
+            "SELECT * FROM task_recipients WHERE id = ? AND task_id = ? AND is_active = 1",
+            [$recipientId, $taskId]
+        );
+        if (!$recipient) throw new RuntimeException('مخاطب موردنظر در این تسک پیدا نشد.');
+
+        $isCreator = (int)$task['creator_user_id'] === $this->actorId;
+        if (!$isCreator) {
+            if (!$this->isActorRecipientMember($recipient)) {
+                throw new RuntimeException('شما اجازه ثبت پیام در این گفت‌وگو را ندارید.');
+            }
+            if (!in_array($task['status'], ['active', 'awaiting_review'], true)) {
+                throw new RuntimeException('برای تسک بسته‌شده امکان ثبت پیام وجود ندارد.');
+            }
+            if ($task['delivery_type'] !== 'report') {
+                throw new RuntimeException('این تسک صرفاً اطلاع‌رسانی است و پیام نمی‌پذیرد.');
+            }
+            if ($recipient['response_status'] === 'pending') {
+                return $this->submitResponse($taskId, $text, $hasAttachments, $recipientId, $kind);
+            }
+        }
+
+        $this->db->begin_transaction();
+        try {
+            $lastRecipientKind = $isCreator ? $this->fetchOne(
+                "SELECT response_kind FROM task_responses
+                 WHERE task_recipient_id = ? AND author_side = 'recipient' ORDER BY id DESC LIMIT 1",
+                [$recipientId]
+            ) : null;
+
+            $this->execute(
+                "INSERT INTO task_responses
+                    (task_recipient_id, submitted_by, author_side, response_type, response_kind, response_text)
+                 VALUES (?, ?, ?, ?, ?, ?)",
+                'iissss',
+                [
+                    $recipientId,
+                    $this->actorId,
+                    $isCreator ? 'creator' : 'recipient',
+                    $hasAttachments ? 'mixed' : 'text',
+                    $isCreator ? 'report' : $kind,
+                    $text !== '' ? $text : null,
+                ]
+            );
+            $messageId = (int)$this->db->insert_id;
+
+            if ($isCreator) {
+                if ($recipient['recipient_type'] === 'individual') {
+                    $notifyIds = [(int)$recipient['recipient_user_id']];
+                } else {
+                    $notifyIds = array_map('intval', array_column($this->fetchAll(
+                        "SELECT DISTINCT u.id
+                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
+                         WHERE u.status = 1 AND u.deleted_at IS NULL
+                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
+                        [(int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
+                    ), 'id'));
+                }
+                $answeredQuestion = $lastRecipientKind && $lastRecipientKind['response_kind'] === 'question';
+                foreach (array_unique($notifyIds) as $userId) {
+                    if ($userId <= 0 || $userId === $this->actorId) continue;
+                    $this->execute(
+                        "INSERT INTO task_notifications
+                            (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                         VALUES (?, ?, ?, ?, ?, NOW(), 'pending')",
+                        'iisss',
+                        [
+                            $userId,
+                            $taskId,
+                            $answeredQuestion ? 'task_question_answered' : 'task_response_comment',
+                            (string)$task['title'],
+                            $answeredQuestion
+                                ? 'ثبت‌کننده تسک به سؤال شما پاسخ داده است.'
+                                : 'ثبت‌کننده تسک در گفت‌وگوی شما پیام جدیدی ثبت کرده است.',
+                        ]
+                    );
+                }
+            } else {
+                $this->execute(
+                    "UPDATE task_recipients SET activity_version = activity_version + 1 WHERE id = ?",
+                    'i',
+                    [$recipientId]
+                );
+                $isQuestion = $kind === 'question';
+                $this->execute(
+                    "INSERT INTO task_notifications
+                        (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                     VALUES (?, ?, ?, ?, ?, NOW(), 'pending')",
+                    'iisss',
+                    [
+                        (int)$task['creator_user_id'],
+                        $taskId,
+                        $isQuestion ? 'task_question' : 'task_response',
+                        (string)$task['title'],
+                        $isQuestion
+                            ? 'یکی از مخاطبان در گفت‌وگوی تسک سؤال ثبت کرده است.'
+                            : 'یکی از مخاطبان در گفت‌وگوی تسک پاسخ جدیدی ثبت کرده است.',
+                    ]
+                );
+            }
+
+            $this->db->commit();
+            return $messageId;
         } catch (Throwable $e) {
             $this->db->rollback();
             throw $e;
@@ -965,7 +1105,7 @@ $latest = $this->fetchOne(
                     (SELECT MAX(rr.created_at) FROM task_responses rr
                      WHERE rr.task_recipient_id = tr.id AND rr.supersedes_response_id IS NOT NULL) AS last_response_change_at,
                     (SELECT MAX(rr.created_at) FROM task_responses rr
-                     WHERE rr.task_recipient_id = tr.id) AS last_response_at
+                     WHERE rr.task_recipient_id = tr.id AND rr.author_side = 'recipient') AS last_response_at
              FROM task_recipients tr
              LEFT JOIN users responder ON responder.id = tr.response_user_id
              WHERE tr.task_id = ?

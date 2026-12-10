@@ -51,7 +51,7 @@ final class TaskNotificationController
                 $page = $service->listPage($offset, (string)($_POST['search'] ?? ''), $state, 20);
                 foreach ($page['items'] as &$item) {
                     $item['url'] = $item['task_id']
-                        ? BASE_URL . 'tasks/detail?id=' . (int)$item['task_id']
+                        ? BASE_URL . (in_array($item['notification_type'] ?? '', ['task_question', 'task_response'], true) ? 'tasks/recipient-status?id=' : 'tasks/detail?id=') . (int)$item['task_id']
                         : ($item['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$item['event_id'] : '#');
                     $item['related_title'] = $item['task_title'] ?: ($item['event_title'] ?: '');
                     $item['date_text'] = function_exists('jdate') ? jdate('Y/m/d H:i', strtotime((string)$item['scheduled_at'])) : (string)$item['scheduled_at'];

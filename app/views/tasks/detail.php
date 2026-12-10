@@ -372,124 +372,55 @@ foreach ($detail['recipients'] as $recipient) {
     </div>
     <?php endif; ?>
 
+    <?php require_once __DIR__ . '/_thread_helpers.php'; ?>
     <?php if (($detail['responses'] && (!$detail['is_creator'] || !empty($detail['is_observer']))) || !empty($detail['is_observer'])): ?>
+    <?php
+        $chatMyId = (int)($_SESSION['user_id'] ?? 0);
+        $chatMyRecipientIds = array_map(static fn($r) => (int)$r['id'], $detail['updateable_recipients'] ?? []);
+        $chatTaskAcceptsReplies = in_array($task['status'], ['active', 'awaiting_review'], true) && $task['delivery_type'] === 'report';
+        $chatMessages = task_thread_build_messages($detail);
+        $chatThreadRecipients = array_values(array_filter($detail['recipients'], static fn($r) => !empty($r['is_active'])));
+    ?>
     <div class="card shadow-sm mb-3" id="taskObserverResponseSection">
-        <div class="card-header bg-white"><strong>پاسخ‌ها و ایونت‌های مخاطبان</strong></div>
+        <div class="card-header bg-white"><strong>گفت‌وگو با مخاطبان (پاسخ‌ها، سؤال‌ها، ایونت‌ها و فایل‌ها)</strong></div>
         <div class="card-body">
             <div class="small text-muted mb-2" id="taskSelectedRecipientLabel">ابتدا یک مخاطب را از جدول وضعیت مخاطبان انتخاب کنید.</div>
             <div class="row g-2 mb-3">
-                <div class="col-md-8"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی پاسخ‌دهنده یا متن پاسخ"></div>
-                <div class="col-md-4"><select class="form-select" id="taskResponseKindFilter"><option value="">همه انواع پاسخ</option><option value="report">گزارش</option><option value="question">سؤال</option></select></div>
+                <div class="col-md-8"><input type="search" class="form-control" id="taskResponseSearch" placeholder="جست‌وجوی نام یا متن پیام"></div>
+                <div class="col-md-4"><select class="form-select" id="taskResponseKindFilter"><option value="">همه پیام‌ها</option><option value="report">گزارش مخاطب</option><option value="question">سؤال مخاطب</option></select></div>
             </div>
             <div id="taskResponseList">
-            <?php if (!$detail['responses']): ?><div class="text-muted">برای این تسک هنوز پاسخی ثبت نشده است.</div><?php endif; ?>
-            <?php foreach ($detail['responses'] as $response): ?>
-                <?php $responseSearch = mb_strtolower(($response['submitter_name'] ?? '') . ' ' . ($response['response_text'] ?? ''), 'UTF-8'); ?>
-                <div class="taskResponseCard border-bottom pb-3 mb-3" data-recipient-id="<?= (int)$response['task_recipient_id'] ?>" data-search="<?= task_detail_h($responseSearch) ?>" data-kind="<?= task_detail_h($response['response_kind'] ?? 'report') ?>">
-                    <div class="d-flex justify-content-between flex-wrap gap-2 text-muted small mb-2">
-                        <span><?= task_detail_h($response['submitter_name']) ?></span>
-                        <span><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_detail_h($response['created_at']) ?></span>
-                    </div>
-                    <div class="mb-2"><span class="badge bg-<?= ($response['response_kind'] ?? 'report') === 'question' ? 'warning text-dark' : 'secondary' ?>"><?= ($response['response_kind'] ?? 'report') === 'question' ? 'سؤال مخاطب' : 'گزارش مخاطب' ?></span></div>
-                    <div style="white-space:pre-wrap"><?= task_detail_h($response['response_text']) ?></div>
-                    <?php if (!empty($response['events'])): ?>
-                        <div class="mt-2"><strong>ایونت‌های متصل:</strong><ul><?php foreach ($response['events'] as $linkedEvent): ?><li><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$linkedEvent['event_id'] ?>"><?= task_detail_h($linkedEvent['title']) ?></a> — <?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($linkedEvent['occurred_at']))) : task_detail_h($linkedEvent['occurred_at']) ?></li><?php endforeach; ?></ul></div>
-                    <?php endif; ?>
-                    <?php if (!empty($response['comments'])): ?>
-                        <div class="mt-3 border rounded p-2"><strong>گفت‌وگو درباره پاسخ</strong>
-                            <?php foreach ($response['comments'] as $comment): ?>
-                                <div class="border-top mt-2 pt-2"><strong><?= task_detail_h($comment['author_name']) ?></strong> <small class="text-muted"><?= function_exists('jdate') ? task_detail_h(jdate('Y/m/d H:i', strtotime($comment['created_at']))) : task_detail_h($comment['created_at']) ?></small><div><?= nl2br(task_detail_h($comment['comment_text'])) ?></div></div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                    <?php if ($detail['is_creator']): ?>
-                        <form class="responseCommentForm mt-3">
-                            <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
-                            <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
-                            <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
-                            <label class="form-label">پاسخ / توضیح ثبت‌کننده</label>
-                            <textarea class="form-control mb-2" name="comment_text" rows="2" maxlength="5000" required></textarea>
-                            <button class="btn btn-sm btn-outline-primary" type="submit">ثبت توضیح</button>
-                            <span class="text-muted ms-2 responseCommentMessage" role="status"></span>
-                        </form>
-                    <?php endif; ?>
-                    <?php if (can('create_events') && ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0) || $detail['is_creator'])): ?>
-                        <details class="mt-3"><summary class="text-primary" style="cursor:pointer">ثبت ایونت مرتبط با این پاسخ</summary>
-                            <form class="responseEventForm mt-2">
-                                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
-                                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
-                                <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
-                                <div class="row g-2 mb-2">
-                                    <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="responseEventUnit<?= (int)$response['id'] ?>">واحد</label>
-                                        <select class="form-select form-select-sm" id="responseEventUnit<?= (int)$response['id'] ?>" name="unit_id">
-                                            <option value="">انتخاب واحد</option>
-                                            <?php foreach (($eventLocationOptions['units'] ?? []) as $eventUnit): ?>
-                                                <option value="<?= (int)$eventUnit['id'] ?>"><?= task_detail_h($eventUnit['name']) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="responseEventRegion<?= (int)$response['id'] ?>">منطقه</label>
-                                        <select class="form-select form-select-sm responseEventRegion" id="responseEventRegion<?= (int)$response['id'] ?>" name="region_id">
-                                            <option value="">انتخاب منطقه</option>
-                                            <?php foreach (($eventLocationOptions['regions'] ?? []) as $eventRegion): ?>
-                                                <option value="<?= (int)$eventRegion['id'] ?>"><?= task_detail_h($eventRegion['name']) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="responseEventBranch<?= (int)$response['id'] ?>">شعبه</label>
-                                        <select class="form-select form-select-sm responseEventBranch" id="responseEventBranch<?= (int)$response['id'] ?>" name="branch_id" data-branch-scoped="<?= $eventBranchScoped ? '1' : '0' ?>">
-                                            <option value="">انتخاب شعبه</option>
-                                            <?php foreach (($eventLocationOptions['branches'] ?? []) as $eventBranch): ?>
-                                                <option value="<?= (int)$eventBranch['id'] ?>" data-region-id="<?= (int)($eventBranch['region_id'] ?? 0) ?>"><?= task_detail_h($eventBranch['branch_name']) ?><?= !empty($eventBranch['region_name']) ? ' — ' . task_detail_h($eventBranch['region_name']) : '' ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                </div>
-                                <input class="form-control mb-2" name="event_title" maxlength="200" placeholder="عنوان ایونت" required>
-                                <input class="form-control mb-2" type="text" data-jdp data-jdp-target-value-input="#responseEventDateGregorian<?= (int)$response['id'] ?>" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی" required>
-                                <input type="hidden" id="responseEventDateGregorian<?= (int)$response['id'] ?>" name="occurred_at">
-                                <input class="form-control mb-2" name="location_text" maxlength="255" placeholder="محل فعالیت">
-                                <textarea class="form-control mb-2" name="event_description" rows="2" placeholder="شرح فعالیت"></textarea>
-                                <button class="btn btn-sm btn-outline-success" type="submit">ثبت ایونت و اتصال به پاسخ</button>
-                                <span class="text-muted ms-2 responseEventMessage" role="status"></span>
-                            </form>
-                        </details>
-                    <?php endif; ?>
-                    <?php if (!empty($responseAttachments[(int)$response['id']])): ?>
-                        <div class="mt-2"><strong>پیوست‌ها:</strong>
-                            <ul>
-                                <?php foreach ($responseAttachments[(int)$response['id']] as $attachment): ?>
-                                    <li><a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$attachment['id'] ?>"><?= task_detail_h($attachment['original_name']) ?></a></li>
-                                <?php endforeach; ?>
-                            </ul>
-                        </div>
-                    <?php endif; ?>
-                    <?php if ((int)$response['submitted_by'] === (int)($_SESSION['user_id'] ?? 0)): ?>
-                        <form class="workAttachmentUpload mt-2" enctype="multipart/form-data">
-                            <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
-                            <input type="hidden" name="owner_type" value="task_response">
-                            <input type="hidden" name="owner_id" value="<?= (int)$response['id'] ?>">
-                            <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
-                            <button class="btn btn-outline-secondary btn-sm" type="submit">پیوست فایل به پاسخ</button>
-                            <span class="text-muted ms-2 uploadMessage" role="status"></span>
-                        </form>
-                    <?php endif; ?>
-                    <?php if (!empty($response['supersedes_response_id'])): ?>
-                        <small class="text-muted">این پاسخ، نسخه اصلاح‌شده پاسخ قبلی است.</small>
-                    <?php endif; ?>
+            <?php foreach ($chatThreadRecipients as $threadRecipient): ?>
+                <?php
+                    $threadRid = (int)$threadRecipient['id'];
+                    $threadIsMine = in_array($threadRid, $chatMyRecipientIds, true);
+                    $threadCanPost = $detail['is_creator'] || ($threadIsMine && $chatTaskAcceptsReplies);
+                    $threadLabel = $threadRecipient['recipient_name_snapshot'] ?: $threadRecipient['recipient_branch_snapshot'];
+                ?>
+                <div class="taskThread d-none" data-recipient-id="<?= $threadRid ?>" data-can-post="<?= $threadCanPost ? '1' : '0' ?>" data-mine="<?= $threadIsMine ? '1' : '0' ?>" data-label="<?= task_detail_h($threadLabel) ?>" style="max-height:60vh;overflow-y:auto">
+                    <?php if (empty($chatMessages[$threadRid])): ?><div class="text-muted threadEmpty">هنوز پیامی در این گفت‌وگو ثبت نشده است.</div><?php endif; ?>
+                    <?php foreach (($chatMessages[$threadRid] ?? []) as $msg): ?>
+                        <?php include __DIR__ . '/_thread_message.php'; ?>
+                    <?php endforeach; ?>
                 </div>
             <?php endforeach; ?>
             </div>
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
-                <small class="text-muted" id="taskResponsePageInfo"></small>
-                <div class="btn-group" dir="ltr">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="taskResponsePrev">قبلی</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="taskResponseNext">بعدی</button>
+            <div class="small text-muted mt-2" id="taskResponsePageInfo"></div>
+
+            <form id="threadComposer" class="mt-3 border-top pt-3" enctype="multipart/form-data" hidden>
+                <input type="hidden" name="_csrf_token" value="<?= task_detail_h($csrf) ?>">
+                <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                <input type="hidden" name="recipient_id" value="">
+                <select class="form-select form-select-sm mb-2" id="threadComposerRecipient" hidden></select>
+                <div id="threadComposerKindWrap" class="mb-2" hidden>
+                    <label class="form-label small mb-1" for="threadComposerKind">عنوان پیام (فقط برای اعلان ثبت‌کننده؛ اگر «سؤال» باشد فوراً مطلع می‌شود)</label>
+                    <select class="form-select form-select-sm" id="threadComposerKind" name="message_kind"><option value="report">پاسخ / گزارش</option><option value="question">سؤال</option></select>
                 </div>
-            </div>
+                <textarea class="form-control mb-2" name="message_text" rows="3" maxlength="50000" placeholder="پیام خود را بنویسید..."></textarea>
+                <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
+                <button class="btn btn-primary btn-sm" type="submit">ارسال پیام</button>
+                <span class="text-muted ms-2" id="threadComposerMessage" role="status"></span>
+            </form>
         </div>
     </div>
     <?php endif; ?>
@@ -641,6 +572,7 @@ foreach ($detail['recipients'] as $recipient) {
     <?php endif; ?>
 </div>
 
+<script src="<?= BASE_URL ?>build/js/pages/task-thread-actions.js"></script>
 <script>
 (() => {
     let selectedRecipientId = '';
@@ -697,73 +629,90 @@ foreach ($detail['recipients'] as $recipient) {
     }
 
 
-    document.querySelectorAll('.workAttachmentUpload').forEach(form => {
-        form.addEventListener('submit', async event => {
-            event.preventDefault();
-            const button = form.querySelector('button[type="submit"]');
-            const message = form.querySelector('.uploadMessage');
-            button.disabled = true;
-            const body = new FormData(form);
-            try {
-                const response = await fetch('/work-attachments/upload', {method: 'POST', body, credentials: 'same-origin'});
-                const result = await response.json();
-                if (!result.success) throw new Error(result.message || 'بارگذاری فایل انجام نشد.');
-                message.textContent = result.message;
-                window.location.reload();
-            } catch (error) {
-                message.textContent = error.message;
-                button.disabled = false;
-            }
-        });
-    });
 
-    const responseCards = Array.from(document.querySelectorAll('.taskResponseCard'));
-    if (responseCards.length) {
+    const chatThreads = Array.from(document.querySelectorAll('.taskThread'));
+    if (chatThreads.length) {
         const search = document.getElementById('taskResponseSearch');
         const kind = document.getElementById('taskResponseKindFilter');
         const info = document.getElementById('taskResponsePageInfo');
-        const prev = document.getElementById('taskResponsePrev');
-        const next = document.getElementById('taskResponseNext');
-        let page = 1;
-        const size = 10;
-        function renderResponses() {
+        const composer = document.getElementById('threadComposer');
+        const composerRecipient = document.getElementById('threadComposerRecipient');
+        const composerKindWrap = document.getElementById('threadComposerKindWrap');
+        const hasRecipientPicker = recipientRows.length > 0;
+        const postable = chatThreads.filter(t => t.dataset.canPost === '1');
+        if (!hasRecipientPicker && postable.length > 1) {
+            postable.forEach(t => composerRecipient.add(new Option(t.dataset.label, t.dataset.recipientId)));
+            composerRecipient.hidden = false;
+        }
+        function activeThread() {
+            if (hasRecipientPicker) return chatThreads.find(t => selectedRecipientId !== '' && t.dataset.recipientId === selectedRecipientId) || null;
+            if (!composerRecipient.hidden) return chatThreads.find(t => t.dataset.recipientId === composerRecipient.value) || null;
+            return postable[0] || chatThreads[0] || null;
+        }
+        function renderThreads() {
             const q = search.value.trim().toLocaleLowerCase('fa');
-            const hasRecipientPicker = recipientRows.length > 0;
-            const filtered = responseCards.filter(card =>
-                (!hasRecipientPicker || (selectedRecipientId !== '' && card.dataset.recipientId === selectedRecipientId)) &&
-                (!q || card.dataset.search.includes(q)) &&
-                (!kind.value || card.dataset.kind === kind.value)
-            );
-            const pages = Math.max(1, Math.ceil(filtered.length / size));
-            page = Math.min(page, pages);
-            const start = (page - 1) * size;
-            const visible = new Set(filtered.slice(start, start + size));
-            responseCards.forEach(card => card.classList.toggle('d-none', !visible.has(card)));
-            info.textContent = !hasRecipientPicker
-                ? (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ و گفت‌وگوی شما' : 'هنوز پاسخی برای این تسک ثبت نکرده‌اید.')
-                : (selectedRecipientId === '' ? 'برای نمایش پاسخ‌ها یک مخاطب را انتخاب کنید.' : (filtered.length ? 'نمایش ' + (start + 1) + ' تا ' + Math.min(start + size, filtered.length) + ' از ' + filtered.length + ' پاسخ — صفحه ' + page + ' از ' + pages : 'برای این مخاطب پاسخی ثبت نشده است'));
-            prev.disabled = page <= 1 || !filtered.length;
-            next.disabled = page >= pages || !filtered.length;
+            let shown = 0;
+            chatThreads.forEach(thread => {
+                const show = !hasRecipientPicker || (selectedRecipientId !== '' && thread.dataset.recipientId === selectedRecipientId);
+                thread.classList.toggle('d-none', !show);
+                if (!show) return;
+                thread.querySelectorAll('.chatMsg').forEach(msg => {
+                    const ok = (!q || msg.dataset.search.includes(q)) && (!kind.value || msg.dataset.kind === kind.value);
+                    msg.classList.toggle('d-none', !ok);
+                    if (ok) shown++;
+                });
+                thread.scrollTop = thread.scrollHeight;
+            });
+            const active = activeThread();
+            composer.hidden = !(active && active.dataset.canPost === '1');
+            if (active) {
+                composer.elements.recipient_id.value = active.dataset.recipientId;
+                composerKindWrap.hidden = active.dataset.mine !== '1';
+            }
+            info.textContent = hasRecipientPicker && selectedRecipientId === ''
+                ? 'برای نمایش گفت‌وگو یک مخاطب را انتخاب کنید.'
+                : (shown ? shown + ' پیام' : 'پیامی برای نمایش وجود ندارد.');
         }
         recipientRows.forEach(row => {
             row.addEventListener('click', () => {
                 selectedRecipientId = row.dataset.recipientId || '';
                 recipientRows.forEach(item => item.classList.toggle('table-active', item === row));
                 const label = document.getElementById('taskSelectedRecipientLabel');
-                if (label) label.textContent = 'نمایش پاسخ‌ها و گفت‌وگوی مخاطب: ' + row.cells[0].innerText.trim();
-                page = 1;
-                renderResponses();
+                if (label) label.textContent = 'گفت‌وگوی مخاطب: ' + row.cells[0].innerText.trim();
+                renderThreads();
                 document.getElementById('taskObserverResponseSection')?.scrollIntoView({behavior:'smooth', block:'start'});
             });
             row.addEventListener('keydown', event => {
                 if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); row.click(); }
             });
         });
-        search.addEventListener('input', () => { page = 1; renderResponses(); });
-        kind.addEventListener('change', () => { page = 1; renderResponses(); });
-        prev.addEventListener('click', () => { page--; renderResponses(); });
-        next.addEventListener('click', () => { page++; renderResponses(); });
-        renderResponses();
+        search.addEventListener('input', renderThreads);
+        kind.addEventListener('change', renderThreads);
+        composerRecipient.addEventListener('change', renderThreads);
+        composer.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = composer.querySelector('button[type="submit"]');
+            const message = document.getElementById('threadComposerMessage');
+            button.disabled = true;
+            const body = new FormData(composer);
+            body.append('operation', 'post_thread_message');
+            try {
+                const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});
+                const result = await response.json();
+                if (!result.success) throw new Error(result.message || 'ثبت پیام انجام نشد.');
+                message.textContent = result.message;
+                if (hasRecipientPicker) window.location.hash = 'recipient-' + composer.elements.recipient_id.value;
+                window.location.reload();
+            } catch (error) {
+                message.textContent = error.message;
+                button.disabled = false;
+            }
+        });
+        renderThreads();
+        const hashMatch = window.location.hash.match(/^#recipient-(\d+)$/);
+        if (hashMatch && hasRecipientPicker) {
+            recipientRows.find(row => row.dataset.recipientId === hashMatch[1])?.click();
+        }
     }
 
     const executionForm = document.getElementById('taskExecutionStatusForm');
@@ -876,49 +825,6 @@ foreach ($detail['recipients'] as $recipient) {
             try {
                 const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
                 const result = await response.json(); if (!result.success) throw new Error(result.message || 'ثبت توضیح انجام نشد.');
-                message.textContent = result.message; window.location.reload();
-            } catch(error) { message.textContent = error.message; }
-        });
-    });
-    document.querySelectorAll('.responseEventForm').forEach(form => {
-        const regionSelect = form.querySelector('.responseEventRegion');
-        const branchSelect = form.querySelector('.responseEventBranch');
-        if (regionSelect && branchSelect) {
-            if (branchSelect.dataset.branchScoped === '1') branchSelect.required = true;
-            const allBranchOptions = Array.from(branchSelect.options).slice(1).map(option => option.cloneNode(true));
-            const refreshBranches = (selectedBranchId = '') => {
-                const regionId = regionSelect.value;
-                branchSelect.innerHTML = '<option value="">انتخاب شعبه</option>';
-                allBranchOptions.forEach(option => {
-                    if (!regionId || option.dataset.regionId === regionId) branchSelect.add(option.cloneNode(true));
-                });
-                if (selectedBranchId && Array.from(branchSelect.options).some(option => option.value === selectedBranchId)) {
-                    branchSelect.value = selectedBranchId;
-                }
-            };
-            regionSelect.addEventListener('change', () => refreshBranches());
-            branchSelect.addEventListener('change', () => {
-                const selected = branchSelect.selectedOptions[0];
-                if (selected && selected.dataset.regionId) {
-                    regionSelect.value = selected.dataset.regionId;
-                    refreshBranches(branchSelect.value);
-                }
-            });
-            if (branchSelect.dataset.branchScoped === '1') {
-                regionSelect.addEventListener('change', () => {
-                    if (regionSelect.value && !Array.from(branchSelect.options).some(option => option.dataset.regionId === regionSelect.value && option.value)) {
-                        branchSelect.value = '';
-                    }
-                });
-            }
-        }
-        form.addEventListener('submit', async event => {
-            event.preventDefault();
-            const body = new FormData(form); body.append('operation', 'create_response_event');
-            const message = form.querySelector('.responseEventMessage');
-            try {
-                const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
-                const result = await response.json(); if (!result.success) throw new Error(result.message || 'ثبت ایونت انجام نشد.');
                 message.textContent = result.message; window.location.reload();
             } catch(error) { message.textContent = error.message; }
         });

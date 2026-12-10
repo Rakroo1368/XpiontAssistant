@@ -149,6 +149,13 @@ final class TaskController
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
             if (empty($detail['is_creator'])) { http_response_code(403); echo 'فقط ثبت‌کننده تسک می‌تواند وضعیت همه مخاطبان را مشاهده کند.'; return; }
+            $eventLocationOptions = ['regions' => [], 'branches' => [], 'units' => []];
+            $eventBranchScoped = false;
+            if (can('create_events')) {
+                require_once BASE_PATH . '/app/services/EventService.php';
+                $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
+                $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
+            }
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
             $attachmentService = new WorkAttachmentService($this->db);
             $responseAttachments = [];
@@ -375,6 +382,33 @@ final class TaskController
                     }
                 }
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
+            }
+
+            if ($operation === 'post_thread_message') {
+                $recipientId = filter_var($_POST['recipient_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$recipientId || $recipientId <= 0) throw new InvalidArgumentException('مخاطب گفت‌وگو معتبر نیست.');
+                $hasFiles = isset($_FILES['attachments']) && (
+                    (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
+                    (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
+                );
+                $messageId = $workflow->postThreadMessage(
+                    (int)$taskId,
+                    (int)$recipientId,
+                    (string)($_POST['message_text'] ?? ''),
+                    (string)($_POST['message_kind'] ?? 'report'),
+                    $hasFiles
+                );
+                $message = 'پیام شما ثبت شد.';
+                if ($hasFiles) {
+                    require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+                    try {
+                        (new WorkAttachmentService($this->db))->uploadMany('task_response', $messageId, $_FILES['attachments']);
+                    } catch (Throwable $uploadError) {
+                        error_log('[TaskController attachment] ' . $uploadError->getMessage());
+                        $message = 'پیام ثبت شد، اما بارگذاری یک یا چند فایل ناموفق بود. فایل‌ها را از داخل پیام دوباره بارگذاری کنید.';
+                    }
+                }
+                json_response(['success' => true, 'message_id' => $messageId, 'message' => $message]);
             }
 
             if ($operation === 'add_response_comment') {
