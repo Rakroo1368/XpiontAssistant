@@ -225,11 +225,11 @@ switch ($uri) {
 
 
     case 'dashboard':
-        // require_once BASE_PATH . '/app/controllers/DashboardController.php';
-        // (new DashboardController($mysqli))->index();
+        require_once BASE_PATH . '/app/controllers/DashboardController.php';
+        (new DashboardController($mysqli))->index();
         // require_once BASE_PATH . '/test_negar_mapping.php';
         // require_once BASE_PATH . '/test_negar_send.php';
-        require_once BASE_PATH . '/db_structure.php';
+        // require_once BASE_PATH . '/db_structure.php';
         // require_once BASE_PATH . '/database_structure.php';
         // require_once BASE_PATH . '/make_owner.php';
 
@@ -253,10 +253,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/VoipController.php';
         (new VoipController($mysqli))->index();
         break;
-    case 'voip/ajax_handler':
-        require_once BASE_PATH . '/app/controllers/VoipController.php';
-        (new VoipController($mysqli))->ajaxHandler();
-        break;
+    // case 'voip/ajax_handler':
+    //     require_once BASE_PATH . '/app/controllers/VoipController.php';
+    //     (new VoipController($mysqli))->ajaxHandler();
+    //     break;
     case 'customers':
         require_once BASE_PATH . '/app/controllers/CustomersController.php';
         (new CustomersController($mysqli))->index();
@@ -358,11 +358,11 @@ switch ($uri) {
         $profile = new ProfileController($mysqli);
         $profile->show_profile();
         break;
-    case 'links/create':
-        require_once BASE_PATH . '/app/controllers/LinkController.php';
-        $links = new LinkController($mysqli);
-        $links->create_link();
-        break;
+    // case 'links/create':
+    //     require_once BASE_PATH . '/app/controllers/LinkController.php';
+    //     $links = new LinkController($mysqli);
+    //     $links->create_link();
+    //     break;
     case 'roles-management':
         require_once BASE_PATH . '/app/controllers/RolesManagementController.php';
         (new RolesManagementController($mysqli))->index();
@@ -380,10 +380,10 @@ switch ($uri) {
         (new RegionsBranchesManagementController($mysqli))->ajaxHandler();
         break;
 
-    case 'users/change_pass':
-        require_once BASE_PATH . '/app/controllers/UserManagementController.php';
-        (new UserManagementController($mysqli))->user_change_pass();
-        break;
+    // case 'users/change_pass':
+    //     require_once BASE_PATH . '/app/controllers/UserManagementController.php';
+    //     (new UserManagementController($mysqli))->user_change_pass();
+    //     break;
     case 'users-management':
         require_once BASE_PATH . '/app/controllers/UserManagementController.php';
         (new UserManagementController($mysqli))->index();
