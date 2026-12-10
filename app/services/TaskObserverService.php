@@ -27,7 +27,7 @@ final class TaskObserverService
     public function syncForTask(int $taskId, bool $hierarchyEnabled, array $selection = []): array
     {
         $task = $this->fetchOne(
-            "SELECT id, creator_user_id, title, task_kind FROM tasks WHERE id = ? AND deleted_at IS NULL",
+            "SELECT id, creator_user_id, creator_unit_id, target_unit_id, title, task_kind FROM tasks WHERE id = ? AND deleted_at IS NULL",
             [$taskId]
         );
         if (!$task || (int)$task['creator_user_id'] !== $this->actorId) {
@@ -35,6 +35,23 @@ final class TaskObserverService
         }
         if ($hierarchyEnabled && $task['task_kind'] !== 'organizational') {
             throw new InvalidArgumentException('اعلان سلسله‌مراتبی فقط برای تسک سازمانی مجاز است.');
+        }
+        if ($task['task_kind'] !== 'organizational') {
+            // Observers (مطلعین) exist only on organizational tasks, not on personal/branch reminders.
+            foreach (['role_ids', 'user_ids', 'unit_ids'] as $selectionKey) {
+                if (!empty($selection[$selectionKey])) {
+                    throw new InvalidArgumentException('مطلعین فقط برای تسک سازمانی قابل استفاده است.');
+                }
+            }
+        }
+        if ($hierarchyEnabled) {
+            // The role chain only means something inside the creator's own unit; for another
+            // unit nobody sits above the recipients in the creator's chart.
+            $ownUnitId = $this->scope->organizationalUnitId($this->actorId);
+            $targetUnitId = (int)($task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0);
+            if ($ownUnitId <= 0 || $targetUnitId !== $ownUnitId) {
+                throw new InvalidArgumentException('اعلان سلسله‌مراتبی فقط برای تسک‌هایی که برای واحد خودتان ثبت می‌کنید قابل استفاده است.');
+            }
         }
 
         $recipientRows = $this->fetchAll(

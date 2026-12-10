@@ -207,6 +207,7 @@ final class TaskController
                 $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
                 $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
             }
+            $ownUnitId = (new TaskScopeService($this->db))->organizationalUnitId((int)($_SESSION['user_id'] ?? 0));
             $editAudienceUsers = [];
             $editAudienceBranches = [];
             $editAudienceUnits = [];
@@ -283,7 +284,11 @@ final class TaskController
             if ($operation === 'eligible_units') {
                 if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
-                json_response(['success' => true, 'units' => $service->eligibleUnits()]);
+                json_response([
+                    'success' => true,
+                    'units' => $service->eligibleUnits(),
+                    'own_unit_id' => (new TaskScopeService($this->db))->organizationalUnitId((int)($_SESSION['user_id'] ?? 0)),
+                ]);
             }
 
             if ($operation === 'eligible_users') {

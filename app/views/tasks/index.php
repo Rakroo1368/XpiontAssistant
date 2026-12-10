@@ -125,15 +125,18 @@ $statusLabels = [
                             <input class="form-check-input" type="checkbox" value="1" id="taskHierarchyVisibility" name="hierarchy_visibility">
                             <label class="form-check-label" for="taskHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
                         </div>
-                        <small class="text-muted">مدیران مجاز در زنجیره نقش مخاطبان، فقط برای مشاهده مطلع می‌شوند.</small>
+                        <small class="text-muted" id="taskHierarchyHelp">مدیران مجاز در زنجیره نقش مخاطبان، فقط برای مشاهده مطلع می‌شوند.</small>
+                        <small class="text-danger d-none" id="taskHierarchyUnitHint">اعلان سلسله‌مراتبی فقط برای تسک‌های واحد خودتان قابل استفاده است؛ برای واحدهای دیگر، مطلعین را دستی انتخاب کنید.</small>
                     </div>
                     <div class="col-12" id="taskObserversWrap">
+                        <fieldset id="taskObserversFieldset" class="border-0 p-0 m-0">
                         <?php
                         $observerPickerId = 'taskObserverPicker';
                         $observerPickerExisting = [];
                         $observerPickerLock = false;
                         include BASE_PATH . '/app/views/tasks/_observer_picker.php';
                         ?>
+                        </fieldset>
                     </div>
 
                     <div class="col-12">
@@ -293,8 +296,10 @@ $statusLabels = [
         return Array.from(select.selectedOptions).map(option => option.value);
     }
 
+    let ownUnitId = '';
     async function loadUnits() {
         const data = await post('eligible_units');
+        ownUnitId = String(data.own_unit_id || '');
         targetUnit.innerHTML = '';
         (data.units || []).forEach(item => {
             targetUnit.add(new Option(item.name, item.id));
@@ -316,6 +321,14 @@ $statusLabels = [
         document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
         if (reminder) hierarchyCheckbox.checked = false;
+        // Observers (مطلعین) exist only on organizational tasks; the hierarchy option only for the creator's own unit.
+        document.getElementById('taskObserversWrap').classList.toggle('d-none', reminder);
+        document.getElementById('taskObserversFieldset').disabled = reminder;
+        const otherUnit = !reminder && ownUnitId !== '' && String(targetUnit.value) !== ownUnitId;
+        hierarchyCheckbox.disabled = otherUnit;
+        if (otherUnit) hierarchyCheckbox.checked = false;
+        document.getElementById('taskHierarchyUnitHint').classList.toggle('d-none', !otherUnit);
+        document.getElementById('taskHierarchyHelp').classList.toggle('d-none', otherUnit);
         document.getElementById('taskAudienceSearchWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         const branchReminder = taskKind === 'branch_reminder';
         reminderAllWrap.classList.toggle('d-none', !branchReminder);
@@ -328,9 +341,20 @@ $statusLabels = [
             mode.value = 'individuals';
         }
 
+        // "All eligible people" = every subordinate of the creator: only for information-only tasks in the creator's own unit.
+        const allPeopleOption = mode.querySelector('option[value="all_people"]');
+        const allPeopleAllowed = !reminder && delivery.value === 'notice' && !otherUnit;
+        allPeopleOption.hidden = !allPeopleAllowed;
+        allPeopleOption.disabled = !allPeopleAllowed;
+        if (!allPeopleAllowed && mode.value === 'all_people') mode.value = 'individuals';
+
         const currentMode = mode.value;
         rolesWrap.classList.toggle('d-none', currentMode !== 'roles');
-        usersWrap.classList.toggle('d-none', currentMode === 'all_people' || currentMode === 'branches' || (branchReminder && reminderAllPeople.checked));
+        // A personal reminder is always for the creator, so there is nobody to pick; it only needs the popup.
+        usersWrap.classList.toggle('d-none', taskKind === 'personal_reminder' || currentMode === 'all_people' || currentMode === 'branches' || (branchReminder && reminderAllPeople.checked));
+        const popupBox = document.getElementById('taskPopupEnabled');
+        if (taskKind === 'personal_reminder') popupBox.checked = true;
+        popupBox.disabled = taskKind === 'personal_reminder';
         branchesWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchPolicyWrap.classList.toggle('d-none', currentMode !== 'branches');
 
@@ -364,6 +388,8 @@ $statusLabels = [
         filterAudienceOptions();
     }
 
+    const delivery = document.getElementById('taskDelivery');
+    delivery.addEventListener('change', loadAudience);
     kind.addEventListener('change', loadAudience);
     targetUnit.addEventListener('change', loadAudience);
     searchInput.addEventListener('input', filterAudienceOptions);

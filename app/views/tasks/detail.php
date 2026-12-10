@@ -176,8 +176,10 @@ foreach ($detail['recipients'] as $recipient) {
                             <input class="form-check-input" type="checkbox" value="1" id="editHierarchyVisibility" name="hierarchy_visibility" <?= !empty($task['hierarchy_visibility']) ? 'checked' : '' ?>>
                             <label class="form-check-label" for="editHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
                         </div>
+                        <small class="text-danger d-none" id="editHierarchyUnitHint">اعلان سلسله‌مراتبی فقط برای تسک‌های واحد خودتان قابل استفاده است.</small>
                     </div>
                     <?php endif; ?>
+                    <?php if ($task['task_kind'] === 'organizational'): ?>
                     <div class="col-12">
                         <?php
                         $observerPickerId = 'editObserverPicker';
@@ -193,6 +195,7 @@ foreach ($detail['recipients'] as $recipient) {
                         include BASE_PATH . '/app/views/tasks/_observer_picker.php';
                         ?>
                     </div>
+                    <?php endif; ?>
                     <?php if ($task['task_kind'] === 'organizational' && !$detail['snapshot']): ?>
                     <div class="col-md-4">
                         <label class="form-label" for="editTargetUnit">واحد مقصد</label>
@@ -752,6 +755,20 @@ foreach ($detail['recipients'] as $recipient) {
         const branchesSelect = document.getElementById('editTaskBranches');
         const targetUnitSelect = document.getElementById('editTargetUnit');
         const audienceSearch = document.getElementById('editAudienceSearch');
+        const editHierarchyBox = document.getElementById('editHierarchyVisibility');
+        if (editHierarchyBox) {
+            const ownUnitId = <?= (int)($ownUnitId ?? 0) ?>;
+            const fixedTargetUnit = <?= (int)($task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0) ?>;
+            const updateEditHierarchy = () => {
+                const target = targetUnitSelect ? Number(targetUnitSelect.value) : fixedTargetUnit;
+                const otherUnit = ownUnitId > 0 && target !== ownUnitId;
+                editHierarchyBox.disabled = otherUnit;
+                if (otherUnit) editHierarchyBox.checked = false;
+                document.getElementById('editHierarchyUnitHint')?.classList.toggle('d-none', !otherUnit);
+            };
+            targetUnitSelect?.addEventListener('change', updateEditHierarchy);
+            updateEditHierarchy();
+        }
         if (modeSelect) {
             modeSelect.addEventListener('change', () => {
                 const branchesMode = modeSelect.value === 'branches';

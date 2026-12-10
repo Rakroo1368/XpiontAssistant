@@ -1043,12 +1043,14 @@ $latest = $this->fetchOne(
         $this->assertActiveActor();
         $task = $this->taskForActor($taskId);
         $response = $this->fetchOne(
-            "SELECT r.id, r.submitted_by FROM task_responses r
+            "SELECT r.id, r.submitted_by, r.author_side FROM task_responses r
              INNER JOIN task_recipients tr ON tr.id = r.task_recipient_id
              WHERE r.id = ? AND tr.task_id = ? AND tr.is_active = 1 LIMIT 1",
             [$responseId, $taskId]
         );
-        if (!$response || ((int)$response['submitted_by'] !== $this->actorId && (int)$task['creator_user_id'] !== $this->actorId)) {
+        // Events are recorded by the recipient who wrote the response; the task creator never creates events.
+        if (!$response || (string)($response['author_side'] ?? 'recipient') !== 'recipient'
+            || (int)$response['submitted_by'] !== $this->actorId || (int)$task['creator_user_id'] === $this->actorId) {
             throw new RuntimeException('شما اجازه ایجاد ایونت برای این پاسخ را ندارید.');
         }
     }

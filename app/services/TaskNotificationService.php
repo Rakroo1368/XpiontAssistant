@@ -170,7 +170,7 @@ final class TaskNotificationService
                     t.priority, t.due_at, n.message, n.scheduled_at
              FROM task_notifications n
              INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
-             WHERE n.recipient_user_id = ? AND n.read_at IS NULL
+             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.popup_dismissed_at IS NULL
                AND n.status <> 'cancelled' AND n.notification_type IN ('task_assigned','task_followup')
                AND t.popup_enabled = 1
                AND EXISTS (
@@ -189,6 +189,22 @@ final class TaskNotificationService
              LIMIT {$limit}",
             [$this->userId]
         );
+    }
+
+    /** The popup for this notification was closed with the X: never show it again (the notification stays listed). */
+    public function dismissPopup(int $notificationId): void
+    {
+        $this->execute(
+            "UPDATE task_notifications
+             SET popup_dismissed_at = COALESCE(popup_dismissed_at, NOW())
+             WHERE id = ? AND recipient_user_id = ?",
+            [$notificationId, $this->userId]
+        );
+        $exists = $this->fetchOne(
+            "SELECT id FROM task_notifications WHERE id = ? AND recipient_user_id = ?",
+            [$notificationId, $this->userId]
+        );
+        if (!$exists) throw new RuntimeException('اعلان موردنظر پیدا نشد یا متعلق به شما نیست.');
     }
 
     public function markRead(int $notificationId): void

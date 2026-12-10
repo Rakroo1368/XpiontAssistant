@@ -90,7 +90,7 @@ final class TaskEditService
                 $desiredBranches = array_values(array_unique(array_filter(array_map('intval', $rawBranches), static fn($id) => $id > 0)));
             } else {
                 $selection['unit_id'] = (int)($selection['unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0);
-                $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
+                $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection, (string)($task['delivery_type'] ?? 'report'));
                 $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
                 $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
 

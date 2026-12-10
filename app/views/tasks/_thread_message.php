@@ -6,7 +6,7 @@
                             $isMine = $msg['author_id'] === $chatMyId;
                             $isCreatorSide = $msg['side'] === 'creator';
                             $msgSearch = mb_strtolower($msg['author'] . ' ' . $msg['text'], 'UTF-8');
-                            $canEventHere = $response && can('create_events') && ($msg['author_id'] === $chatMyId || $detail['is_creator']);
+                            $canEventHere = $response && can('create_events') && $msg['side'] === 'recipient' && $msg['author_id'] === $chatMyId && !$detail['is_creator'];
                             $canUploadHere = $response && $msg['author_id'] === $chatMyId;
                         ?>
                         <div class="chatMsg d-flex mb-3 <?= $isMine ? 'justify-content-start' : 'justify-content-end' ?>" data-search="<?= task_thread_h($msgSearch) ?>" data-kind="<?= task_thread_h($msg['kind']) ?>">

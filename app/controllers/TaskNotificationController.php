@@ -65,6 +65,12 @@ final class TaskNotificationController
                 $service->markRead((int)$id);
                 json_response(['success' => true, 'unread_count' => $service->unreadCount()]);
             }
+            if ($operation === 'dismiss_popup') {
+                $id = filter_var($_POST['notification_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$id || $id <= 0) throw new InvalidArgumentException('شناسه اعلان معتبر نیست.');
+                $service->dismissPopup((int)$id);
+                json_response(['success' => true]);
+            }
             if ($operation === 'mark_all_read') {
                 $changed = $service->markAllRead();
                 json_response(['success' => true, 'changed' => $changed, 'unread_count' => 0]);

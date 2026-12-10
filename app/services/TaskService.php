@@ -72,7 +72,8 @@ final class TaskService
 
         $audience = $this->audiences->validateAudience(
             $taskKind,
-            is_array($input['audience'] ?? null) ? $input['audience'] : []
+            is_array($input['audience'] ?? null) ? $input['audience'] : [],
+            $deliveryType
         );
         $individualIds = array_values(array_unique(array_map('intval', $audience['individual_user_ids'] ?? [])));
         $branchIds = array_values(array_unique(array_map('intval', $audience['branch_ids'] ?? [])));
@@ -108,7 +109,7 @@ final class TaskService
                     $priority,
                     $dueAt,
                     $hierarchyVisibility,
-                    !empty($input['popup_enabled']) ? 1 : 0,
+                    ($taskKind === 'personal_reminder' || !empty($input['popup_enabled'])) ? 1 : 0,
                     $branchIds ? $branchPolicy : 'any_member',
                 ]
             );

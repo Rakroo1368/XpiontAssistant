@@ -286,7 +286,7 @@ final class TaskAudienceService
      *
      * Returns normalized individual_user_ids and branch_ids.
      */
-    public function validateAudience(string $taskKind, array $selection): array
+    public function validateAudience(string $taskKind, array $selection, string $deliveryType = 'report'): array
     {
         $this->assertTaskKind($taskKind);
 
@@ -345,6 +345,17 @@ final class TaskAudienceService
 
         if (!in_array($mode, ['all_people', 'individuals', 'roles'], true)) {
             throw new InvalidArgumentException('روش انتخاب مخاطبان معتبر نیست.');
+        }
+        if ($mode === 'all_people') {
+            // "All eligible people" (every subordinate of the creator) is only meaningful for
+            // information-only tasks inside the creator's own unit.
+            if ($deliveryType !== 'notice') {
+                throw new InvalidArgumentException('گزینه «تمام افراد واجد شرایط» فقط برای تسک‌های صرفاً اطلاع‌رسانی قابل استفاده است.');
+            }
+            $ownUnitId = $this->scope->organizationalUnitId($this->actorId);
+            if ($targetUnitId > 0 && $ownUnitId > 0 && $targetUnitId !== $ownUnitId) {
+                throw new InvalidArgumentException('گزینه «تمام افراد واجد شرایط» فقط برای واحد خود تسک‌گذار قابل استفاده است.');
+            }
         }
         if ($mode === 'roles' && !$roleIds) {
             throw new InvalidArgumentException('برای انتخاب بر اساس سمت، حداقل یک سمت را انتخاب کنید.');
