@@ -286,7 +286,23 @@ final class TaskAudienceService
      *
      * Returns normalized individual_user_ids and branch_ids.
      */
-    public function validateAudience(string $taskKind, array $selection, string $deliveryType = 'report'): array
+    /** Roles (سمت) of eligible people inside the selected branches; used to limit who answers for a branch. */
+    public function eligibleBranchRoles(array $branchIds, int $unitId = 0): array
+    {
+        $branchIds = $this->normalizeIds($branchIds);
+        if (!$branchIds) return [];
+        $roles = [];
+        foreach ($this->eligibleUsers('organizational', ['unit_id' => $unitId]) as $user) {
+            if (!array_intersect($branchIds, array_map('intval', $user['branch_ids']))) continue;
+            $roleId = (int)$user['role_id'];
+            if ($roleId <= 0) continue;
+            $roles[$roleId] = ['id' => $roleId, 'role_name' => (string)$user['role_name']];
+        }
+        usort($roles, static fn($a, $b) => strcmp($a['role_name'], $b['role_name']));
+        return array_values($roles);
+    }
+
+    public function validateAudience(string $taskKind, array $selection, string $deliveryType = 'report', bool $requireBranchRoles = true): array
     {
         $this->assertTaskKind($taskKind);
 
@@ -336,9 +352,30 @@ final class TaskAudienceService
                 throw new InvalidArgumentException('حداقل یک شعبه را انتخاب کنید.');
             }
             $this->assertIdsAllowed($branchIds, $eligibleBranchIds, 'یک یا چند شعبه خارج از محدوده مجاز شماست.');
+            // Who answers for the branch: only people holding the chosen roles inside it (a branch stays ONE recipient).
+            $branchRoleIds = $this->normalizeIds($selection['branch_role_ids'] ?? []);
+            if ($requireBranchRoles && !$branchRoleIds) {
+                throw new InvalidArgumentException('برای مخاطب‌کردن شعبه، حداقل یک سمت را انتخاب کنید.');
+            }
+            if ($branchRoleIds) {
+                $roleMembers = [];
+                foreach ($this->eligibleUsers('organizational', ['unit_id' => $targetUnitId]) as $user) {
+                    if (!in_array((int)$user['role_id'], $branchRoleIds, true)) continue;
+                    foreach (array_intersect($branchIds, array_map('intval', $user['branch_ids'])) as $bid) {
+                        $roleMembers[$bid] = true;
+                    }
+                }
+                foreach ($branchIds as $bid) {
+                    if (!isset($roleMembers[$bid])) {
+                        $branchRow = fetch_one("SELECT branch_name FROM branches WHERE id = ?", [$bid]);
+                        throw new InvalidArgumentException('در شعبه «' . ($branchRow['branch_name'] ?? $bid) . '» فردی با سمت‌های انتخاب‌شده وجود ندارد.');
+                    }
+                }
+            }
             return [
                 'individual_user_ids' => [],
                 'branch_ids' => $branchIds,
+                'branch_role_ids' => $branchRoleIds,
                 'target_unit_id' => $targetUnitId > 0 ? $targetUnitId : $this->scope->organizationalUnitId($this->actorId),
             ];
         }

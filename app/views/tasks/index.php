@@ -105,6 +105,11 @@ $statusLabels = [
                         <label class="form-label" for="taskBranches">شعبه‌ها</label>
                         <select class="form-select" id="taskBranches" name="audience[branch_ids][]" multiple size="6"></select>
                     </div>
+                    <div class="col-md-4 d-none" id="taskBranchRolesWrap">
+                        <label class="form-label" for="taskBranchRoles">سمت‌های پاسخ‌دهنده در شعبه</label>
+                        <select class="form-select" id="taskBranchRoles" name="audience[branch_role_ids][]" multiple size="5"></select>
+                        <small class="text-muted">فقط افرادی با این سمت‌ها در شعبه مخاطب‌اند. پاسخ یک یا چند نفر، به‌نام شعبه (یک مخاطب) ثبت می‌شود.</small>
+                    </div>
                     <div class="col-md-4" id="taskPopupWrap">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" value="1" id="taskPopupEnabled" name="popup_enabled">
@@ -315,6 +320,21 @@ $statusLabels = [
         });
     }
 
+    const branchRoles = document.getElementById('taskBranchRoles');
+    const branchRolesWrap = document.getElementById('taskBranchRolesWrap');
+    async function loadBranchRoles() {
+        const previous = new Set(selected(branchRoles));
+        branchRoles.innerHTML = '';
+        const chosenBranches = selected(branches);
+        if (!chosenBranches.length) return;
+        const data = await post('eligible_branch_roles', {unit_id: targetUnit.value, branch_ids: chosenBranches});
+        (data.roles || []).forEach(item => {
+            const option = new Option(item.role_name, item.id);
+            option.selected = previous.has(String(item.id));
+            branchRoles.add(option);
+        });
+    }
+
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
@@ -357,6 +377,8 @@ $statusLabels = [
         popupBox.disabled = taskKind === 'personal_reminder';
         branchesWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchPolicyWrap.classList.toggle('d-none', currentMode !== 'branches');
+        branchRolesWrap.classList.toggle('d-none', currentMode !== 'branches');
+        branchRoles.innerHTML = '';
 
         users.innerHTML = '';
         roles.innerHTML = '';
@@ -395,6 +417,7 @@ $statusLabels = [
     searchInput.addEventListener('input', filterAudienceOptions);
     mode.addEventListener('change', loadAudience);
     reminderAllPeople.addEventListener('change', loadAudience);
+    branches.addEventListener('change', () => { loadBranchRoles().catch(error => { message.textContent = error.message; }); });
     roles.addEventListener('change', async () => {
         if (mode.value !== 'roles') return;
         users.innerHTML = '';
@@ -418,6 +441,7 @@ $statusLabels = [
         }
         if (mode.value !== 'roles') body.delete('audience[role_ids][]');
         if (mode.value !== 'branches') body.delete('audience[branch_ids][]');
+        if (mode.value !== 'branches') body.delete('audience[branch_role_ids][]');
 
         try {
             const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});

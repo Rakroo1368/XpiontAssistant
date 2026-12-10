@@ -160,6 +160,7 @@
         </script>
 
 <?php
+require_once BASE_PATH . '/app/services/TaskScopeService.php';
 $taskLoginPopups = [];
 if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && function_exists('fetch_all')) {
     try {
@@ -175,7 +176,7 @@ if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && func
                     WHERE tr.task_id = t.id AND tr.is_active = 1
                       AND (
                         (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
-                        OR (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                        OR (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND tr.recipient_branch_id IN (
                             SELECT user_branch_id FROM users WHERE id = n.recipient_user_id AND user_branch_id IS NOT NULL
                             UNION SELECT branch_id FROM user_branches WHERE user_id = n.recipient_user_id
                         ))
@@ -274,7 +275,7 @@ if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
                           AND (
                                 (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
                                 OR
-                                (tr.recipient_type = 'branch' AND (
+                                (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND (
                                     tr.recipient_branch_id = (
                                         SELECT u.user_branch_id FROM users u
                                         WHERE u.id = n.recipient_user_id

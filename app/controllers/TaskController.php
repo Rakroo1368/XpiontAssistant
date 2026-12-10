@@ -41,7 +41,7 @@ final class TaskController
                 SELECT 1 FROM task_recipients tr
                 WHERE tr.task_id = t.id AND tr.is_active = 1
                   AND tr.recipient_type = 'branch'
-                  AND tr.recipient_branch_id IN ({$placeholders})
+                  AND " . TaskScopeService::branchRecipientAccessSql('tr', (string)(int)$userId) . " AND tr.recipient_branch_id IN ({$placeholders})
             )";
             $params = array_merge($params, $branchIds);
         }
@@ -338,6 +338,13 @@ final class TaskController
                 if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 json_response(['success' => true, 'branches' => $service->eligibleBranches((int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? ''))]);
+            }
+
+            if ($operation === 'eligible_branch_roles') {
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
+                $service = new TaskAudienceService($this->db);
+                $branchIdsPosted = is_array($_POST['branch_ids'] ?? null) ? $_POST['branch_ids'] : [];
+                json_response(['success' => true, 'roles' => $service->eligibleBranchRoles($branchIdsPosted, (int)($_POST['unit_id'] ?? 0))]);
             }
 
             if ($operation === 'create_task') {

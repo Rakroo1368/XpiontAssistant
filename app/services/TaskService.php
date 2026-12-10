@@ -184,19 +184,18 @@ final class TaskService
 
                 // A branch is one shared response target, but all active users
                 // assigned to that branch receive the notification.
-                $members = $this->fetchAll(
-                    "SELECT DISTINCT u.id
-                     FROM users u
-                     LEFT JOIN user_branches ub ON ub.user_id = u.id
-                     WHERE u.status = 1 AND u.deleted_at IS NULL
-                       AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-                    [$branchId, $branchId]
-                );
-                foreach ($members as $member) {
-                    $memberId = (int)$member['id'];
-                    if ($memberId > 0) {
-                        $notificationUsers[$memberId] = true;
+                $branchRecipientId = (int)$this->db->insert_id;
+                foreach (array_values(array_unique(array_map('intval', $audience['branch_role_ids'] ?? []))) as $branchRoleId) {
+                    if ($branchRoleId > 0) {
+                        $this->execute(
+                            "INSERT IGNORE INTO task_recipient_roles (task_recipient_id, role_id) VALUES (?, ?)",
+                            'ii',
+                            [$branchRecipientId, $branchRoleId]
+                        );
                     }
+                }
+                foreach ($this->scope->branchRecipientMemberIds($branchRecipientId) as $memberId) {
+                    $notificationUsers[$memberId] = true;
                 }
             }
 

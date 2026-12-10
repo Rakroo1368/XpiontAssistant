@@ -54,7 +54,7 @@ final class TaskWorkflowService
                AND (
                     (tr.recipient_type = 'individual' AND tr.recipient_user_id = ?)
                     OR
-                    (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                    (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', (string)(int)$this->actorId) . " AND tr.recipient_branch_id IN (
                         SELECT assigned.branch_id
                         FROM (
                             SELECT user_branch_id AS branch_id
@@ -114,7 +114,7 @@ final class TaskWorkflowService
                        AND (
                             (recipient_type = 'individual' AND recipient_user_id = ?)
                             OR
-                            (recipient_type = 'branch' AND recipient_branch_id IN (
+                            (recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('task_recipients', (string)(int)$this->actorId) . " AND recipient_branch_id IN (
                                 SELECT assigned.branch_id
                                 FROM (
                                     SELECT user_branch_id AS branch_id
@@ -135,7 +135,7 @@ final class TaskWorkflowService
                        AND (
                             (recipient_type = 'individual' AND recipient_user_id = ?)
                             OR
-                            (recipient_type = 'branch' AND recipient_branch_id IN (
+                            (recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('task_recipients', (string)(int)$this->actorId) . " AND recipient_branch_id IN (
                                 SELECT assigned.branch_id
                                 FROM (
                                     SELECT user_branch_id AS branch_id
@@ -255,7 +255,7 @@ $latest = $this->fetchOne(
         if ($recipient['recipient_type'] === 'individual') {
             return (int)$recipient['recipient_user_id'] === $this->actorId;
         }
-        return in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
+        return $this->scope->isBranchRecipientMember($recipient, $this->actorId);
     }
 
     /**
@@ -331,13 +331,7 @@ $latest = $this->fetchOne(
                 if ($recipient['recipient_type'] === 'individual') {
                     $notifyIds = [(int)$recipient['recipient_user_id']];
                 } else {
-                    $notifyIds = array_map('intval', array_column($this->fetchAll(
-                        "SELECT DISTINCT u.id
-                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
-                         WHERE u.status = 1 AND u.deleted_at IS NULL
-                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-                        [(int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
-                    ), 'id'));
+                    $notifyIds = $this->scope->branchRecipientMemberIds((int)$recipient['id']);
                 }
                 $answeredQuestion = $lastRecipientKind && $lastRecipientKind['response_kind'] === 'question';
                 foreach (array_unique($notifyIds) as $userId) {
@@ -420,11 +414,7 @@ $latest = $this->fetchOne(
             if ($recipient['recipient_type'] === 'individual') {
                 $isAssigned = (int)$recipient['recipient_user_id'] === $this->actorId;
             } else {
-                $isAssigned = in_array(
-                    (int)$recipient['recipient_branch_id'],
-                    $this->scope->branchIdsForUser($this->actorId),
-                    true
-                );
+                $isAssigned = $this->scope->isBranchRecipientMember($recipient, $this->actorId);
             }
             if (!$isAssigned) {
                 throw new RuntimeException('شما اجازه تغییر وضعیت اجرای این مخاطب را ندارید.');
@@ -646,7 +636,7 @@ $latest = $this->fetchOne(
             );
 
             $recipients = $this->fetchAll(
-                "SELECT recipient_type, recipient_user_id, recipient_branch_id
+                "SELECT id, recipient_type, recipient_user_id, recipient_branch_id
                  FROM task_recipients
                  WHERE task_id = ? AND is_active = 1",
                 [$taskId]
@@ -656,14 +646,7 @@ $latest = $this->fetchOne(
                 if ($recipient['recipient_type'] === 'individual') {
                     $notifyUsers[(int)$recipient['recipient_user_id']] = true;
                 } else {
-                    $members = $this->fetchAll(
-                        "SELECT DISTINCT u.id
-                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
-                         WHERE u.status = 1 AND u.deleted_at IS NULL
-                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-                        [(int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id']]
-                    );
-                    foreach ($members as $member) $notifyUsers[(int)$member['id']] = true;
+                    foreach ($this->scope->branchRecipientMemberIds((int)$recipient['id']) as $memberId) $notifyUsers[$memberId] = true;
                 }
             }
             foreach (array_keys($notifyUsers) as $userId) {
@@ -909,14 +892,16 @@ $latest = $this->fetchOne(
                             $item['recipient_branch_snapshot'],
                         ]
                     );
-                    $members = $this->fetchAll(
-                        "SELECT DISTINCT u.id
-                         FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
-                         WHERE u.status = 1 AND u.deleted_at IS NULL
-                           AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-                        [$branchId, $branchId]
+                    $newBranchRecipientId = (int)$this->db->insert_id;
+                    $sourceRecipient = $this->fetchOne(
+                        "SELECT id FROM task_recipients
+                         WHERE task_id = ? AND recipient_type = 'branch' AND recipient_branch_id = ? LIMIT 1",
+                        [$originalTaskId, $branchId]
                     );
-                    foreach ($members as $member) $notificationUsers[(int)$member['id']] = true;
+                    if ($sourceRecipient) {
+                        $this->scope->copyRecipientRoles((int)$sourceRecipient['id'], $newBranchRecipientId);
+                    }
+                    foreach ($this->scope->branchRecipientMemberIds($newBranchRecipientId) as $memberId) $notificationUsers[$memberId] = true;
                 }
             }
 
@@ -1185,7 +1170,7 @@ $latest = $this->fetchOne(
             $isMyIndividual = $recipient['recipient_type'] === 'individual'
                 && (int)$recipient['recipient_user_id'] === $this->actorId;
             $isMyBranch = $recipient['recipient_type'] === 'branch'
-                && in_array((int)$recipient['recipient_branch_id'], $this->scope->branchIdsForUser($this->actorId), true);
+                && $this->scope->isBranchRecipientMember($recipient, $this->actorId);
             if ($isMyIndividual || $isMyBranch) {
                 $myRecipientIds[] = (int)$recipient['id'];
                 $updateableRecipients[] = $recipient;

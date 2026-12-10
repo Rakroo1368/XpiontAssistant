@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/TaskScopeService.php';
+
 final class TaskNotificationService
 {
     private mysqli $db;
@@ -34,7 +36,7 @@ final class TaskNotificationService
                       AND (
                             (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
                             OR
-                            (tr.recipient_type = 'branch' AND (
+                            (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND (
                                 tr.recipient_branch_id = (
                                     SELECT u.user_branch_id FROM users u
                                     WHERE u.id = n.recipient_user_id
@@ -97,7 +99,7 @@ final class TaskNotificationService
                           AND (
                                 (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
                                 OR
-                                (tr.recipient_type = 'branch' AND (
+                                (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND (
                                     tr.recipient_branch_id = (
                                         SELECT u.user_branch_id FROM users u
                                         WHERE u.id = n.recipient_user_id
@@ -151,7 +153,7 @@ final class TaskNotificationService
              INNER JOIN users creator ON creator.id = t.creator_user_id
              WHERE tr.is_active = 1
                AND ((tr.recipient_type = 'individual' AND tr.recipient_user_id = ?)
-                    OR (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                    OR (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', (string)(int)$this->userId) . " AND tr.recipient_branch_id IN (
                         SELECT user_branch_id FROM users WHERE id = ? AND user_branch_id IS NOT NULL
                         UNION SELECT branch_id FROM user_branches WHERE user_id = ?
                     )))
@@ -179,7 +181,7 @@ final class TaskNotificationService
                       AND (
                         (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
                         OR
-                        (tr.recipient_type = 'branch' AND tr.recipient_branch_id IN (
+                        (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND tr.recipient_branch_id IN (
                             SELECT user_branch_id FROM users WHERE id = n.recipient_user_id AND user_branch_id IS NOT NULL
                             UNION SELECT branch_id FROM user_branches WHERE user_id = n.recipient_user_id
                         ))
@@ -244,7 +246,7 @@ final class TaskNotificationService
                       AND (
                             (tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id)
                             OR
-                            (tr.recipient_type = 'branch' AND (
+                            (tr.recipient_type = 'branch' AND " . TaskScopeService::branchRecipientAccessSql('tr', 'n.recipient_user_id') . " AND (
                                 tr.recipient_branch_id = (
                                     SELECT u.user_branch_id FROM users u
                                     WHERE u.id = n.recipient_user_id
