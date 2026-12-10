@@ -20,6 +20,7 @@
     <link href="<?= BASE_URL ?>build/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <link href="<?= BASE_URL ?>build/css/jalalidatepicker.css" rel="stylesheet">
     <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-dark-compat.css">
     <script src="<?= BASE_URL ?>build/js/xpoint-theme.js"></script>
     <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
     <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
@@ -191,27 +192,15 @@ if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && func
 }
 ?>
 <?php if ($taskLoginPopups): $_SESSION['task_popup_shown'] = true; ?>
-<style>
-#taskPopupStack{position:fixed;top:16px;left:16px;z-index:100000;display:flex;flex-direction:column;gap:12px;width:min(360px,calc(100vw - 32px));pointer-events:none}
-.taskPopupCard{pointer-events:auto;background:#fff;color:#222;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.06);border-inline-start:5px solid #0d6efd;padding:14px 16px 14px 14px;animation:taskPopupIn .25s ease-out}
-.taskPopupCard .taskPopupClose{position:absolute;top:10px;inset-inline-end:10px;border:0;background:transparent;font-size:20px;line-height:1;color:#6c757d;cursor:pointer;padding:2px 6px;border-radius:6px}
-.taskPopupCard .taskPopupClose:hover{background:#f1f3f5;color:#212529}
-.taskPopupCard{position:relative}
-.taskPopupBadge{display:inline-block;font-size:11px;background:#e7f1ff;color:#0a58ca;border-radius:999px;padding:2px 10px;margin-bottom:6px}
-.taskPopupTitle{font-size:15px;font-weight:700;margin:0 0 4px;padding-inline-end:26px}
-.taskPopupDesc{font-size:13px;color:#555;margin:0 0 8px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.taskPopupMeta{font-size:12px;color:#6c757d;margin-bottom:8px}
-@keyframes taskPopupIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-</style>
-<div id="taskPopupStack" dir="rtl">
-    <?php foreach ($taskLoginPopups as $popupTask): ?>
-        <article class="taskPopupCard" data-notification-id="<?= (int)$popupTask['notification_id'] ?>">
+<div id="taskPopupStack" dir="rtl" role="region" aria-label="اعلان تسک‌های جدید">
+    <?php foreach ($taskLoginPopups as $popupIndex => $popupTask): ?>
+        <article class="taskPopupCard" style="--i:<?= (int)$popupIndex ?>" data-notification-id="<?= (int)$popupTask['notification_id'] ?>">
             <button type="button" class="taskPopupClose" aria-label="بستن و دیگر نمایش نده" title="بستن (دیگر نمایش داده نمی‌شود)">&times;</button>
-            <span class="taskPopupBadge">تسک جدید</span>
+            <div class="taskPopupHead"><span class="taskPopupIcon" aria-hidden="true"><i class="fa fa-tasks"></i></span><span class="taskPopupBadge">تسک جدید</span></div>
             <h6 class="taskPopupTitle"><?= htmlspecialchars($popupTask['title'], ENT_QUOTES, 'UTF-8') ?></h6>
             <?php if (!empty($popupTask['description'])): ?><p class="taskPopupDesc"><?= htmlspecialchars($popupTask['description'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-            <?php if (!empty($popupTask['due_at'])): ?><div class="taskPopupMeta">مهلت: <?= htmlspecialchars(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($popupTask['due_at'])) : $popupTask['due_at'], ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-            <a class="btn btn-primary btn-sm taskPopupOpen" href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$popupTask['task_id'] ?>">مشاهده تسک</a>
+            <?php if (!empty($popupTask['due_at'])): ?><div class="taskPopupMeta"><i class="fa fa-clock" aria-hidden="true"></i> مهلت: <?= htmlspecialchars(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($popupTask['due_at'])) : $popupTask['due_at'], ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+            <div class="taskPopupActions"><a class="btn btn-primary btn-sm taskPopupOpen" href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$popupTask['task_id'] ?>">مشاهده تسک <i class="fa fa-arrow-left" aria-hidden="true"></i></a></div>
         </article>
     <?php endforeach; ?>
 </div>
