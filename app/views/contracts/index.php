@@ -59,7 +59,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        background: #fff;
+        /* background: #fff; */
         border: 1px solid #e5e7eb;
         border-radius: 14px;
         padding: 20px;
@@ -71,7 +71,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
     }
 
     .contract-card {
-        background: #fff;
+        /* background: #fff; */
         border: 1px solid #e5e7eb;
         border-radius: 12px;
         padding: 18px;
@@ -97,7 +97,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         border: 1px solid #ced4da;
         border-radius: 7px;
         padding: 9px;
-        background: #fff
+        /* background: #fff */
     }
 
     .contract-page select {
@@ -559,7 +559,9 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     <span class="contract-meta" style="font-weight:400"> (برای مشاهده و تغییر، باز کنید)</span>
                 </summary>
                 <div style="margin-top:16px">
-                    <p class="contract-meta">فقط کاربران پایین‌دستِ ایجادکننده قرارداد که مجوز مدیریت قراردادها و دسترسی به استان قرارداد یا شعب آن را دارند، در فهرست گیرندگان قرار می‌گیرند. دریافت‌کننده صرفاً به دلیل این واگذاری، حق واگذاری مجدد ندارد.</p>
+                    <p class="contract-meta">فقط کاربران پایین‌دستِ ایجادکننده قرارداد که مجوز مدیریت قراردادها و دسترسی به
+                        استان قرارداد یا شعب آن را دارند، در فهرست گیرندگان قرار می‌گیرند. دریافت‌کننده صرفاً به دلیل این
+                        واگذاری، حق واگذاری مجدد ندارد.</p>
                     <form method="post" action="/contracts/grant-user" class="contract-filter-form">
                         <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
                         <input type="hidden" name="contract_id" value="<?= $contractId ?>">
@@ -576,7 +578,8 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                             </select>
                         </div>
                         <div class="contract-filter-actions">
-                            <button type="submit" class="contract-btn success" <?= empty($delegationCandidates) ? 'disabled' : '' ?>>واگذاری دسترسی</button>
+                            <button type="submit" class="contract-btn success"
+                                <?= empty($delegationCandidates) ? 'disabled' : '' ?>>واگذاری دسترسی</button>
                         </div>
                     </form>
                     <h5 style="margin-top:18px">واگذاری‌های مستقیم فعلی</h5>
@@ -585,15 +588,24 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     <?php else: ?>
                         <div class="table-responsive">
                             <table class="contract-table">
-                                <thead><tr><th>کاربر</th><th>نقش</th><th>واگذارکننده</th><th>عملیات</th></tr></thead>
+                                <thead>
+                                    <tr>
+                                        <th>کاربر</th>
+                                        <th>نقش</th>
+                                        <th>واگذارکننده</th>
+                                        <th>عملیات</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     <?php foreach ($delegatedUsers as $delegated): ?>
                                         <tr>
-                                            <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)</td>
+                                            <td><?= contract_h($delegated['full_name']) ?> (<?= contract_h($delegated['username']) ?>)
+                                            </td>
                                             <td><?= contract_h($delegated['role_name'] ?? '—') ?></td>
                                             <td><?= contract_h($delegated['grantor_name'] ?? '—') ?></td>
                                             <td>
-                                                <form method="post" action="/contracts/revoke-user" onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
+                                                <form method="post" action="/contracts/revoke-user"
+                                                    onsubmit="return confirm('دسترسی مستقیم این کاربر به قرارداد لغو شود؟')">
                                                     <input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>">
                                                     <input type="hidden" name="contract_id" value="<?= $contractId ?>">
                                                     <input type="hidden" name="user_id" value="<?= (int)$delegated['user_id'] ?>">
@@ -608,7 +620,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                     <?php endif; ?>
                 </div>
             </details>
-        <?php endif; ?>    <?php else: ?>
+        <?php endif; ?> <?php else: ?>
         <div class="contract-card">
             <h3>فهرست سازمان‌ها و قراردادها</h3>
             <form method="get" action="/contracts" class="contract-filter-form">
