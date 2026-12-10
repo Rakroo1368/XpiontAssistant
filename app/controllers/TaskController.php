@@ -162,6 +162,18 @@ final class TaskController
             foreach ($detail['responses'] as $responseRow) {
                 $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
             }
+            $eventAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                foreach (($responseRow['events'] ?? []) as $linkedEvent) {
+                    $linkedEventId = (int)$linkedEvent['event_id'];
+                    if (isset($eventAttachments[$linkedEventId])) continue;
+                    try {
+                        $eventAttachments[$linkedEventId] = $attachmentService->listForOwner('event', $linkedEventId);
+                    } catch (Throwable $e) {
+                        $eventAttachments[$linkedEventId] = [];
+                    }
+                }
+            }
             $user_info = current_user();
             $csrf = csrf_token();
             $NAV = 'وضعیت پاسخ مخاطبان';
@@ -223,6 +235,18 @@ final class TaskController
             $responseAttachments = [];
             foreach ($detail['responses'] as $responseRow) {
                 $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
+            }
+            $eventAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                foreach (($responseRow['events'] ?? []) as $linkedEvent) {
+                    $linkedEventId = (int)$linkedEvent['event_id'];
+                    if (isset($eventAttachments[$linkedEventId])) continue;
+                    try {
+                        $eventAttachments[$linkedEventId] = $attachmentService->listForOwner('event', $linkedEventId);
+                    } catch (Throwable $e) {
+                        $eventAttachments[$linkedEventId] = [];
+                    }
+                }
             }
             $user_info = current_user();
             $csrf = csrf_token();
@@ -438,7 +462,21 @@ final class TaskController
                     'task_ids' => [(int)$taskId],
                 ]);
                 $workflow->linkEventToResponse((int)$taskId, (int)$responseId, $eventId);
-                json_response(['success' => true, 'event_id' => $eventId, 'message' => 'ایونت ثبت و به پاسخ متصل شد.']);
+                $message = 'ایونت ثبت و به پاسخ متصل شد.';
+                $hasEventFiles = isset($_FILES['attachments']) && (
+                    (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
+                    (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
+                );
+                if ($hasEventFiles) {
+                    require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+                    try {
+                        (new WorkAttachmentService($this->db))->uploadMany('event', $eventId, $_FILES['attachments']);
+                    } catch (Throwable $uploadError) {
+                        error_log('[TaskController event attachment] ' . $uploadError->getMessage());
+                        $message = 'ایونت ثبت شد، اما بارگذاری فایل ناموفق بود. فایل را از صفحه جزئیات ایونت دوباره بارگذاری کنید.';
+                    }
+                }
+                json_response(['success' => true, 'event_id' => $eventId, 'message' => $message]);
             }
 
             if ($operation === 'update_task') {

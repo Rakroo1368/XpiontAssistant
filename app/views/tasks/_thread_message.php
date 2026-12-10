@@ -22,7 +22,10 @@
                                 <?php if ($msg['text'] !== ''): ?><div style="white-space:pre-wrap"><?= task_thread_h($msg['text']) ?></div><?php endif; ?>
                                 <?php if (!empty($msg['events'])): ?>
                                     <div class="mt-2 small"><strong>ایونت‌های متصل:</strong>
-                                        <ul class="mb-1"><?php foreach ($msg['events'] as $linkedEvent): ?><li><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$linkedEvent['event_id'] ?>"><?= task_thread_h($linkedEvent['title']) ?></a> — <?= function_exists('jdate') ? task_thread_h(jdate('Y/m/d H:i', strtotime($linkedEvent['occurred_at']))) : task_thread_h($linkedEvent['occurred_at']) ?></li><?php endforeach; ?></ul>
+                                        <ul class="mb-1"><?php foreach ($msg['events'] as $linkedEvent): ?><li><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$linkedEvent['event_id'] ?>"><?= task_thread_h($linkedEvent['title']) ?></a> — <?= function_exists('jdate') ? task_thread_h(jdate('Y/m/d H:i', strtotime($linkedEvent['occurred_at']))) : task_thread_h($linkedEvent['occurred_at']) ?>
+                                            <?php foreach (($eventAttachments[(int)$linkedEvent['event_id']] ?? []) as $eventFile): ?>
+                                                <div class="ms-3">📎 <a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$eventFile['id'] ?>"><?= task_thread_h($eventFile['original_name']) ?></a></div>
+                                            <?php endforeach; ?></li><?php endforeach; ?></ul>
                                     </div>
                                 <?php endif; ?>
                                 <?php if ($response && !empty($responseAttachments[(int)$response['id']])): ?>
@@ -72,6 +75,8 @@
                                 <input type="hidden" id="responseEventDateGregorian<?= (int)$response['id'] ?>" name="occurred_at">
                                 <input class="form-control mb-2" name="location_text" maxlength="255" placeholder="محل فعالیت">
                                 <textarea class="form-control mb-2" name="event_description" rows="2" placeholder="شرح فعالیت"></textarea>
+                                <label class="form-label small mb-1">پیوست فایل ایونت (اختیاری)</label>
+                                <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
                                 <button class="btn btn-sm btn-outline-success" type="submit">ثبت ایونت و اتصال به پاسخ</button>
                                 <span class="text-muted ms-2 responseEventMessage" role="status"></span>
                             </form>
