@@ -94,6 +94,7 @@ class SmsController
                     t.id   AS template_id,
                     t.template_name,
                     t.template_text,
+                    t.call_variant,
                     t.is_active AS template_is_active
                     FROM template_categories c
                     LEFT JOIN sms_templates t
@@ -125,6 +126,7 @@ class SmsController
                     'template_name'      => $r['template_name'],
                     'template_text'      => $r['template_text'],
                     'template_is_active' => (int)$r['template_is_active'],
+                    'call_variant'       => $r['call_variant'] ?? 'any',
                 ];
             }
         }
@@ -156,8 +158,20 @@ class SmsController
             return [
                 'id'   => (int)$row['id'],
                 'name' => $row['name'],
+                'key'  => (string)($row['category_key'] ?? ''),
             ];
         }, $categoriesRows);
+
+        // Default account used by the automatic SMS for inbound calls
+        $inboundSmsAccounts = fetch_all(
+            "SELECT a.id, a.account_name, p.panel_name
+             FROM sms_panel_accounts a
+             INNER JOIN sms_panels p ON p.id = a.panel_id
+             WHERE a.is_active = 1 AND p.is_active = 1
+             ORDER BY p.panel_name ASC, a.account_name ASC"
+        );
+        $inboundSmsSettings = fetch_one("SELECT default_sms_account_id FROM inbound_call_sms_settings WHERE id = 1 LIMIT 1");
+        $inboundSmsDefaultAccountId = (int)($inboundSmsSettings['default_sms_account_id'] ?? 0);
 
         // 2) Template variables (active only)
         $variablesRows = fetch_all(
@@ -348,6 +362,10 @@ class SmsController
     |--------------------------------------------------------------------------
     */
 
+        'save_inbound_call_sms_settings' => [
+            'method' => 'save_inbound_call_sms_settings',
+            'permission' => 'manage_sms_templates'
+        ],
         'get_category_branches' => [
             'method' => 'get_category_branches',
             'permission' => 'manage_sms_templates'
@@ -1635,7 +1653,7 @@ ORDER BY a.id DESC
         $categoryKey = $this->postString('category_key', true);
         $isActive = $this->postStatus('is_active');
 
-        $allowedCategoryKeys = ['customers', 'orders', 'contact-bank', 'others'];
+        $allowedCategoryKeys = ['customers', 'orders', 'contact-bank', 'others', 'inbound-call'];
 
         if ($name === '') {
             json_response([
@@ -1739,7 +1757,7 @@ ORDER BY a.id DESC
         $categoryKey = $this->postString('category_key', true);
         $isActive = $this->postStatus('is_active');
 
-        $allowedCategoryKeys = ['customers', 'orders', 'contact-bank', 'others'];
+        $allowedCategoryKeys = ['customers', 'orders', 'contact-bank', 'others', 'inbound-call'];
 
         if (mb_strlen($name, 'UTF-8') > 255) {
             json_response([
@@ -2179,11 +2197,13 @@ ORDER BY a.id DESC
         $content = $this->postString('content', true);
         $categoryId = $this->postInt('category_id');
         $isActive = $this->postStatus('status');
+        $callVariant = $this->resolveCallVariant($categoryId);
 
         $newData = [
             'template_name' => $title,
             'template_text' => $content,
             'category_id' => $categoryId,
+            'call_variant' => $callVariant,
             'is_active' => $isActive,
         ];
 
@@ -2217,16 +2237,18 @@ ORDER BY a.id DESC
             template_name,
             template_text,
             category_id,
+            call_variant,
             is_active
         )
         VALUES
         (
-            ?, ?, ?, ?
+            ?, ?, ?, ?, ?
         )",
             [
                 $title,
                 $content,
                 $categoryId,
+                $callVariant,
                 $isActive
             ],
             true
@@ -2269,6 +2291,7 @@ ORDER BY a.id DESC
         $content = $this->postString('content', true);
         $categoryId = $this->postInt('category_id');
         $isActive = $this->postStatus('status');
+        $callVariant = $this->resolveCallVariant($categoryId);
 
         $oldData = fetch_one(
             "SELECT *
@@ -2308,6 +2331,7 @@ ORDER BY a.id DESC
             'template_name' => $title,
             'template_text' => $content,
             'category_id' => $categoryId,
+            'call_variant' => $callVariant,
             'is_active' => $isActive,
         ];
 
@@ -2334,12 +2358,14 @@ ORDER BY a.id DESC
             template_name = ?,
             template_text = ?,
             category_id = ?,
+            call_variant = ?,
             is_active = ?
          WHERE id = ?",
             [
                 $title,
                 $content,
                 $categoryId,
+                $callVariant,
                 $isActive,
                 $id
             ]
@@ -2382,6 +2408,42 @@ ORDER BY a.id DESC
     | Access_Templates
     |--------------------------------------------------------------------------
     */
+
+    /** "known customer / unknown number / any" only matters for templates of the inbound-call category. */
+    private function resolveCallVariant(int $categoryId): string
+    {
+        $category = fetch_one("SELECT category_key FROM template_categories WHERE id = ? LIMIT 1", [$categoryId]);
+        if (($category['category_key'] ?? '') !== 'inbound-call') {
+            return 'any';
+        }
+        $variant = $this->postString('call_variant');
+        return in_array($variant, ['known_customer', 'unknown_customer'], true) ? $variant : 'any';
+    }
+
+    private function save_inbound_call_sms_settings(): void
+    {
+        $accountId = (int)($_POST['default_sms_account_id'] ?? 0);
+        if ($accountId > 0) {
+            $account = fetch_one(
+                "SELECT a.id FROM sms_panel_accounts a INNER JOIN sms_panels p ON p.id = a.panel_id
+                 WHERE a.id = ? AND a.is_active = 1 AND p.is_active = 1 LIMIT 1",
+                [$accountId]
+            );
+            if (!$account) {
+                json_response(['success' => false, 'message' => 'اکانت پیامک انتخاب‌شده فعال نیست.'], 422);
+            }
+        }
+        $result = execute_query(
+            "INSERT INTO inbound_call_sms_settings (id, default_sms_account_id, updated_by)
+             VALUES (1, ?, ?)
+             ON DUPLICATE KEY UPDATE default_sms_account_id = VALUES(default_sms_account_id), updated_by = VALUES(updated_by)",
+            [$accountId > 0 ? $accountId : null, (int)(current_user()['id'] ?? 0)]
+        );
+        if (empty($result['success'])) {
+            json_response(['success' => false, 'message' => 'ذخیره تنظیمات انجام نشد.'], 500);
+        }
+        json_response(['success' => true, 'message' => $accountId > 0 ? 'اکانت پیش‌فرض ذخیره شد.' : 'اکانت پیش‌فرض برداشته شد؛ تا انتخاب مجدد پیامکی ارسال نمی‌شود.']);
+    }
 
     public function get_category_branches(): void
     {

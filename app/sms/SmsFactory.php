@@ -435,6 +435,68 @@ function update_sms_message_status(
 /**
  * استخراج اطلاعات مشتری برای قالب پیامک
  */
+/**
+ * Variables like {{eitaa}} / {{telegram}} built from the branch's active social links.
+ */
+function smsBranchSocialVariables(int $branchId): array
+{
+    $data = [];
+    $socials = fetch_all(
+        "SELECT sp.name_en, sp.name_fa, sl.short_code
+         FROM branch_socials bs
+         INNER JOIN social_links sl ON bs.social_link_id = sl.id
+         INNER JOIN social_platforms sp ON sl.platform_id = sp.id
+         WHERE bs.branch_id = ? AND sl.is_active = 1 AND sp.is_active = 1
+         ORDER BY sp.id ASC",
+        [$branchId]
+    );
+    foreach ($socials as $social) {
+        $key = strtolower(trim($social['name_en'] ?? ''));
+        $shortCode = strtolower(trim($social['short_code'] ?? ''));
+        $nameFa = trim($social['name_fa'] ?? '');
+        // Incomplete data: do not create the variable.
+        if ($key === '' || $shortCode === '' || $nameFa === '') {
+            continue;
+        }
+        // e.g. "ایتا : mdcs.ir/sms/ABC123" replaces {{eitaa}} directly.
+        $data[$key] = $nameFa . ' : mdcs.ir/sms/' . rawurlencode($shortCode);
+    }
+    return $data;
+}
+
+/**
+ * Template variables for a caller who is NOT in customers_tb: only branch data is available.
+ */
+function buildBranchSmsTemplateVariables(int $branchId, string $phone): array|false
+{
+    $branch = fetch_one(
+        "SELECT b.id, b.branch_number, b.branch_name, b.address, b.location, b.Full_Name,
+                r.name AS region_name, b.region_id
+         FROM branches b LEFT JOIN regions r ON r.id = b.region_id
+         WHERE b.id = ? LIMIT 1",
+        [$branchId]
+    );
+    if (!$branch) return false;
+    $data = [
+        'Name'           => 'مشتری گرامی',
+        'PhoneNumber'    => $phone,
+        'Gender'         => '',
+        'BranchNumber'   => $branch['branch_number'] ?? '',
+        'branch_id'      => $branch['id'],
+        'BranchName'     => $branch['branch_name'] ?? '',
+        'Address'        => $branch['address'] ?? '',
+        'BranchFullName' => $branch['Full_Name'] ?? '',
+        'region_id'      => $branch['region_id'] ?? '',
+        'RegionName'     => $branch['region_name'] ?? '',
+        'state_id'       => $branch['region_id'] ?? '',
+        'StateName'      => $branch['region_name'] ?? '',
+    ];
+    if (trim((string)($branch['location'] ?? '')) !== '') {
+        $data['Location'] = 'مکان : mdcs.ir/loc/' . (int)$branch['id'];
+    }
+    return array_merge($data, smsBranchSocialVariables((int)$branch['id']));
+}
+
 function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
 {
     $sql = "
@@ -506,80 +568,7 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
         $data['Location'] = 'مکان : mdcs.ir/loc/' . $branchId;
     }
     if (!empty($customer['branch_id'])) {
-
-        $socialsSql = "
-        SELECT
-            sp.name_en,
-            sp.name_fa,
-            sl.short_code
-
-        FROM branch_socials bs
-
-        INNER JOIN social_links sl
-            ON bs.social_link_id = sl.id
-
-        INNER JOIN social_platforms sp
-            ON sl.platform_id = sp.id
-
-        WHERE
-            bs.branch_id = ?
-            AND sl.is_active = 1
-            AND sp.is_active = 1
-
-        ORDER BY sp.id ASC
-    ";
-
-        $socials = fetch_all(
-            $socialsSql,
-            [$customer['branch_id']]
-        );
-
-        foreach ($socials as $social) {
-
-            $key = strtolower(
-                trim($social['name_en'] ?? '')
-            );
-
-            $shortCode = strtolower(
-                trim($social['short_code'] ?? '')
-            );
-
-            $nameFa = trim(
-                $social['name_fa'] ?? ''
-            );
-
-            // اگر اطلاعات کامل نبود، متغیر ایجاد نشود
-            if (
-                $key === '' ||
-                $shortCode === '' ||
-                $nameFa === ''
-            ) {
-                continue;
-            }
-
-            /*
-         * ساخت لینک ردیابی
-         *
-         * مثال:
-         *
-         * short_code = ABC123
-         *
-         * نتیجه:
-         * https://mdcs.ir/sms/ABC123
-         */
-
-            $trackingLink = 'mdcs.ir/sms/' . rawurlencode($shortCode);
-
-            /*
-         * مثال خروجی:
-         *
-         * ایتا : https://mdcs.ir/sms/ABC123
-         *
-         * این مقدار مستقیماً جای {{eitaa}} قرار می‌گیرد.
-         */
-
-            $data[$key] = $nameFa . ' : ' . $trackingLink;
-        }
+        $data = array_merge($data, smsBranchSocialVariables((int)$customer['branch_id']));
     }
 
     return $data;
