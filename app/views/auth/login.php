@@ -31,130 +31,133 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
 <body class="hold-transition login-page">
     <style>
-        .login-page {
-            background-image: url(<?= BASE_URL ?>build/img/header.webp);
-            background-repeat: no-repeat;
-            background-attachment: scroll;
-            background-position: bottom center;
-            -webkit-background-size: cover;
-            -moz-background-size: cover;
-            background-size: cover;
-            -o-background-size: cover;
-            color: #fff
-        }
+    .login-page {
+        background-image: url(<?= BASE_URL ?>build/img/header.webp);
+        background-repeat: no-repeat;
+        background-attachment: scroll;
+        background-position: bottom center;
+        -webkit-background-size: cover;
+        -moz-background-size: cover;
+        background-size: cover;
+        -o-background-size: cover;
+        color: #fff
+    }
 
-        .toast {
-            position: fixed;
-            top: -100px;
-            left: 50%;
-            transform: translateX(-50%);
-            min-width: 280px;
-            max-width: 90%;
-            padding: 14px 20px;
-            border-radius: 6px;
-            font-size: 14px;
-            color: #fff;
-            text-align: center;
-            z-index: 9999;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-            transition: all 0.4s ease;
-            opacity: 0;
-        }
+    .toast {
+        position: fixed;
+        top: -100px;
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 280px;
+        max-width: 90%;
+        padding: 14px 20px;
+        border-radius: 6px;
+        font-size: 14px;
+        color: #fff;
+        text-align: center;
+        z-index: 9999;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        transition: all 0.4s ease;
+        opacity: 0;
+    }
 
-        /* نمایش */
-        .toast.show {
-            top: 20px;
-            opacity: 1;
-        }
+    /* نمایش */
+    .toast.show {
+        top: 20px;
+        opacity: 1;
+    }
 
-        /* انواع پیام */
-        .toast-success {
-            background-color: #28a745;
-        }
+    /* انواع پیام */
+    .toast-success {
+        background-color: #28a745;
+    }
 
-        .toast-error {
-            background-color: #dc3545;
-        }
+    .toast-error {
+        background-color: #dc3545;
+    }
 
-        .toast-warning {
-            background-color: #ffc107;
-            color: #000;
-        }
+    .toast-warning {
+        background-color: #ffc107;
+        color: #000;
+    }
 
-        .toast-info {
-            background-color: #17a2b8;
-        }
+    .toast-info {
+        background-color: #17a2b8;
+    }
     </style>
 
     <div class="login-box">
         <div class="login-logo">
-            <a><img src='<?= BASE_URL ?>build/img/xpoint logo.png' alt='مادیران' /></a>
-        </div>
-        <!-- /.login-logo -->
-        <div class="login-box-body">
+            <img class="logo-light" src="<?= BASE_URL ?>build/img/xpoint-logo-light.png" alt="مادیران">
+            <img class="logo-dark" src="<?= BASE_URL ?>build/img/xpoint-logo-dark.png" alt="مادیران">
+            </a>
 
 
-            <p class="login-box-msg">ورود به سایت</p>
-            <?php if ($flash = get_flash()): ?>
+            <!-- /.login-logo -->
+            <div class="login-box-body">
+
+
+                <p class="login-box-msg">ورود به سایت</p>
+                <?php if ($flash = get_flash()): ?>
                 <div id="toast" class="toast toast-<?= htmlspecialchars($flash['type']) ?>">
                     <?= htmlspecialchars($flash['message']) ?>
                 </div>
-            <?php endif; ?>
-            <form method="post" accept-charset="utf-8">
-                <div style="display:none;">
-                    <input type="hidden" name="_csrf_Token" autocomplete="off"
-                        value="<?= $_SESSION['_csrf_token'] ?>" />
-                </div>
-                <div class="form-group text  required">
-                    <input type="text" name="username" placeholder="نام کاربری  " class="form-control"
-                        required="required" maxlength="150" id="username" value="" />
-                </div>
-                <div class="form-group password  required">
-                    <input type="password" name="password" placeholder="کلمه عبور" class="form-control"
-                        required="required" id="password" value="" />
-                </div>
-                <div class="form-group captcha" style="height:0px;">
-                    <div id="captchaSignin" style="display: inline-block;"></div>
+                <?php endif; ?>
+                <form method="post" accept-charset="utf-8">
+                    <div style="display:none;">
+                        <input type="hidden" name="_csrf_Token" autocomplete="off"
+                            value="<?= $_SESSION['_csrf_token'] ?>" />
+                    </div>
+                    <div class="form-group text  required">
+                        <input type="text" name="username" placeholder="نام کاربری  " class="form-control"
+                            required="required" maxlength="150" id="username" value="" />
+                    </div>
+                    <div class="form-group password  required">
+                        <input type="password" name="password" placeholder="کلمه عبور" class="form-control"
+                            required="required" id="password" value="" />
+                    </div>
+                    <div class="form-group captcha" style="height:0px;">
+                        <div id="captchaSignin" style="display: inline-block;"></div>
+                    </div>
+
+                    <button class="btn btn-primary btn-block btn-flat btn-captcha" id="invisibleCaptchaSignin"
+                        type="submit">ورود</button>
+
+                </form>
+                <div class="social-auth-links text-center">
+
+
+
+
                 </div>
 
-                <button class="btn btn-primary btn-block btn-flat btn-captcha" id="invisibleCaptchaSignin"
-                    type="submit">ورود</button>
-
-            </form>
-            <div class="social-auth-links text-center">
-
-
+                <br>
 
 
             </div>
-
-            <br>
-
-
+            <!-- /.login-box-body -->
         </div>
-        <!-- /.login-box-body -->
-    </div>
-    <!-- /.login-box -->
+        <!-- /.login-box -->
 
-    <footer>
-        <div class="container text-center">
-        </div>
-    </footer>
+        <footer>
+            <div class="container text-center">
+            </div>
+        </footer>
 
 
 
 
-    <script src="<?= BASE_URL ?>build/js/ads.js"></script>
-    <!-- <script src="<?= BASE_URL ?>build/js/dashboard.min.js"></script> -->
+        <script src="<?= BASE_URL ?>build/js/ads.js"></script>
+        <!-- <script src="<?= BASE_URL ?>build/js/dashboard.min.js"></script> -->
 
 
-    <!-- <link rel="stylesheet" href="<?= BASE_URL ?>cloud_theme/css/morris.css" />
+        <!-- <link rel="stylesheet" href="<?= BASE_URL ?>cloud_theme/css/morris.css" />
     <script src="<?= BASE_URL ?>cloud_theme/css/raphael-min.js"></script>
     <script src="https://rizy.ir/cloud_theme/css/morris.min.js"></script> -->
 
 
 
-    <script>
+        <script>
         document.addEventListener("DOMContentLoaded", function() {
             const toast = document.getElementById("toast");
             if (!toast) return;
@@ -167,9 +170,9 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
                 toast.classList.remove("show");
             }, 2000);
         });
- </script>
+        </script>
 
-    <script>
+        <script>
         (function() {
             // گرفتن URL جاری
             var url = window.location.href;
@@ -179,7 +182,7 @@ require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
                 history.replaceState(null, document.title, url.slice(0, -1));
             }
         })();
-    </script>
+        </script>
 
 
 

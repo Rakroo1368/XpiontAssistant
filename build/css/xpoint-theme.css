@@ -90,7 +90,7 @@ h1, h2, h3, h4, h5, h6, .main-header .logo, .sidebar-menu {
     font-family: XPointFa, Tahoma, Arial, sans-serif;
 }
 body, body.skin-blue, body.hold-transition {
-    background: var(--xp-bg);
+    /* background: var(--xp-bg); */
     color: var(--xp-body);
     -webkit-font-smoothing: antialiased;
 }
@@ -261,7 +261,7 @@ label, .control-label, .form-label { color: var(--xp-ink); font-weight: 700; }
     color: var(--xp-body);
     background-color: transparent;
 }
-.table > :not(caption) > * > * { background-color: transparent; color: inherit; box-shadow: none; border-color: var(--xp-line); }
+.table > :not(caption) > * > * {background-color: transparent;color: inherit;box-shadow: none;border-color: var(--xp-line);}
 .table-striped > tbody > tr:nth-of-type(odd) > * {/* background-color: var(--xp-raised); */}
 .table-hover > tbody > tr:hover > *, .table > tbody > tr:hover > * { background-color: var(--xp-row-hover); }
 .table > thead > tr > th {
@@ -270,7 +270,7 @@ label, .control-label, .form-label { color: var(--xp-ink); font-weight: 700; }
     font-weight: 800;
     border-bottom: 1px solid var(--xp-line);
 }
-.table > tbody > tr > td, .table > tbody > tr > th, .table > tfoot > tr > td { border-top: 1px solid var(--xp-line); }
+.table > tbody > tr > td, .table > tbody > tr > th, .table > tfoot > tr > td {border-top: 1px solid var(--xp-line);}
 .table-bordered, .table-bordered > thead > tr > th, .table-bordered > tbody > tr > td { border-color: var(--xp-line); }
 table.dataTable thead th { color: var(--xp-ink); }
 
@@ -284,7 +284,7 @@ table.dataTable thead th { color: var(--xp-ink); }
 .alert-info { background: rgba(31, 111, 168, 0.1) !important; border-color: rgba(31, 111, 168, 0.35) !important; color: var(--xp-info) !important; }
 
 /* ---------- dropdowns, modals, pagination ---------- */
-.dropdown-menu { background: var(--xp-menu); color: var(--xp-body); border: 1px solid var(--xp-line); box-shadow: var(--xp-shadow); }
+.dropdown-menu {background: var(--xp-line);color: var(--xp-body);border: 1px solid var(--xp-line);box-shadow: var(--xp-shadow);}
 .dropdown-menu > li > a, .dropdown-item { color: var(--xp-body); }
 .dropdown-menu > li > a:hover, .dropdown-item:hover { background: var(--xp-soft-orange); color: var(--xp-orange-text); }
 .modal-content { background: var(--xp-card); color: var(--xp-body); border: 1px solid var(--xp-line); border-radius: var(--xp-radius-lg); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3); }
@@ -305,7 +305,7 @@ table.dataTable thead th { color: var(--xp-ink); }
 .main-footer { background: var(--xp-raised); color: var(--xp-muted); border-top: 1px solid var(--xp-line); }
 
 /* ---------- login ---------- */
-body.login-page { background: var(--xp-bg); }
+body.login-page {/* background: var(--xp-bg); */}
 .login-box-body, .register-box-body {
     background: var(--xp-card);
     color: var(--xp-body);
@@ -314,7 +314,24 @@ body.login-page { background: var(--xp-bg); }
     box-shadow: var(--xp-shadow);
 }
 .login-box-msg { color: var(--xp-muted); }
+.login-page {
+    background-image: url(/build/img/header.webp);
+    background-repeat: no-repeat;
+    background-attachment: scroll;
+    background-position: bottom center;
+    background-size: cover;
+    color: #fff;
+}
 
+/* Dark Theme */
+html[data-theme="dark"] .login-page {
+    background-image: url(/build/img/header.webp);
+    background-repeat: no-repeat;
+    background-position: bottom center;
+    background-size: cover;
+    background-blend-mode: difference;
+    background-color: #fff;
+}
 /* ---------- theme switch button (injected by xpoint-theme.js) ---------- */
 .xp-theme-toggle {
     display: inline-grid;
