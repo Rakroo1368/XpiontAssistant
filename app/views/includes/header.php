@@ -20,7 +20,7 @@
     <link href="<?= BASE_URL ?>build/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <link href="<?= BASE_URL ?>build/css/jalalidatepicker.css" rel="stylesheet">
     <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css">
-<link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-dark-compat.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-dark-compat.css">
     <script src="<?= BASE_URL ?>build/js/xpoint-theme.js"></script>
     <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
     <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
@@ -117,9 +117,10 @@
 
                             <ul class="dropdown-menu">
                                 <!-- The user image in the menu -->
-                                <li class="user-header" style="height:80px;">
+                                <li class="user-header" style="height:80px;border-color: #000000;
+    border-bottom: inset;">
                                     <p><small><?= htmlspecialchars($user_info['role_name']) ?>
-                                            <?= htmlspecialchars($user_info['unit_name'] ?? '') ?></small></p>
+                                            ( <?= htmlspecialchars($user_info['unit_name'] ?? '') ?> )</small></p>
                                     <p><small>تاریخ ایجاد :
                                             <?= htmlspecialchars(jdate('Y/m/d ', strtotime($user_info['created_at']))) ?></small>
                                     </p>
@@ -160,13 +161,13 @@
         });
         </script>
 
-<?php
-require_once BASE_PATH . '/app/services/TaskScopeService.php';
-$taskLoginPopups = [];
-if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && function_exists('fetch_all')) {
-    try {
-        $taskLoginPopups = fetch_all(
-            "SELECT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
+        <?php
+        require_once BASE_PATH . '/app/services/TaskScopeService.php';
+        $taskLoginPopups = [];
+        if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && function_exists('fetch_all')) {
+            try {
+                $taskLoginPopups = fetch_all(
+                    "SELECT n.id AS notification_id, t.id AS task_id, t.title, t.description, t.due_at
              FROM task_notifications n
              INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
              WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.popup_dismissed_at IS NULL
@@ -184,62 +185,83 @@ if (!empty($_SESSION['user_id']) && empty($_SESSION['task_popup_shown']) && func
                       )
                )
              ORDER BY n.scheduled_at, n.id LIMIT 5",
-            [(int)$_SESSION['user_id']]
-        ) ?: [];
-    } catch (Throwable $popupError) {
-        error_log('[Task login popup] ' . $popupError->getMessage());
-    }
-}
-?>
-<?php if ($taskLoginPopups): $_SESSION['task_popup_shown'] = true; ?>
-<div id="taskPopupStack" dir="rtl" role="region" aria-label="اعلان تسک‌های جدید">
-    <?php foreach ($taskLoginPopups as $popupIndex => $popupTask): ?>
-        <article class="taskPopupCard" style="--i:<?= (int)$popupIndex ?>" data-notification-id="<?= (int)$popupTask['notification_id'] ?>">
-            <button type="button" class="taskPopupClose" aria-label="بستن و دیگر نمایش نده" title="بستن (دیگر نمایش داده نمی‌شود)">&times;</button>
-            <div class="taskPopupHead"><span class="taskPopupIcon" aria-hidden="true"><i class="fa fa-tasks"></i></span><span class="taskPopupBadge">تسک جدید</span></div>
-            <h6 class="taskPopupTitle"><?= htmlspecialchars($popupTask['title'], ENT_QUOTES, 'UTF-8') ?></h6>
-            <?php if (!empty($popupTask['description'])): ?><p class="taskPopupDesc"><?= htmlspecialchars($popupTask['description'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-            <?php if (!empty($popupTask['due_at'])): ?><div class="taskPopupMeta"><i class="fa fa-clock" aria-hidden="true"></i> مهلت: <?= htmlspecialchars(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($popupTask['due_at'])) : $popupTask['due_at'], ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
-            <div class="taskPopupActions"><a class="btn btn-primary btn-sm taskPopupOpen" href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$popupTask['task_id'] ?>">مشاهده تسک <i class="fa fa-arrow-left" aria-hidden="true"></i></a></div>
-        </article>
-    <?php endforeach; ?>
-</div>
-<script>
-(() => {
-    const stack = document.getElementById('taskPopupStack');
-    if (!stack) return;
-    const csrf = <?= json_encode(function_exists('csrf_token') ? csrf_token() : '') ?>;
-    const send = (operation, card) => {
-        const body = new FormData();
-        body.append('_csrf_token', csrf);
-        body.append('operation', operation);
-        body.append('notification_id', card.dataset.notificationId);
-        return fetch('/notifications/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin', keepalive: true});
-    };
-    const remove = card => { card.remove(); if (!stack.children.length) stack.remove(); };
-    stack.querySelectorAll('.taskPopupCard').forEach(card => {
-        // X: this popup never comes back (the notification stays in the list).
-        card.querySelector('.taskPopupClose').addEventListener('click', () => {
-            remove(card);
-            send('dismiss_popup', card).catch(() => {});
-        });
-        // Opening the task: the notification is read and leaves the unread list.
-        card.querySelector('.taskPopupOpen').addEventListener('click', async event => {
-            event.preventDefault();
-            const target = event.currentTarget.href;
-            try { await send('mark_read', card); } finally { window.location.href = target; }
-        });
-    });
-})();
-</script>
-<?php endif; ?>
+                    [(int)$_SESSION['user_id']]
+                ) ?: [];
+            } catch (Throwable $popupError) {
+                error_log('[Task login popup] ' . $popupError->getMessage());
+            }
+        }
+        ?>
+        <?php if ($taskLoginPopups): $_SESSION['task_popup_shown'] = true; ?>
+        <div id="taskPopupStack" dir="rtl" role="region" aria-label="اعلان تسک‌های جدید">
+            <?php foreach ($taskLoginPopups as $popupIndex => $popupTask): ?>
+            <article class="taskPopupCard" style="--i:<?= (int)$popupIndex ?>"
+                data-notification-id="<?= (int)$popupTask['notification_id'] ?>">
+                <button type="button" class="taskPopupClose" aria-label="بستن و دیگر نمایش نده"
+                    title="بستن (دیگر نمایش داده نمی‌شود)">&times;</button>
+                <div class="taskPopupHead"><span class="taskPopupIcon" aria-hidden="true"><i
+                            class="fa fa-tasks"></i></span><span class="taskPopupBadge">تسک جدید</span></div>
+                <h6 class="taskPopupTitle"><?= htmlspecialchars($popupTask['title'], ENT_QUOTES, 'UTF-8') ?></h6>
+                <?php if (!empty($popupTask['description'])): ?><p class="taskPopupDesc">
+                    <?= htmlspecialchars($popupTask['description'], ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                <?php if (!empty($popupTask['due_at'])): ?><div class="taskPopupMeta"><i class="fa fa-clock"
+                        aria-hidden="true"></i> مهلت:
+                    <?= htmlspecialchars(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($popupTask['due_at'])) : $popupTask['due_at'], ENT_QUOTES, 'UTF-8') ?>
+                </div><?php endif; ?>
+                <div class="taskPopupActions"><a class="btn btn-primary btn-sm taskPopupOpen"
+                        href="<?= BASE_URL ?>tasks/detail?id=<?= (int)$popupTask['task_id'] ?>">مشاهده تسک <i
+                            class="fa fa-arrow-left" aria-hidden="true"></i></a></div>
+            </article>
+            <?php endforeach; ?>
+        </div>
+        <script>
+        (() => {
+            const stack = document.getElementById('taskPopupStack');
+            if (!stack) return;
+            const csrf = <?= json_encode(function_exists('csrf_token') ? csrf_token() : '') ?>;
+            const send = (operation, card) => {
+                const body = new FormData();
+                body.append('_csrf_token', csrf);
+                body.append('operation', operation);
+                body.append('notification_id', card.dataset.notificationId);
+                return fetch('/notifications/tasks/ajax-handler', {
+                    method: 'POST',
+                    body,
+                    credentials: 'same-origin',
+                    keepalive: true
+                });
+            };
+            const remove = card => {
+                card.remove();
+                if (!stack.children.length) stack.remove();
+            };
+            stack.querySelectorAll('.taskPopupCard').forEach(card => {
+                // X: this popup never comes back (the notification stays in the list).
+                card.querySelector('.taskPopupClose').addEventListener('click', () => {
+                    remove(card);
+                    send('dismiss_popup', card).catch(() => {});
+                });
+                // Opening the task: the notification is read and leaves the unread list.
+                card.querySelector('.taskPopupOpen').addEventListener('click', async event => {
+                    event.preventDefault();
+                    const target = event.currentTarget.href;
+                    try {
+                        await send('mark_read', card);
+                    } finally {
+                        window.location.href = target;
+                    }
+                });
+            });
+        })();
+        </script>
+        <?php endif; ?>
 
-<?php
-$taskUnreadNotificationCount = 0;
-if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
-    try {
-        $unreadNotificationRow = fetch_one(
-            "SELECT COUNT(*) AS total
+        <?php
+        $taskUnreadNotificationCount = 0;
+        if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
+            try {
+                $unreadNotificationRow = fetch_one(
+                    "SELECT COUNT(*) AS total
              FROM task_notifications n
              WHERE n.recipient_user_id = ?
                AND n.read_at IS NULL
@@ -280,14 +302,14 @@ if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
                           )
                     )
                )",
-            [(int)$_SESSION['user_id']]
-        );
-        $taskUnreadNotificationCount = (int)($unreadNotificationRow['total'] ?? 0);
-    } catch (Throwable $notificationCountError) {
-        error_log('[Task notification unread count] ' . $notificationCountError->getMessage());
-    }
-}
-?>
+                    [(int)$_SESSION['user_id']]
+                );
+                $taskUnreadNotificationCount = (int)($unreadNotificationRow['total'] ?? 0);
+            } catch (Throwable $notificationCountError) {
+                error_log('[Task notification unread count] ' . $notificationCountError->getMessage());
+            }
+        }
+        ?>
 
         <!-- Left side column. contains the logo and sidebar -->
         <aside class="main-sidebar">
@@ -360,22 +382,30 @@ if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
                     </li>
                     <?php endif ?>
                     <?php if (can(['view_contracts', 'manage_contracts'])): ?>
-                    <li><a href="<?= BASE_URL ?>contracts"><i class="fa fa-file-signature"></i> <span>مدیریت قراردادها</span></a></li>
+                    <li><a href="<?= BASE_URL ?>contracts"><i class="fa fa-file-signature"></i> <span>مدیریت
+                                قراردادها</span></a></li>
                     <?php endif ?>
                     <?php if (can('view_tasks')): ?>
-                    <li><a href="<?= BASE_URL ?>tasks"><i class="fa fa-tasks"></i> <span>تسک‌ها و یادآوری‌ها</span></a></li>
+                    <li><a href="<?= BASE_URL ?>tasks"><i class="fa fa-tasks"></i> <span>تسک‌ها و یادآوری‌ها</span></a>
+                    </li>
                     <?php endif ?>
                     <?php if (can('view_task_reports')): ?>
-                    <li><a href="<?= BASE_URL ?>tasks/reports"><i class="fa fa-chart-bar"></i> <span>گزارش تسک‌ها</span></a></li>
+                    <li><a href="<?= BASE_URL ?>tasks/reports"><i class="fa fa-chart-bar"></i> <span>گزارش
+                                تسک‌ها</span></a></li>
                     <?php endif ?>
                     <?php if (can('manage_task_unit_permissions')): ?>
-                    <li><a href="<?= BASE_URL ?>tasks/unit-permissions"><i class="fa fa-exchange-alt"></i> <span>مجوزهای بین‌واحدی تسک</span></a></li>
+                    <li><a href="<?= BASE_URL ?>tasks/unit-permissions"><i class="fa fa-exchange-alt"></i> <span>مجوزهای
+                                بین‌واحدی تسک</span></a></li>
                     <?php endif ?>
                     <?php if (can('view_events')): ?>
-                    <li><a href="<?= BASE_URL ?>events"><i class="fa fa-calendar-check"></i> <span>ایونت‌های کاری</span></a></li>
+                    <li><a href="<?= BASE_URL ?>events"><i class="fa fa-calendar-check"></i> <span>ایونت‌های
+                                کاری</span></a></li>
                     <?php endif ?>
                     <?php if (!empty($_SESSION['user_id'])): ?>
-                    <li><a href="<?= BASE_URL ?>notifications/tasks"><i class="fa fa-bell"></i> <span>اعلان</span><?php if ($taskUnreadNotificationCount > 0): ?> <span class="label label-danger pull-left"><?= number_format($taskUnreadNotificationCount) ?></span><?php endif; ?></a></li>
+                    <li><a href="<?= BASE_URL ?>notifications/tasks"><i class="fa fa-bell"></i>
+                            <span>اعلان</span><?php if ($taskUnreadNotificationCount > 0): ?> <span
+                                class="label label-danger pull-left"><?= number_format($taskUnreadNotificationCount) ?></span><?php endif; ?></a>
+                    </li>
                     <?php endif ?>
                     <?php if (can(['voip_management', 'View_Calls_List'])): ?>
                     <li class="treeview">
