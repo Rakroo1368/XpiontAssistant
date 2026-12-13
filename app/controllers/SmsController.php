@@ -24,8 +24,7 @@ class SmsController
             'order_statuses',
             'organizations',
             'products',
-            'order_statuses',
-            'states'
+            'order_statuses'
         ];
 
         $all_data = [];
@@ -423,13 +422,13 @@ class SmsController
             $this->dispatch($operation);
         } catch (Throwable $e) {
 
-    json_response([
-        'success' => false,
-        'message' => $e->getMessage(),
-        'file'    => $e->getFile(),
-        'line'    => $e->getLine(),
-    ], 500);
-}
+            json_response([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'file'    => $e->getFile(),
+                'line'    => $e->getLine(),
+            ], 500);
+        }
     }
 
     private function dispatch(string $operation): void

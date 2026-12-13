@@ -88,7 +88,7 @@
                 </span>
                 <!-- logo for regular state and mobile devices -->
                 <span class="logo-lg"><img style="height: 100%; max-width: 230px;"
-                        src='<?= BASE_URL ?>build/img/xpoint logo.png' alt='XPOINT' /></span>
+                        src='<?= BASE_URL ?>build/img/xpoint-logo-dark.png' alt='XPOINT' /></span>
             </a>
 
             <!-- Header Navbar -->
