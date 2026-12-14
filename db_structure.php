@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 
+// Developer-only tool: never reachable without a full-system-access login (the file is web-accessible).
+require_login();
+if (!function_exists('has_full_system_access') || !has_full_system_access()) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 global $mysqli;
 
 if (!isset($mysqli) || !($mysqli instanceof mysqli)) {
