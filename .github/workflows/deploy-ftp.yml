@@ -1,17 +1,20 @@
-# محل فایل در مخزن:  .github/workflows/deploy-ftp.yml
-# با هر push روی شاخه‌ی main (یا اجرای دستی)، کد پس از چک سینتکس PHP از طریق FTPS روی هاست آپلود می‌شود.
+# استقرار «دستی» روی هاست از طریق FTPS.
+# هیچ push یا merge ای خودکار چیزی روی هاست نمی‌فرستد؛ فقط وقتی از تب Actions دکمه‌ی Run workflow را بزنید.
+# شاخه‌ای که در «Use workflow from» انتخاب می‌کنید همان است که آپلود می‌شود.
 # فقط فایل‌های تغییرکرده آپلود می‌شوند و فایل‌های خود هاست (config/.env، لاگ‌ها، آپلودها) دست نمی‌خورند.
-name: Deploy to host (FTP)
+name: Deploy to host (manual FTP)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "فقط فهرست تغییرات را نشان بده، چیزی آپلود نکن"
+        description: "فقط فهرست فایل‌های تغییرکرده را نشان بده، چیزی آپلود نکن"
         type: boolean
         default: true
+      confirm:
+        description: "برای آپلود واقعی (وقتی Dry run خاموش است) عبارت DEPLOY را بنویسید"
+        type: string
+        required: false
 
 concurrency:
   group: deploy-host
@@ -32,12 +35,17 @@ jobs:
 
   deploy:
     needs: lint
+    if: ${{ inputs.dry_run || inputs.confirm == 'DEPLOY' }}
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Show what is being deployed
+        run: |
+          echo "Branch: ${{ github.ref_name }}"
+          echo "Commit: ${{ github.sha }}"
+          echo "Dry run: ${{ inputs.dry_run }}"
       - name: Upload changed files over FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -47,7 +55,7 @@ jobs:
           protocol: ftps
           port: 21
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          dry-run: ${{ inputs.dry_run }}
           exclude: |
             **/.git*
             **/.git*/**
@@ -59,6 +67,8 @@ jobs:
             JS_UI_PATCH_FA.txt
             total_sql.sql
             make_owner.php
+            db_structure.php
+            database_structure.php
             test_*.php
             config/.env
             config/.env.*
