@@ -4,6 +4,11 @@ function contract_h($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+function contract_format_size(int $bytes): string
+{
+    if ($bytes >= 1048576) return number_format($bytes / 1048576, 1) . ' MB';
+    return max(1, (int)round($bytes / 1024)) . ' KB';
+}
 function contract_photo_url(int $contractId, array $photo): string
 {
     return '/contracts/photo?c=' . $contractId . '&f=' . rawurlencode(basename((string)($photo['file_path'] ?? '')));
@@ -208,6 +213,47 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         font-size: 16px;
         line-height: 26px;
         cursor: pointer
+    }
+
+    .contract-doc {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        border: 1px solid #e5e7eb;
+        border-radius: 9px;
+        padding: 10px 12px;
+        margin-bottom: 8px
+    }
+
+    .contract-doc-ext {
+        min-width: 46px;
+        text-align: center;
+        padding: 4px 6px;
+        border-radius: 6px;
+        background: #eef2ff;
+        color: #3730a3;
+        font-size: 12px;
+        font-weight: 700
+    }
+
+    .contract-doc-info {
+        flex: 1 1 220px;
+        min-width: 0
+    }
+
+    .contract-doc-info b {
+        display: block;
+        overflow-wrap: anywhere
+    }
+
+    .contract-doc-info small {
+        color: #6b7280
+    }
+
+    .contract-btn.danger {
+        background: #dc2626;
+        color: #fff
     }
 
     .contract-entry {
@@ -509,6 +555,40 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <div class="contract-photos"><?php foreach ($contract['photos'] as $photo): ?><a
                         href="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" target="_blank" rel="noopener"><img
                             src="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
+            <h4 id="contract-documents" style="margin-top:18px">مدارک قرارداد</h4>
+            <?php if (empty($contract['documents'])): ?><p style="color:#6b7280">هنوز مدرکی برای این قرارداد ثبت نشده است.</p>
+            <?php else: foreach ($contract['documents'] as $doc):
+                $docExt = strtolower(pathinfo((string)$doc['file_name'], PATHINFO_EXTENSION));
+                $docCanInline = in_array($docExt, ['pdf', 'jpg', 'png', 'webp'], true);
+                $docUrl = '/contracts/document?d=' . (int)$doc['id']; ?>
+                <div class="contract-doc">
+                    <span class="contract-doc-ext"><?= contract_h(strtoupper($docExt)) ?></span>
+                    <div class="contract-doc-info"><b><?= contract_h($doc['original_name']) ?></b><small><?= contract_h(contract_format_size((int)$doc['file_size'])) ?>
+                            · <?= contract_h($doc['uploader_name'] ?? '—') ?> ·
+                            <?= contract_h(jdate('Y/m/d H:i', strtotime($doc['created_at']))) ?></small></div>
+                    <div class="contract-actions" style="margin:0">
+                        <?php if ($docCanInline): ?><a class="contract-btn secondary" href="<?= $docUrl ?>&inline=1" target="_blank"
+                                rel="noopener">مشاهده</a><?php endif; ?>
+                        <a class="contract-btn secondary" href="<?= $docUrl ?>">دانلود</a>
+                        <?php if ($canManageCurrent): ?><button type="submit" class="contract-btn danger" form="contractDocDeleteForm"
+                                name="document_id" value="<?= (int)$doc['id'] ?>"
+                                onclick="return confirm('این مدرک حذف شود؟')">حذف</button><?php endif; ?>
+                    </div>
+                </div>
+            <?php endforeach; endif; ?>
+            <?php if ($canManageCurrent): ?>
+                <form method="post" action="/contracts/document-upload" enctype="multipart/form-data" class="contract-actions"
+                    style="margin-top:10px"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input
+                        type="hidden" name="contract_id" value="<?= $contractId ?>"><input type="file"
+                        name="contract_documents[]" multiple required
+                        accept=".pdf,.doc,.docx,.msg,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><button
+                        class="contract-btn success" type="submit">بارگذاری مدارک</button></form>
+                <small style="color:#6b7280">فرمت‌های مجاز: PDF، Word (doc, docx)، MSG و تصویر (JPG, PNG, WEBP) · حداکثر ۲۰ مگابایت برای
+                    هر فایل</small>
+                <form id="contractDocDeleteForm" method="post" action="/contracts/document-delete" style="display:none"><input
+                        type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
+                        name="contract_id" value="<?= $contractId ?>"></form>
+            <?php endif; ?>
             <?php if ($canManageCurrent): ?><form method="post" action="/contracts/status" class="contract-actions"><input
                         type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
                         name="contract_id" value="<?= $contractId ?>"><select name="status"

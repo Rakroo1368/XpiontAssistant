@@ -939,6 +939,7 @@ final class ContractsController
         $contract['contacts'] = $this->rows('SELECT * FROM contract_contacts WHERE contract_id=? ORDER BY sort_order, id', 'i', [$id]);
 
         $contract['photos'] = $this->rows('SELECT * FROM contract_photos WHERE contract_id=? ORDER BY id DESC', 'i', [$id]);
+        $contract['documents'] = $this->rows('SELECT d.*, u.full_name AS uploader_name FROM contract_documents d LEFT JOIN users u ON u.id=d.uploaded_by WHERE d.contract_id=? ORDER BY d.id DESC', 'i', [$id]);
 
         $contract['followups'] = $this->rows('SELECT f.*, u.full_name, r.role_name, r.role_slug FROM contract_followups f LEFT JOIN users u ON u.id=f.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE f.contract_id=? ORDER BY f.id DESC', 'i', [$id]);
 
@@ -1522,6 +1523,194 @@ final class ContractsController
         } catch (Throwable $e) {
             error_log('[ContractsController::deletePhoto] ' . $e->getMessage());
             $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'حذف تصویر انجام نشد.';
+            $this->flash('error', $message, $back);
+        }
+    }
+
+    private const DOCUMENT_MAX_SIZE = 20 * 1024 * 1024;
+    private const DOCUMENT_MAX_FILES = 10;
+    private const DOCUMENT_MIMES = [
+        'pdf'  => 'application/pdf',
+        'doc'  => 'application/msword',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'msg'  => 'application/vnd.ms-outlook',
+        'jpg'  => 'image/jpeg',
+        'png'  => 'image/png',
+        'webp' => 'image/webp',
+    ];
+
+    /** نوع واقعی فایل را از روی امضای محتوا (نه فقط پسوند) تشخیص می‌دهد؛ null یعنی مجاز نیست. */
+    private function detectDocumentExtension(string $tmp, string $originalName): ?string
+    {
+        $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        if ($ext === 'jpeg') $ext = 'jpg';
+        if (!isset(self::DOCUMENT_MIMES[$ext])) return null;
+
+        $head = (string)file_get_contents($tmp, false, null, 0, 1024);
+        $ole = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+
+        switch ($ext) {
+            case 'pdf':
+                return strpos($head, '%PDF-') !== false ? $ext : null;
+            case 'doc':
+            case 'msg':
+                return strncmp($head, $ole, 8) === 0 ? $ext : null;
+            case 'docx':
+                if (strncmp($head, "PK\x03\x04", 4) !== 0) return null;
+                if (class_exists('ZipArchive')) {
+                    $zip = new ZipArchive();
+                    if ($zip->open($tmp) !== true) return null;
+                    $ok = $zip->locateName('word/document.xml') !== false;
+                    $zip->close();
+                    if (!$ok) return null;
+                }
+                return $ext;
+            default: // jpg, png, webp
+                $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+                return $mime === self::DOCUMENT_MIMES[$ext] ? $ext : null;
+        }
+    }
+
+    /** ذخیره‌ی مدارک قرارداد؛ تعداد فایل‌های ثبت‌شده را برمی‌گرداند. */
+    private function saveDocuments(int $contractId): int
+    {
+        $files = $_FILES['contract_documents'] ?? null;
+        if (!$files || !is_array($files['name'] ?? null)) return 0;
+
+        $baseDir = BASE_PATH . '/storage/uploads/contracts/' . $contractId . '/documents';
+        if (!is_dir($baseDir) && !mkdir($baseDir, 0750, true) && !is_dir($baseDir)) {
+            throw new RuntimeException('ساخت پوشه مدارک قرارداد ناموفق بود.');
+        }
+
+        $selected = 0;
+        foreach ($files['name'] as $i => $original) {
+            if ((int)($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) $selected++;
+        }
+        if ($selected > self::DOCUMENT_MAX_FILES) {
+            throw new InvalidArgumentException('در هر بارگذاری حداکثر ' . self::DOCUMENT_MAX_FILES . ' فایل مجاز است.');
+        }
+
+        $saved = 0;
+        foreach ($files['name'] as $i => $original) {
+            $error = (int)($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($error === UPLOAD_ERR_NO_FILE) continue;
+            if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+                throw new InvalidArgumentException('حجم فایل بیشتر از حد مجاز سرور است.');
+            }
+            if ($error !== UPLOAD_ERR_OK) throw new RuntimeException('بارگذاری یکی از فایل‌ها با خطا مواجه شد.');
+
+            $tmp = (string)($files['tmp_name'][$i] ?? '');
+            $size = (int)($files['size'][$i] ?? 0);
+            if ($size < 1 || $size > self::DOCUMENT_MAX_SIZE) {
+                throw new InvalidArgumentException('حجم هر فایل باید حداکثر ۲۰ مگابایت باشد.');
+            }
+
+            $name = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', basename((string)$original)) ?? '');
+            $ext = $this->detectDocumentExtension($tmp, $name);
+            if ($ext === null) {
+                throw new InvalidArgumentException('فقط فایل‌های PDF، Word (doc/docx)، MSG و تصویر (JPG/PNG/WEBP) معتبر قابل بارگذاری هستند: ' . mb_substr($name, 0, 60));
+            }
+
+            $stored = bin2hex(random_bytes(18)) . '.' . $ext;
+            $target = $baseDir . '/' . $stored;
+            if (!move_uploaded_file($tmp, $target)) throw new RuntimeException('ذخیره یکی از فایل‌ها ناموفق بود.');
+
+            try {
+                $this->execute(
+                    'INSERT INTO contract_documents (contract_id, file_name, original_name, mime_type, file_size, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)',
+                    'isssii',
+                    [$contractId, $stored, mb_substr($name, 0, 255), self::DOCUMENT_MIMES[$ext], $size, $this->userId()]
+                );
+            } catch (Throwable $e) {
+                @unlink($target);
+                throw $e;
+            }
+            $saved++;
+        }
+
+        return $saved;
+    }
+
+    private function documentPath(array $doc): ?string
+    {
+        $file = basename((string)($doc['file_name'] ?? ''));
+        if (!preg_match('/^[a-f0-9]{36}\.(pdf|doc|docx|msg|jpg|png|webp)$/', $file)) return null;
+        return BASE_PATH . '/storage/uploads/contracts/' . (int)$doc['contract_id'] . '/documents/' . $file;
+    }
+
+    public function uploadDocument(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+        $contractId = (int)($_POST['contract_id'] ?? 0);
+        $back = '/contracts?id=' . max(0, $contractId) . '#contract-documents';
+
+        try {
+            $this->requireContractManagement($contractId);
+            $saved = $this->saveDocuments($contractId);
+            if ($saved === 0) throw new InvalidArgumentException('فایلی برای بارگذاری انتخاب نشده است.');
+            $this->flash('success', $saved . ' مدرک به قرارداد اضافه شد.', $back);
+        } catch (Throwable $e) {
+            error_log('[ContractsController::uploadDocument] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'بارگذاری مدارک انجام نشد.';
+            $this->flash('error', $message, $back);
+        }
+    }
+
+    /** مشاهده یا دانلود مدرک با همان سطح دسترسی مشاهده‌ی قرارداد. */
+    public function document(): void
+    {
+        require_login();
+        $doc = $this->one('SELECT * FROM contract_documents WHERE id = ? LIMIT 1', 'i', [(int)($_GET['d'] ?? 0)]);
+        $contract = $doc ? $this->one('SELECT * FROM contracts WHERE id = ? LIMIT 1', 'i', [(int)$doc['contract_id']]) : null;
+        $path = $doc ? $this->documentPath($doc) : null;
+
+        if (!$doc || !$contract || !$path || !$this->canViewContract($contract) || !is_file($path) || !is_readable($path)) {
+            http_response_code(404);
+            exit;
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $inline = ($_GET['inline'] ?? '') === '1' && in_array($ext, ['pdf', 'jpg', 'png', 'webp'], true);
+        $original = (string)($doc['original_name'] ?: ('document.' . $ext));
+
+        while (ob_get_level() > 0) ob_end_clean();
+        header('Content-Type: ' . (self::DOCUMENT_MIMES[$ext] ?? 'application/octet-stream'));
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment')
+            . '; filename="contract-document-' . (int)$doc['id'] . '.' . $ext . '"'
+            . "; filename*=UTF-8''" . rawurlencode($original));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        readfile($path);
+        exit;
+    }
+
+    public function deleteDocument(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+        $contractId = (int)($_POST['contract_id'] ?? 0);
+        $documentId = (int)($_POST['document_id'] ?? 0);
+        $back = '/contracts?id=' . max(0, $contractId) . '#contract-documents';
+
+        try {
+            $this->requireContractManagement($contractId);
+            $doc = $this->one(
+                'SELECT * FROM contract_documents WHERE id = ? AND contract_id = ? LIMIT 1',
+                'ii',
+                [$documentId, $contractId]
+            );
+            if (!$doc) throw new InvalidArgumentException('مدرک پیدا نشد.');
+
+            $this->execute('DELETE FROM contract_documents WHERE id = ? AND contract_id = ?', 'ii', [$documentId, $contractId]);
+            $path = $this->documentPath($doc);
+            if ($path !== null && is_file($path)) @unlink($path);
+
+            $this->flash('success', 'مدرک حذف شد.', $back);
+        } catch (Throwable $e) {
+            error_log('[ContractsController::deleteDocument] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'حذف مدرک انجام نشد.';
             $this->flash('error', $message, $back);
         }
     }

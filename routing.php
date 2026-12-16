@@ -91,6 +91,18 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->deletePhoto();
         break;
+    case 'contracts/document':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->document();
+        break;
+    case 'contracts/document-upload':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->uploadDocument();
+        break;
+    case 'contracts/document-delete':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->deleteDocument();
+        break;
     case 'contact-bank':
         require_once BASE_PATH . '/app/controllers/ContactBankController.php';
         (new ContactBankController($mysqli))->index();
