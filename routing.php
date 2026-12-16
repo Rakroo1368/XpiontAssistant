@@ -244,6 +244,34 @@ switch ($uri) {
         break;
 
 
+    case 'dashboards':
+    case 'dashboards/data':
+    case 'dashboards/manage':
+    case 'dashboards/manage/edit':
+    case 'dashboards/manage/save':
+    case 'dashboards/manage/delete':
+        require_once BASE_PATH . '/app/controllers/DashboardsController.php';
+        $dashboardsController = new DashboardsController($mysqli);
+        switch ($uri) {
+            case 'dashboards/data':
+                $dashboardsController->data();
+                break;
+            case 'dashboards/manage':
+                $dashboardsController->manage();
+                break;
+            case 'dashboards/manage/edit':
+                $dashboardsController->edit();
+                break;
+            case 'dashboards/manage/save':
+                $dashboardsController->save();
+                break;
+            case 'dashboards/manage/delete':
+                $dashboardsController->delete();
+                break;
+            default:
+                $dashboardsController->index();
+        }
+        break;
     case 'dashboard':
         require_once BASE_PATH . '/app/controllers/DashboardController.php';
         (new DashboardController($mysqli))->index();
