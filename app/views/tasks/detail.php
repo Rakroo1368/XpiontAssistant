@@ -42,7 +42,7 @@ foreach ($detail['recipients'] as $recipient) {
                 <div class="col-md-3"><strong>وضعیت:</strong> <?= task_detail_h($statusLabels[$task['status']] ?? $task['status']) ?></div>
                 <div class="col-md-3"><strong>اولویت:</strong> <?= task_detail_h(['normal'=>'عادی','important'=>'مهم','urgent'=>'فوری'][$task['priority']] ?? $task['priority']) ?></div>
                 <div class="col-md-3"><strong>نوع ابلاغ:</strong> <?= $task['delivery_type'] === 'report' ? 'نیازمند گزارش' : 'صرفاً اطلاع‌رسانی' ?></div>
-                <div class="col-md-3"><strong>مهلت:</strong> <?= $task['due_at'] ? task_detail_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : 'بدون مهلت' ?></div>
+                <div class="col-md-3"><strong><?= $task['task_kind'] === 'organizational' ? 'مهلت:' : 'زمان یادآوری:' ?></strong> <?= $task['due_at'] ? task_detail_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($task['due_at'])) : $task['due_at']) : 'بدون مهلت' ?></div>
                 <div class="col-12">
                     <strong>شرح:</strong>
                     <div class="mt-2" style="white-space:pre-wrap"><?= task_detail_h($task['description'] ?? '') ?></div>
@@ -161,7 +161,7 @@ foreach ($detail['recipients'] as $recipient) {
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label" for="editTaskDue">مهلت</label>
+                        <label class="form-label" for="editTaskDue"><?= $task['task_kind'] === 'organizational' ? 'مهلت' : 'زمان یادآوری' ?></label>
                         <input class="form-control" type="text" id="editTaskDuePicker" data-jdp data-jdp-target-value-input="#editTaskDueGregorian" data-jdp-target-value-type="gregorian" value="<?= task_detail_h($taskDueDisplay) ?>" placeholder="تاریخ و ساعت شمسی" <?= $detail['snapshot'] ? 'readonly' : '' ?>>
                         <input type="hidden" id="editTaskDueGregorian" name="due_at" value="<?= task_detail_h($taskDueValue) ?>">
                     </div>

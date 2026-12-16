@@ -16,12 +16,18 @@ final class TaskNotificationService
         if ($this->userId <= 0) throw new RuntimeException('کاربر واردشده معتبر نیست.');
     }
 
+    /** اعلان‌های زمان‌بندی‌شده (یادآوری‌ها) تا رسیدن زمانشان دیده نمی‌شوند؛ زمان با ساعت PHP (Asia/Tehran) سنجیده می‌شود. */
+    private function now(): string
+    {
+        return date('Y-m-d H:i:s');
+    }
+
     public function unreadCount(): int
     {
         $row = $this->fetchOne(
             "SELECT COUNT(*) AS total
              FROM task_notifications n
-             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
+             WHERE n.recipient_user_id = ? AND n.scheduled_at <= ? AND n.read_at IS NULL AND n.status <> 'cancelled'
                AND (
                 n.task_id IS NULL
                  OR EXISTS (
@@ -52,7 +58,7 @@ final class TaskNotificationService
                       )
                 )
             )",
-            [$this->userId]
+            [$this->userId, $this->now()]
         );
         return (int)($row['total'] ?? 0);
     }
@@ -66,8 +72,8 @@ final class TaskNotificationService
     {
         $limit = max(1, min(300, $limit));
         $offset = max(0, $offset);
-        $params = [$this->userId];
-        $extra = '';
+        $params = [$this->userId, $this->now()];
+        $extra = ' AND n.scheduled_at <= ?';
         if ($state === 'unread') $extra .= ' AND n.read_at IS NULL';
         elseif ($state === 'read') $extra .= ' AND n.read_at IS NOT NULL';
         $search = trim($search);
@@ -172,7 +178,7 @@ final class TaskNotificationService
                     t.priority, t.due_at, n.message, n.scheduled_at
              FROM task_notifications n
              INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
-             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.popup_dismissed_at IS NULL
+             WHERE n.recipient_user_id = ? AND n.scheduled_at <= ? AND n.read_at IS NULL AND n.popup_dismissed_at IS NULL
                AND n.status <> 'cancelled' AND n.notification_type IN ('task_assigned','task_followup')
                AND t.popup_enabled = 1
                AND EXISTS (
@@ -189,11 +195,49 @@ final class TaskNotificationService
                )
              ORDER BY n.scheduled_at, n.id
              LIMIT {$limit}",
-            [$this->userId]
+            [$this->userId, $this->now()]
         );
     }
 
-    /** The popup for this notification was closed with the X: never show it again (the notification stays listed). */
+    
+
+    /**
+     * پاپ‌آپ یادآوری‌هایی که زمانشان رسیده و در این نشست هنوز نمایش داده نشده‌اند.
+     * هدر سایت این متد را به‌صورت دوره‌ای صدا می‌زند تا پاپ‌آپ دقیقاً در زمان یادآوری ظاهر شود.
+     */
+    public function dueReminderPopups(array $excludeIds = [], int $limit = 5): array
+    {
+        $limit = max(1, min(10, $limit));
+        $excludeIds = array_values(array_unique(array_filter(array_map('intval', $excludeIds), static fn(int $id): bool => $id > 0)));
+        $params = [$this->userId, $this->now()];
+        $exclude = '';
+        if ($excludeIds) {
+            $exclude = ' AND n.id NOT IN (' . implode(',', array_fill(0, count($excludeIds), '?')) . ')';
+            array_push($params, ...$excludeIds);
+        }
+
+        return $this->fetchAll(
+            "SELECT DISTINCT n.id AS notification_id, t.id AS task_id, t.title, t.description,
+                    t.due_at, t.task_kind, n.scheduled_at
+             FROM task_notifications n
+             INNER JOIN tasks t ON t.id = n.task_id AND t.deleted_at IS NULL
+             WHERE n.recipient_user_id = ? AND n.scheduled_at <= ? AND n.read_at IS NULL
+               AND n.popup_dismissed_at IS NULL AND n.status <> 'cancelled'
+               AND n.notification_type IN ('task_assigned','task_followup')
+               AND t.popup_enabled = 1 AND t.task_kind <> 'organizational'
+               AND EXISTS (
+                    SELECT 1 FROM task_recipients tr
+                    WHERE tr.task_id = t.id AND tr.is_active = 1
+                      AND tr.recipient_type = 'individual' AND tr.recipient_user_id = n.recipient_user_id
+               )
+               {$exclude}
+             ORDER BY n.scheduled_at, n.id
+             LIMIT {$limit}",
+            $params
+        );
+    }
+
+/** The popup for this notification was closed with the X: never show it again (the notification stays listed). */
     public function dismissPopup(int $notificationId): void
     {
         $this->execute(
@@ -231,7 +275,7 @@ final class TaskNotificationService
         return $this->execute(
             "UPDATE task_notifications n
              SET read_at = NOW()
-             WHERE n.recipient_user_id = ? AND n.read_at IS NULL AND n.status <> 'cancelled'
+             WHERE n.recipient_user_id = ? AND n.scheduled_at <= ? AND n.read_at IS NULL AND n.status <> 'cancelled'
                AND (
                 n.task_id IS NULL
                  OR EXISTS (
@@ -262,7 +306,7 @@ final class TaskNotificationService
                       )
                 )
             )",
-            [$this->userId]
+            [$this->userId, $this->now()]
         );
     }
 

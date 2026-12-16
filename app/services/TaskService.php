@@ -70,6 +70,17 @@ final class TaskService
             throw new InvalidArgumentException('نمایش سلسله‌مراتبی فقط برای تسک‌های سازمانی قابل استفاده است.');
         }
 
+        // در یادآوری‌ها، فیلد «مهلت» همان زمان یادآوری است: پاپ‌آپ و اعلان دقیقاً در همین زمان نمایش داده می‌شود.
+        $isReminder = $taskKind !== 'organizational';
+        if ($isReminder) {
+            if ($dueAt === null) {
+                throw new InvalidArgumentException('زمان یادآوری الزامی است.');
+            }
+            if (new DateTimeImmutable($dueAt) <= new DateTimeImmutable('now')) {
+                throw new InvalidArgumentException('زمان یادآوری باید در آینده باشد.');
+            }
+        }
+
         $audience = $this->audiences->validateAudience(
             $taskKind,
             is_array($input['audience'] ?? null) ? $input['audience'] : [],
@@ -209,13 +220,16 @@ final class TaskService
                 $this->execute(
                     "INSERT INTO task_notifications
                         (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                     VALUES (?, ?, 'task_assigned', ?, ?, NOW(), 'pending')",
-                    'iiss',
+                     VALUES (?, ?, 'task_assigned', ?, ?, COALESCE(?, NOW()), 'pending')",
+                    'iisss',
                     [
                         $recipientUserId,
                         $taskId,
                         $title,
-                        $dueAt ? 'مهلت انجام: ' . $dueAt : 'یک تسک جدید برای شما ثبت شده است.',
+                        $isReminder
+                            ? 'زمان یادآوری شما فرا رسیده است.'
+                            : ($dueAt ? 'مهلت انجام: ' . $dueAt : 'یک تسک جدید برای شما ثبت شده است.'),
+                        $isReminder ? $dueAt : null,
                     ]
                 );
             }

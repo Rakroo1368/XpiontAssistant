@@ -23,6 +23,7 @@ final class TaskDeadlineSnapshotService
             "SELECT id, creator_user_id
              FROM tasks
              WHERE deleted_at IS NULL
+               AND task_kind = 'organizational'
                AND delivery_type = 'report'
                AND status IN ('active', 'awaiting_review')
                AND due_at IS NOT NULL

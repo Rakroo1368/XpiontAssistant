@@ -61,9 +61,10 @@ $statusLabels = [
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label" for="taskDueAt">مهلت انجام</label>
+                        <label class="form-label" for="taskDueAt" id="taskDueLabel">مهلت انجام</label>
                         <input class="form-control" type="text" id="taskDueAt" data-jdp data-jdp-target-value-input="#taskDueAtGregorian" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی">
                         <input type="hidden" id="taskDueAtGregorian" name="due_at">
+                        <small class="text-muted d-none" id="taskDueReminderHint">پاپ‌آپ و اعلان یادآوری دقیقاً در همین تاریخ و ساعت نمایش داده می‌شود.</small>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="taskTitle">عنوان</label>
@@ -171,7 +172,7 @@ $statusLabels = [
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت</th><th><?= $created ? 'تعداد مخاطب' : ($observer ? 'نوع اطلاع' : 'وضعیت پاسخ شما') ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
+                <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت / زمان یادآوری</th><th><?= $created ? 'تعداد مخاطب' : ($observer ? 'نوع اطلاع' : 'وضعیت پاسخ شما') ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
                 <tbody>
                 <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($rows as $task): ?>
@@ -338,6 +339,10 @@ $statusLabels = [
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
+        // در یادآوری‌ها «مهلت» همان زمان یادآوری است (اعلان و پاپ‌آپ در همان زمان نمایش داده می‌شود)
+        document.getElementById('taskDueLabel').textContent = reminder ? 'زمان یادآوری' : 'مهلت انجام';
+        document.getElementById('taskDueReminderHint').classList.toggle('d-none', !reminder);
+        document.getElementById('taskDueAt').required = reminder;
         document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
         if (reminder) hierarchyCheckbox.checked = false;
@@ -432,6 +437,10 @@ $statusLabels = [
     form.addEventListener('submit', async event => {
         event.preventDefault();
         message.textContent = '';
+        if (kind.value !== 'organizational' && !document.getElementById('taskDueAtGregorian').value) {
+            message.textContent = 'زمان یادآوری را انتخاب کنید.';
+            return;
+        }
         submit.disabled = true;
         const body = new FormData(form);
         body.append('operation', 'create_task');

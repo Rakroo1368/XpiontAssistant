@@ -71,6 +71,24 @@ final class TaskNotificationController
                 $service->dismissPopup((int)$id);
                 json_response(['success' => true]);
             }
+            if ($operation === 'due_popups') {
+                // یادآوری‌هایی که زمانشان رسیده و در این نشست هنوز نمایش داده نشده‌اند
+                $seen = array_map('intval', (array)($_SESSION['task_popup_seen'] ?? []));
+                $popups = [];
+                foreach ($service->dueReminderPopups($seen, 5) as $row) {
+                    $seen[] = (int)$row['notification_id'];
+                    $popups[] = [
+                        'notification_id' => (int)$row['notification_id'],
+                        'task_id' => (int)$row['task_id'],
+                        'title' => (string)$row['title'],
+                        'description' => (string)($row['description'] ?? ''),
+                        'kind' => (string)$row['task_kind'],
+                        'url' => BASE_URL . 'tasks/detail?id=' . (int)$row['task_id'],
+                    ];
+                }
+                $_SESSION['task_popup_seen'] = array_slice(array_values(array_unique($seen)), -200);
+                json_response(['success' => true, 'popups' => $popups, 'unread_count' => $service->unreadCount()]);
+            }
             if ($operation === 'mark_all_read') {
                 $changed = $service->markAllRead();
                 json_response(['success' => true, 'changed' => $changed, 'unread_count' => 0]);

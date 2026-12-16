@@ -133,6 +133,17 @@ final class TaskEditService
                 throw new RuntimeException('پس از تثبیت فهرست پاسخ‌نداده‌ها، تغییر مخاطبان یا مهلت مجاز نیست؛ snapshot نهایی باید ثابت بماند.');
             }
 
+            // در یادآوری‌ها «مهلت» همان زمان یادآوری است و باید همیشه مقدار داشته باشد.
+            $isReminder = $task['task_kind'] !== 'organizational';
+            if ($isReminder) {
+                if ($dueAt === null) {
+                    throw new InvalidArgumentException('زمان یادآوری الزامی است.');
+                }
+                if ($dueChanged && new DateTimeImmutable($dueAt) <= new DateTimeImmutable('now')) {
+                    throw new InvalidArgumentException('زمان یادآوری باید در آینده باشد.');
+                }
+            }
+
             $targetUnitId = $task['task_kind'] === 'organizational'
                 ? (int)($validated['target_unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0)
                 : (int)($task['creator_unit_id'] ?? 0);
@@ -166,6 +177,17 @@ final class TaskEditService
                     $taskId,
                 ]
             );
+
+            if ($isReminder && $dueChanged) {
+                // زمان جدید: اعلان و پاپ‌آپ یادآوری دوباره در همان زمان فعال می‌شود
+                $this->execute(
+                    "UPDATE task_notifications
+                     SET scheduled_at = ?, message = ?, read_at = NULL, popup_dismissed_at = NULL
+                     WHERE task_id = ? AND notification_type = 'task_assigned' AND status <> 'cancelled'",
+                    'ssi',
+                    [$dueAt, 'زمان یادآوری شما فرا رسیده است.', $taskId]
+                );
+            }
 
             foreach ($currentRecipients as $recipient) {
                 $key = $recipient['recipient_type'] === 'individual'
@@ -316,6 +338,8 @@ final class TaskEditService
                 }
             }
 
+            $addedUsers = $notificationUsers;
+
             $activeRecipients = $this->fetchAll(
                 "SELECT id, recipient_type, recipient_user_id, recipient_branch_id
                  FROM task_recipients
@@ -333,6 +357,19 @@ final class TaskEditService
                 }
             }
             unset($notificationUsers[$this->actorId]);
+
+            if ($isReminder && $dueAt !== null) {
+                // مخاطبان تازه‌اضافه‌شده هم باید در زمان یادآوری، اعلان و پاپ‌آپ بگیرند
+                foreach (array_keys($addedUsers) as $addedUserId) {
+                    $this->execute(
+                        "INSERT INTO task_notifications
+                            (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                         VALUES (?, ?, 'task_assigned', ?, ?, ?, 'pending')",
+                        'iisss',
+                        [(int)$addedUserId, $taskId, $title, 'زمان یادآوری شما فرا رسیده است.', $dueAt]
+                    );
+                }
+            }
 
             foreach (array_keys($notificationUsers) as $userId) {
                 $this->execute(
