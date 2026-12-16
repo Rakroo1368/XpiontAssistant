@@ -247,7 +247,10 @@ final class ContractsController
         return false;
     }
 
-    /** گیرنده باید پایین‌دست ایجادکننده، دارای مجوز مدیریت و در استان قرارداد مجاز باشد. */
+    /**
+     * گیرنده باید مجوز manage_contracts داشته و هم‌استان قرارداد (ایجادکننده) باشد.
+     * سطح نقش گیرنده مهم نیست، جز مدیران بالادستی که از قبل دسترسی دارند و از لیست حذف می‌شوند.
+     */
     private function isEligibleDelegationCandidate(int $candidateUserId, array $contract): bool
     {
         $creatorId = (int)($contract['created_by'] ?? 0);
@@ -255,26 +258,34 @@ final class ContractsController
 
         return $creatorId > 0
             && $regionId > 0
-            && $this->isRoleDescendantOfUser($candidateUserId, $creatorId)
+            && $candidateUserId > 0
+            && $candidateUserId !== $creatorId
             && $this->userCanManageContracts($candidateUserId)
-            && $this->userHasRegionAccess($candidateUserId, $regionId);
+            && $this->userHasRegionAccess($candidateUserId, $regionId)
+            // مدیر بالادستِ واجد شرایط از قبل دسترسی دارد؛ grant برای او بی‌اثر است
+            && !$this->isDynamicManagerUser($candidateUserId, $contract);
     }
 
     /** مدیر بالادست باید هم در زنجیره نقش و هم در محدوده جغرافیایی قرارداد باشد. */
     private function isDynamicManagerForContract(array $contract): bool
     {
-        $actorId = $this->userId();
+        return $this->isDynamicManagerUser($this->userId(), $contract);
+    }
+
+    /** همان قاعده‌ی مدیر بالادست برای هر کاربر دلخواه (بدون نیاز به grant). */
+    private function isDynamicManagerUser(int $userId, array $contract): bool
+    {
         $creatorId = (int)($contract['created_by'] ?? 0);
         $regionId = (int)($contract['region_id'] ?? 0);
 
-        if ($creatorId <= 0 || $creatorId === $actorId || $regionId <= 0) return false;
-        if (!$this->isRoleAncestorOfUser($creatorId)) return false;
-        if (!$this->userHasRegionAccess($actorId, $regionId)) return false;
-        if ($this->userHasFullSystemAccess($actorId)) return true;
+        if ($userId <= 0 || $creatorId <= 0 || $creatorId === $userId || $regionId <= 0) return false;
+        if (!$this->isRoleDescendantOfUser($creatorId, $userId)) return false;
+        if (!$this->userHasRegionAccess($userId, $regionId)) return false;
+        if ($this->userHasFullSystemAccess($userId)) return true;
 
-        if ($this->isBranchScopedUser($actorId)) {
+        if ($this->isBranchScopedUser($userId)) {
             return (bool)array_intersect(
-                $this->accessibleBranchIds($actorId),
+                $this->accessibleBranchIds($userId),
                 $this->accessibleBranchIds($creatorId)
             );
         }
@@ -297,7 +308,8 @@ final class ContractsController
         );
 
         if ($directGrant !== null) {
-            return $this->userHasContractGeographicScope($userId, $contract);
+            // واگذاری مستقیم بر اساس استان انجام شده؛ همان قاعده‌ی انتخاب گیرنده اینجا هم اعمال می‌شود
+            return $this->userHasRegionAccess($userId, (int)($contract['region_id'] ?? 0));
         }
 
         return $this->isDynamicManagerForContract($contract);
@@ -348,9 +360,22 @@ final class ContractsController
                    SELECT 1 FROM user_contracts uc
                    WHERE uc.contract_id = ? AND uc.user_id = u.id
                )
+               AND (
+                   u.id = 1
+                   OR u.user_branch_id IN (SELECT id FROM branches WHERE region_id = ?)
+                   OR EXISTS (
+                       SELECT 1 FROM user_branches ub
+                       INNER JOIN branches b ON b.id = ub.branch_id
+                       WHERE ub.user_id = u.id AND b.region_id = ?
+                   )
+                   OR EXISTS (
+                       SELECT 1 FROM user_regions ur
+                       WHERE ur.user_id = u.id AND ur.region_id = ?
+                   )
+               )
              ORDER BY u.full_name",
-            'iii',
-            [(int)($contract['created_by'] ?? 0), $this->userId(), (int)$contract['id']]
+            'iiiiii',
+            [(int)($contract['created_by'] ?? 0), $this->userId(), (int)$contract['id'], $regionId, $regionId, $regionId]
         );
 
         return array_values(array_filter($rows, function (array $candidate) use ($contract): bool {
@@ -1425,5 +1450,79 @@ final class ContractsController
         }
     }
 
+    /** نمایش تصویر قرارداد با کنترل دسترسی؛ فایل‌ها مستقیم از وب سرو نمی‌شوند. */
+    public function photo(): void
+    {
+        require_login();
+        $contractId = (int)($_GET['c'] ?? 0);
+        $file = basename((string)($_GET['f'] ?? ''));
 
+        if ($contractId <= 0 || !preg_match('/^[a-f0-9]{36}\.(jpg|png|webp)$/', $file, $m)) {
+            http_response_code(404);
+            exit;
+        }
+
+        $contract = $this->one('SELECT * FROM contracts WHERE id = ? LIMIT 1', 'i', [$contractId]);
+        if (!$contract || !$this->canViewContract($contract)) {
+            http_response_code(404);
+            exit;
+        }
+
+        $path = BASE_PATH . '/storage/uploads/contracts/' . $contractId . '/' . $file;
+        if (!is_file($path) || !is_readable($path)) {
+            http_response_code(404);
+            exit;
+        }
+
+        $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+        while (ob_get_level() > 0) ob_end_clean();
+        header('Content-Type: ' . $types[$m[1]]);
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=86400');
+        readfile($path);
+        exit;
+    }
+
+    /** حذف یک تصویر قرارداد؛ اگر در تاریخچه تمدید استفاده شده باشد فایل برای نمایش تاریخچه می‌ماند. */
+    public function deletePhoto(): void
+    {
+        $this->guard('manage_contracts');
+        $this->csrf();
+        $contractId = (int)($_POST['contract_id'] ?? 0);
+        $photoId = (int)($_POST['photo_id'] ?? 0);
+        $back = '/contracts?id=' . max(0, $contractId) . '&mode=edit';
+
+        try {
+            $this->requireContractManagement($contractId);
+
+            $photo = $this->one(
+                'SELECT * FROM contract_photos WHERE id = ? AND contract_id = ? LIMIT 1',
+                'ii',
+                [$photoId, $contractId]
+            );
+            if (!$photo) throw new InvalidArgumentException('تصویر پیدا نشد.');
+
+            $this->execute('DELETE FROM contract_photos WHERE id = ? AND contract_id = ?', 'ii', [$photoId, $contractId]);
+
+            $file = basename((string)$photo['file_path']);
+            if (preg_match('/^[a-f0-9]{36}\.(jpg|png|webp)$/', $file)) {
+                $usedInHistory = $this->one(
+                    'SELECT 1 AS used FROM contract_renewals WHERE contract_id = ? AND snapshot_json LIKE ? LIMIT 1',
+                    'is',
+                    [$contractId, '%' . $file . '%']
+                );
+                if ($usedInHistory === null) {
+                    $path = BASE_PATH . '/storage/uploads/contracts/' . $contractId . '/' . $file;
+                    if (is_file($path)) @unlink($path);
+                }
+            }
+
+            $this->flash('success', 'تصویر حذف شد.', $back);
+        } catch (Throwable $e) {
+            error_log('[ContractsController::deletePhoto] ' . $e->getMessage());
+            $message = $e instanceof InvalidArgumentException ? $e->getMessage() : 'حذف تصویر انجام نشد.';
+            $this->flash('error', $message, $back);
+        }
+    }
 }

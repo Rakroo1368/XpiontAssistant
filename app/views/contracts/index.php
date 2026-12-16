@@ -4,6 +4,10 @@ function contract_h($value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
+function contract_photo_url(int $contractId, array $photo): string
+{
+    return '/contracts/photo?c=' . $contractId . '&f=' . rawurlencode(basename((string)($photo['file_path'] ?? '')));
+}
 $contractStatuses = [
     'no_action' => 'بدون اقدام',
     'initial_negotiations' => 'مذاکرات اولیه',
@@ -184,6 +188,26 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
         object-fit: cover;
         border-radius: 8px;
         border: 1px solid #ddd
+    }
+
+    .contract-photo-item {
+        position: relative
+    }
+
+    .contract-photo-del {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: #dc2626;
+        color: #fff;
+        font-size: 16px;
+        line-height: 26px;
+        cursor: pointer
     }
 
     .contract-entry {
@@ -377,8 +401,14 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                             مگابایت برای هر تصویر)</label><input type="file" name="contract_photos[]"
                             accept="image/jpeg,image/png,image/webp" multiple></div>
                     <?php if (!empty($formData['photos'])): ?><div class="contract-photos" style="margin-top:12px">
-                            <?php foreach ($formData['photos'] as $photo): ?><img src="<?= contract_h($photo['file_path']) ?>"
-                                    alt="تصویر فضای سازمان"><?php endforeach; ?></div><?php endif; ?>
+                            <?php foreach ($formData['photos'] as $photo): ?><div class="contract-photo-item"><a
+                                        href="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" target="_blank"
+                                        rel="noopener"><img src="<?= contract_h(contract_photo_url($contractId, $photo)) ?>"
+                                            alt="تصویر فضای سازمان"></a><?php if ($editing): ?><button type="submit"
+                                        class="contract-photo-del" form="contractPhotoDeleteForm" name="photo_id"
+                                        value="<?= (int)$photo['id'] ?>" title="حذف تصویر"
+                                        onclick="return confirm('این تصویر حذف شود؟')">&times;</button><?php endif; ?></div><?php endforeach; ?>
+                        </div><?php endif; ?>
                     <?php if ($renewing): ?><div style="margin-top:14px"><label>شرح تغییرات این تمدید</label><textarea
                                 name="change_summary" rows="3" placeholder="تغییر شرایط مالی، افراد، تعداد پرسنل و..."></textarea>
                         </div>
@@ -391,6 +421,9 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                             href="<?= $contractId ? '/contracts?id=' . $contractId : '/contracts' ?>">انصراف</a>
                     </div>
                 </form>
+                <?php if ($editing): ?><form id="contractPhotoDeleteForm" method="post" action="/contracts/photo-delete"
+                        style="display:none"><input type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input
+                            type="hidden" name="contract_id" value="<?= $contractId ?>"></form><?php endif; ?>
             </div>
         <?php endif; ?>
     <?php elseif ($contract): ?>
@@ -474,8 +507,8 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <?php endif; ?>
             <h4>تصاویر فضای سازمان</h4>
             <div class="contract-photos"><?php foreach ($contract['photos'] as $photo): ?><a
-                        href="<?= contract_h($photo['file_path']) ?>" target="_blank" rel="noopener"><img
-                            src="<?= contract_h($photo['file_path']) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
+                        href="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" target="_blank" rel="noopener"><img
+                            src="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
             <?php if ($canManageCurrent): ?><form method="post" action="/contracts/status" class="contract-actions"><input
                         type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
                         name="contract_id" value="<?= $contractId ?>"><select name="status"
@@ -544,8 +577,8 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                                         <?= contract_h($p['full_name']) ?> (<?= contract_h($p['phone']) ?>)</li><?php endforeach; ?></ul>
                         <?php endif; ?>
                         <?php if (!empty($snapshot['photos'])): ?><div class="contract-photos">
-                                <?php foreach ($snapshot['photos'] as $p): ?><a href="<?= contract_h($p['file_path']) ?>"
-                                        target="_blank" rel="noopener"><img src="<?= contract_h($p['file_path']) ?>"
+                                <?php foreach ($snapshot['photos'] as $p): ?><a href="<?= contract_h(contract_photo_url($contractId, $p)) ?>"
+                                        target="_blank" rel="noopener"><img src="<?= contract_h(contract_photo_url($contractId, $p)) ?>"
                                             alt="تصویر نسخه قبلی"></a><?php endforeach; ?></div><?php endif; ?>
                     </details>
             <?php endforeach;

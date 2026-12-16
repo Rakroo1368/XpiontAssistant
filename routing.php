@@ -83,6 +83,14 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->comment();
         break;
+    case 'contracts/photo':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->photo();
+        break;
+    case 'contracts/photo-delete':
+        require_once BASE_PATH . '/app/controllers/ContractsController.php';
+        (new ContractsController($mysqli))->deletePhoto();
+        break;
     case 'contact-bank':
         require_once BASE_PATH . '/app/controllers/ContactBankController.php';
         (new ContactBankController($mysqli))->index();
