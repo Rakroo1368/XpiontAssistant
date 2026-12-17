@@ -73,7 +73,8 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                             'customers' => 'مشتریان',
                                             'orders' => 'سفارشات',
                                             'contact-bank' => 'بانک مخاطبین',
-                                            'others' => 'سایر'
+                                            'others' => 'سایر',
+                                            'inbound-call' => 'تماس ورودی'
                                         ];
 
                                         $categoryKeyLabel = $categoryKeyLabels[$categoryKey] ?? 'نامشخص';
@@ -191,6 +192,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                 <option value="orders">سفارشات</option>
                                 <option value="contact-bank">بانک مخاطبین</option>
                                 <option value="others">سایر</option>
+                                <option value="inbound-call">تماس ورودی</option>
                             </select>
                             <div class="form-text">مشخص می‌کند این دسته از الگوها در کدام بخش سیستم استفاده می‌شود.
                             </div>
@@ -241,6 +243,40 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </button>
         </div>
 
+        <div class="col-12">
+            <div class="card border-info mb-3" id="inboundCallSmsCard">
+                <div class="card-header d-flex align-items-center gap-2">
+                    <i class="fa fa-phone-volume"></i>
+                    <strong>ارسال خودکار پیامک برای تماس ورودی</strong>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        وقتی از یک مرکز تماسِ فعال‌شده تماس ورودی ثبت شود، الگوی دسته‌ی «تماس ورودی» مربوط به شعبه‌ی تماس‌گرفته‌شده
+                        (از روی صف یا داخلی) برای شماره‌ی تماس‌گیرنده پیامک می‌شود. هر الگو برای هر شماره فقط یک‌بار ارسال می‌شود.
+                        فعال‌سازی برای هر مرکز تماس در «مدیریت مراکز تماس» انجام می‌شود.
+                    </p>
+                    <form id="inboundCallSmsSettingsForm" class="row g-2 align-items-end">
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(function_exists('csrf_token') ? csrf_token() : '') ?>">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold" for="inboundDefaultAccount">اکانت پیش‌فرض ارسال</label>
+                            <select class="form-select" id="inboundDefaultAccount" name="default_sms_account_id">
+                                <option value="0">— انتخاب نشده (ارسال انجام نمی‌شود) —</option>
+                                <?php foreach (($inboundSmsAccounts ?? []) as $account): ?>
+                                    <option value="<?= (int)$account['id'] ?>" <?= (int)$account['id'] === (int)($inboundSmsDefaultAccountId ?? 0) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($account['panel_name'] . ' — ' . $account['account_name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-center gap-3">
+                            <button type="submit" class="btn btn-primary" id="inboundDefaultAccountSave">ذخیره</button>
+                            <span class="text-muted small" id="inboundDefaultAccountMsg" role="status"></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
         <div class="item">
             <div class="accordion" id="accordionPanelsStayOpenExample">
                 <?php foreach ($grouped as $index => $category): ?>
@@ -289,6 +325,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                                                                         "category_id" => $category["category_id"],
                                                                                         "status" => $template['template_is_active'] ? 'active' : 'inactive',
                                                                                         "content" => $template["template_text"],
+                                                                                        "call_variant" => $template["call_variant"] ?? 'any',
                                                                                     ], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT) ?>'>
                                                                     ویرایش
                                                                 </button>
@@ -536,11 +573,24 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             <select name="category_id" id="templateCategory" class="form-select" required>
                                 <option value="">انتخاب کنید...</option>
                                 <?php foreach ($categories as $category): ?>
-                                    <option value="<?= htmlspecialchars($category['id']) ?>">
+                                    <option value="<?= htmlspecialchars($category['id']) ?>" data-key="<?= htmlspecialchars($category['category_key'] ?? ($category['key'] ?? '')) ?>">
                                         <?= htmlspecialchars($category['name']) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                        </div>
+
+                        <div class="col-12 order-2 d-none" id="callVariantWrap">
+                            <label class="form-label fw-bold" for="templateCallVariant">این الگو برای کدام تماس‌گیرنده است؟</label>
+                            <select name="call_variant" id="templateCallVariant" class="form-select">
+                                <option value="any">همه (مشتری ثبت‌شده و شماره‌ی ناشناس)</option>
+                                <option value="known_customer">فقط مشتری ثبت‌شده (نام او جایگزین می‌شود)</option>
+                                <option value="unknown_customer">فقط شماره‌ی ناشناس («مشتری گرامی»)</option>
+                            </select>
+                            <div class="form-text">
+                                برای تماس‌گیرنده‌ی آشنا، اگر الگوی «مشتری ثبت‌شده» وجود داشته باشد همان ارسال می‌شود؛ وگرنه الگوی «همه».
+                                متغیرهای <code>{{Gender}}</code> و <code>{{Name}}</code> برای مشتری ثبت‌شده مثل «آقا محمدی» و برای ناشناس «مشتری گرامی» پر می‌شوند.
+                            </div>
                         </div>
 
                         <!-- ردیف دوم: متغیرها راست / متن الگو چپ -->

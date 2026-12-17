@@ -226,6 +226,18 @@
         const inputTitle = document.getElementById('templateTitle');
         const inputCategory = document.getElementById('templateCategory');
         const inputContent = document.getElementById('templateContent');
+        const inputCallVariant = document.getElementById('templateCallVariant');
+        const callVariantWrap = document.getElementById('callVariantWrap');
+
+        // The caller variant only applies to templates of the "inbound-call" category.
+        function syncCallVariant() {
+            if (!inputCategory || !callVariantWrap) return;
+            const selected = inputCategory.options[inputCategory.selectedIndex];
+            const isInbound = !!selected && selected.dataset.key === 'inbound-call';
+            callVariantWrap.classList.toggle('d-none', !isInbound);
+            if (!isInbound && inputCallVariant) inputCallVariant.value = 'any';
+        }
+        if (inputCategory) inputCategory.addEventListener('change', syncCallVariant);
 
         const statusActive = document.getElementById('statusActive');
         const statusInactive = document.getElementById('statusInactive');
@@ -292,6 +304,9 @@
 
             statusActive.checked = true;
 
+            if (inputCallVariant) inputCallVariant.value = 'any';
+            syncCallVariant();
+
             modalTitle.innerHTML =
                 '<i class="fas fa-plus-circle me-2"></i> تعریف الگوی پیامک جدید';
 
@@ -309,6 +324,9 @@
             inputTitle.value = data.title || '';
 
             inputCategory.value = data.category_id || '';
+            if (inputCallVariant) inputCallVariant.value = data.call_variant || 'any';
+            syncCallVariant();
+            if (inputCallVariant) inputCallVariant.value = data.call_variant || 'any';
 
             inputContent.value = data.content || '';
 
@@ -702,3 +720,26 @@ const branchSelect = new TomSelect('#branch_ids', {
     closeAfterSelect: false,
     placeholder: 'انتخاب شعب...'
 });
+
+(function() {
+    const form = document.getElementById('inboundCallSmsSettingsForm');
+    if (!form) return;
+    const message = document.getElementById('inboundDefaultAccountMsg');
+    const button = document.getElementById('inboundDefaultAccountSave');
+    form.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        button.disabled = true;
+        message.textContent = 'در حال ذخیره...';
+        try {
+            const body = new FormData(form);
+            body.append('operation', 'save_inbound_call_sms_settings');
+            const response = await fetch('/sms/ajax_handler', {method: 'POST', body, credentials: 'same-origin'});
+            const result = await response.json();
+            message.textContent = result.message || (result.success ? 'ذخیره شد.' : 'ذخیره انجام نشد.');
+        } catch (error) {
+            message.textContent = 'خطا در ارتباط با سرور.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+})();

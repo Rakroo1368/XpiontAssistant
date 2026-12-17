@@ -51,7 +51,7 @@ final class TaskNotificationController
                 $page = $service->listPage($offset, (string)($_POST['search'] ?? ''), $state, 20);
                 foreach ($page['items'] as &$item) {
                     $item['url'] = $item['task_id']
-                        ? BASE_URL . 'tasks/detail?id=' . (int)$item['task_id']
+                        ? BASE_URL . (in_array($item['notification_type'] ?? '', ['task_question', 'task_response'], true) ? 'tasks/recipient-status?id=' : 'tasks/detail?id=') . (int)$item['task_id']
                         : ($item['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$item['event_id'] : '#');
                     $item['related_title'] = $item['task_title'] ?: ($item['event_title'] ?: '');
                     $item['date_text'] = function_exists('jdate') ? jdate('Y/m/d H:i', strtotime((string)$item['scheduled_at'])) : (string)$item['scheduled_at'];
@@ -64,6 +64,30 @@ final class TaskNotificationController
                 if (!$id || $id <= 0) throw new InvalidArgumentException('شناسه اعلان معتبر نیست.');
                 $service->markRead((int)$id);
                 json_response(['success' => true, 'unread_count' => $service->unreadCount()]);
+            }
+            if ($operation === 'dismiss_popup') {
+                $id = filter_var($_POST['notification_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$id || $id <= 0) throw new InvalidArgumentException('شناسه اعلان معتبر نیست.');
+                $service->dismissPopup((int)$id);
+                json_response(['success' => true]);
+            }
+            if ($operation === 'due_popups') {
+                // یادآوری‌هایی که زمانشان رسیده و در این نشست هنوز نمایش داده نشده‌اند
+                $seen = array_map('intval', (array)($_SESSION['task_popup_seen'] ?? []));
+                $popups = [];
+                foreach ($service->dueReminderPopups($seen, 5) as $row) {
+                    $seen[] = (int)$row['notification_id'];
+                    $popups[] = [
+                        'notification_id' => (int)$row['notification_id'],
+                        'task_id' => (int)$row['task_id'],
+                        'title' => (string)$row['title'],
+                        'description' => (string)($row['description'] ?? ''),
+                        'kind' => (string)$row['task_kind'],
+                        'url' => BASE_URL . 'tasks/detail?id=' . (int)$row['task_id'],
+                    ];
+                }
+                $_SESSION['task_popup_seen'] = array_slice(array_values(array_unique($seen)), -200);
+                json_response(['success' => true, 'popups' => $popups, 'unread_count' => $service->unreadCount()]);
             }
             if ($operation === 'mark_all_read') {
                 $changed = $service->markAllRead();

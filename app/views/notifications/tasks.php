@@ -29,7 +29,7 @@ function notification_h($value): string
         <div class="d-flex flex-column gap-2 mb-2" id="list-unread" data-offset="<?= (int)$unreadPage['next_offset'] ?>" data-has-more="<?= $unreadPage['has_more'] ? '1' : '0' ?>">
         <?php if (!$unreadPage['items']): ?><div class="text-muted py-3 emptyNote">اعلان خوانده‌نشده‌ای وجود ندارد.</div><?php endif; ?>
         <?php foreach ($unreadPage['items'] as $notification): ?>
-            <?php $targetUrl = $notification['task_id'] ? BASE_URL . 'tasks/detail?id=' . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
+            <?php $targetUrl = $notification['task_id'] ? BASE_URL . (in_array($notification['notification_type'] ?? '', ['task_question', 'task_response'], true) ? 'tasks/recipient-status?id=' : 'tasks/detail?id=') . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
             <article class="card notificationCard notificationCardUnread" style="cursor:pointer" data-notification-id="<?= (int)$notification['id'] ?>" data-url="<?= notification_h($targetUrl) ?>">
                 <div class="card-body d-flex justify-content-between gap-3">
                     <div><strong><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($notification['title']) ?></a></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
@@ -46,7 +46,7 @@ function notification_h($value): string
         <div class="d-flex flex-column gap-2 mb-2" id="list-read" data-offset="<?= (int)$readPage['next_offset'] ?>" data-has-more="<?= $readPage['has_more'] ? '1' : '0' ?>">
         <?php if (!$readPage['items']): ?><div class="text-muted py-3 emptyNote">اعلان خوانده‌شده‌ای وجود ندارد.</div><?php endif; ?>
         <?php foreach ($readPage['items'] as $notification): ?>
-            <?php $targetUrl = $notification['task_id'] ? BASE_URL . 'tasks/detail?id=' . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
+            <?php $targetUrl = $notification['task_id'] ? BASE_URL . (in_array($notification['notification_type'] ?? '', ['task_question', 'task_response'], true) ? 'tasks/recipient-status?id=' : 'tasks/detail?id=') . (int)$notification['task_id'] : ($notification['event_id'] ? BASE_URL . 'events/detail?id=' . (int)$notification['event_id'] : '#'); $relatedTitle = $notification['task_title'] ?: ($notification['event_title'] ?: ''); ?>
             <article class="card notificationCard">
                 <div class="card-body"><strong><?= notification_h($notification['title']) ?></strong><div><?= notification_h($notification['message'] ?? '') ?></div>
                     <?php if ($relatedTitle !== ''): ?><div class="mt-2"><a class="notificationOpen" data-notification-id="<?= (int)$notification['id'] ?>" href="<?= notification_h($targetUrl) ?>"><?= notification_h($relatedTitle) ?></a></div><?php endif; ?>

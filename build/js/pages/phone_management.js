@@ -523,6 +523,13 @@
             active.checked = true;
         }
 
+        const inboundSmsReset =
+            byId('server_inbound_sms_enabled');
+
+        if (inboundSmsReset) {
+            inboundSmsReset.checked = false;
+        }
+
         const title =
             byId('serverModalTitle');
 
@@ -633,6 +640,14 @@
                 toInt(server.is_active) === 1;
         }
 
+        const inboundSms =
+            byId('server_inbound_sms_enabled');
+
+        if (inboundSms) {
+            inboundSms.checked =
+                toInt(server.inbound_sms_enabled) === 1;
+        }
+
         const title =
             byId('serverModalTitle');
 
@@ -686,6 +701,14 @@
             'is_active',
             !!byId(
                 'server_is_active'
+            )?.checked
+        );
+
+        setCheckboxValue(
+            formData,
+            'inbound_sms_enabled',
+            !!byId(
+                'server_inbound_sms_enabled'
             )?.checked
         );
 

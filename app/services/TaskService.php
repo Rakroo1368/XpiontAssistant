@@ -44,6 +44,14 @@ final class TaskService
 
         $taskKind = trim((string)($input['task_kind'] ?? 'organizational'));
         $deliveryType = trim((string)($input['delivery_type'] ?? 'report'));
+        // یادآوری‌ها پاسخ‌گویی ندارند؛ همیشه «صرفاً اطلاع‌رسانی» ثبت می‌شوند.
+        if ($taskKind !== 'organizational') {
+            $deliveryType = 'notice';
+        }
+        // ثبت تسک سازمانی فقط با مجوز ایجاد تسک سازمانی (بخش Permissions) ممکن است.
+        if ($taskKind === 'organizational' && function_exists('can') && !can('create_organizational_tasks')) {
+            throw new InvalidArgumentException('شما مجوز ایجاد تسک سازمانی را ندارید.');
+        }
         $title = trim((string)($input['title'] ?? ''));
         $description = trim((string)($input['description'] ?? ''));
         $priority = trim((string)($input['priority'] ?? 'normal'));
@@ -70,9 +78,21 @@ final class TaskService
             throw new InvalidArgumentException('نمایش سلسله‌مراتبی فقط برای تسک‌های سازمانی قابل استفاده است.');
         }
 
+        // در یادآوری‌ها، فیلد «مهلت» همان زمان یادآوری است: پاپ‌آپ و اعلان دقیقاً در همین زمان نمایش داده می‌شود.
+        $isReminder = $taskKind !== 'organizational';
+        if ($isReminder) {
+            if ($dueAt === null) {
+                throw new InvalidArgumentException('زمان یادآوری الزامی است.');
+            }
+            if (new DateTimeImmutable($dueAt) <= new DateTimeImmutable('now')) {
+                throw new InvalidArgumentException('زمان یادآوری باید در آینده باشد.');
+            }
+        }
+
         $audience = $this->audiences->validateAudience(
             $taskKind,
-            is_array($input['audience'] ?? null) ? $input['audience'] : []
+            is_array($input['audience'] ?? null) ? $input['audience'] : [],
+            $deliveryType
         );
         $individualIds = array_values(array_unique(array_map('intval', $audience['individual_user_ids'] ?? [])));
         $branchIds = array_values(array_unique(array_map('intval', $audience['branch_ids'] ?? [])));
@@ -108,7 +128,7 @@ final class TaskService
                     $priority,
                     $dueAt,
                     $hierarchyVisibility,
-                    !empty($input['popup_enabled']) ? 1 : 0,
+                    ($taskKind === 'personal_reminder' || !empty($input['popup_enabled'])) ? 1 : 0,
                     $branchIds ? $branchPolicy : 'any_member',
                 ]
             );
@@ -183,19 +203,18 @@ final class TaskService
 
                 // A branch is one shared response target, but all active users
                 // assigned to that branch receive the notification.
-                $members = $this->fetchAll(
-                    "SELECT DISTINCT u.id
-                     FROM users u
-                     LEFT JOIN user_branches ub ON ub.user_id = u.id
-                     WHERE u.status = 1 AND u.deleted_at IS NULL
-                       AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-                    [$branchId, $branchId]
-                );
-                foreach ($members as $member) {
-                    $memberId = (int)$member['id'];
-                    if ($memberId > 0) {
-                        $notificationUsers[$memberId] = true;
+                $branchRecipientId = (int)$this->db->insert_id;
+                foreach (array_values(array_unique(array_map('intval', $audience['branch_role_ids'] ?? []))) as $branchRoleId) {
+                    if ($branchRoleId > 0) {
+                        $this->execute(
+                            "INSERT IGNORE INTO task_recipient_roles (task_recipient_id, role_id) VALUES (?, ?)",
+                            'ii',
+                            [$branchRecipientId, $branchRoleId]
+                        );
                     }
+                }
+                foreach ($this->scope->branchRecipientMemberIds($branchRecipientId) as $memberId) {
+                    $notificationUsers[$memberId] = true;
                 }
             }
 
@@ -209,13 +228,16 @@ final class TaskService
                 $this->execute(
                     "INSERT INTO task_notifications
                         (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
-                     VALUES (?, ?, 'task_assigned', ?, ?, NOW(), 'pending')",
-                    'iiss',
+                     VALUES (?, ?, 'task_assigned', ?, ?, COALESCE(?, NOW()), 'pending')",
+                    'iisss',
                     [
                         $recipientUserId,
                         $taskId,
                         $title,
-                        $dueAt ? 'مهلت انجام: ' . $dueAt : 'یک تسک جدید برای شما ثبت شده است.',
+                        $isReminder
+                            ? 'زمان یادآوری شما فرا رسیده است.'
+                            : ($dueAt ? 'مهلت انجام: ' . $dueAt : 'یک تسک جدید برای شما ثبت شده است.'),
+                        $isReminder ? $dueAt : null,
                     ]
                 );
             }

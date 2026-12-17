@@ -357,6 +357,7 @@ class PhoneManagementController
         $host = $this->postString('host');
         $description = $this->postString('description');
         $isActive = $this->postStatus('is_active');
+        $inboundSms = !empty($_POST['inbound_sms_enabled']) ? 1 : 0;
 
         $existing = fetch_one("
             SELECT id
@@ -379,15 +380,17 @@ class PhoneManagementController
                     name,
                     host,
                     description,
-                    is_active
+                    is_active,
+                    inbound_sms_enabled
                 )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?)
         ", [
             $code,
             $name,
             $host !== '' ? $host : null,
             $description !== '' ? $description : null,
             $isActive,
+            $inboundSms,
         ], true);
 
         if (empty($result['success'])) {
@@ -430,6 +433,7 @@ class PhoneManagementController
         $host = $this->postString('host');
         $description = $this->postString('description');
         $isActive = $this->postStatus('is_active');
+        $inboundSms = !empty($_POST['inbound_sms_enabled']) ? 1 : 0;
 
         $existing = fetch_one("
             SELECT *
@@ -470,7 +474,8 @@ class PhoneManagementController
                 name = ?,
                 host = ?,
                 description = ?,
-                is_active = ?
+                is_active = ?,
+                inbound_sms_enabled = ?
             WHERE id = ?
             LIMIT 1
         ", [
@@ -479,6 +484,7 @@ class PhoneManagementController
             $host !== '' ? $host : null,
             $description !== '' ? $description : null,
             $isActive,
+            $inboundSms,
             $id,
         ], true);
 

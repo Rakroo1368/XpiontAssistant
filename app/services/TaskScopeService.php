@@ -304,4 +304,68 @@ final class TaskScopeService
             [$sourceUnitId, $targetUnitId]
         );
     }
+
+    /**
+     * SQL condition (no placeholders) that is true when $userExpr may act as a member of the branch
+     * recipient $recipientAlias: never the task creator, and – when the recipient is limited to roles –
+     * only users holding one of those roles. $userExpr must be an int literal or a trusted column expression.
+     */
+    public static function branchRecipientAccessSql(string $recipientAlias, string $userExpr): string
+    {
+        return "({$userExpr} <> (SELECT ct.creator_user_id FROM tasks ct WHERE ct.id = {$recipientAlias}.task_id)"
+            . " AND (NOT EXISTS (SELECT 1 FROM task_recipient_roles rr0 WHERE rr0.task_recipient_id = {$recipientAlias}.id)"
+            . " OR EXISTS (SELECT 1 FROM task_recipient_roles rr1 INNER JOIN users ru ON ru.role_id = rr1.role_id"
+            . " WHERE rr1.task_recipient_id = {$recipientAlias}.id AND ru.id = {$userExpr})))";
+    }
+
+    /** PHP-side twin of branchRecipientAccessSql() for an already loaded branch recipient row (needs id, task_id, recipient_branch_id). */
+    public function isBranchRecipientMember(array $recipient, int $userId): bool
+    {
+        if (($recipient['recipient_type'] ?? 'branch') !== 'branch') return false;
+        if (!in_array((int)$recipient['recipient_branch_id'], $this->branchIdsForUser($userId), true)) return false;
+        $creator = fetch_one("SELECT creator_user_id FROM tasks WHERE id = ? LIMIT 1", [(int)$recipient['task_id']]);
+        if ($creator && (int)$creator['creator_user_id'] === $userId) return false;
+        $restricted = fetch_one("SELECT 1 AS x FROM task_recipient_roles WHERE task_recipient_id = ? LIMIT 1", [(int)$recipient['id']]);
+        if (!$restricted) return true;
+        return (bool)fetch_one(
+            "SELECT 1 AS x FROM task_recipient_roles rr INNER JOIN users u ON u.role_id = rr.role_id
+             WHERE rr.task_recipient_id = ? AND u.id = ? LIMIT 1",
+            [(int)$recipient['id'], $userId]
+        );
+    }
+
+    /** Active users who count as members of a branch recipient (role-limited, never the task creator). */
+    public function branchRecipientMemberIds(int $recipientId): array
+    {
+        $recipient = fetch_one(
+            "SELECT tr.id, tr.task_id, tr.recipient_branch_id, t.creator_user_id
+             FROM task_recipients tr INNER JOIN tasks t ON t.id = tr.task_id
+             WHERE tr.id = ? AND tr.recipient_type = 'branch' LIMIT 1",
+            [$recipientId]
+        );
+        if (!$recipient) return [];
+        $rows = fetch_all(
+            "SELECT DISTINCT u.id
+             FROM users u LEFT JOIN user_branches ub ON ub.user_id = u.id
+             WHERE u.status = 1 AND u.deleted_at IS NULL
+               AND (u.user_branch_id = ? OR ub.branch_id = ?)
+               AND u.id <> ?
+               AND (NOT EXISTS (SELECT 1 FROM task_recipient_roles rr WHERE rr.task_recipient_id = ?)
+                    OR u.role_id IN (SELECT role_id FROM task_recipient_roles WHERE task_recipient_id = ?))",
+            [(int)$recipient['recipient_branch_id'], (int)$recipient['recipient_branch_id'], (int)$recipient['creator_user_id'], $recipientId, $recipientId]
+        ) ?: [];
+        return array_map('intval', array_column($rows, 'id'));
+    }
+
+    public function copyRecipientRoles(int $fromRecipientId, int $toRecipientId): void
+    {
+        $rows = fetch_all("SELECT role_id FROM task_recipient_roles WHERE task_recipient_id = ?", [$fromRecipientId]) ?: [];
+        foreach ($rows as $row) {
+            $stmt = $this->db->prepare("INSERT IGNORE INTO task_recipient_roles (task_recipient_id, role_id) VALUES (?, ?)");
+            $roleId = (int)$row['role_id'];
+            $stmt->bind_param('ii', $toRecipientId, $roleId);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
 }

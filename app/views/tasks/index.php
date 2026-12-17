@@ -40,12 +40,12 @@ $statusLabels = [
                     <div class="col-md-3">
                         <label class="form-label" for="taskKind">نوع</label>
                         <select class="form-select" id="taskKind" name="task_kind">
-                            <option value="organizational">تسک سازمانی</option>
+                            <?php if (!empty($canCreateOrg)): ?><option value="organizational">تسک سازمانی</option><?php endif; ?>
                             <option value="personal_reminder">یادآوری شخصی</option>
                             <option value="branch_reminder">یادآوری هم‌شعبه‌ای</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="taskDeliveryWrap">
                         <label class="form-label" for="taskDelivery">نوع ابلاغ</label>
                         <select class="form-select" id="taskDelivery" name="delivery_type">
                             <option value="report">نیازمند گزارش</option>
@@ -61,9 +61,10 @@ $statusLabels = [
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label" for="taskDueAt">مهلت انجام</label>
+                        <label class="form-label" for="taskDueAt" id="taskDueLabel">مهلت انجام</label>
                         <input class="form-control" type="text" id="taskDueAt" data-jdp data-jdp-target-value-input="#taskDueAtGregorian" data-jdp-target-value-type="gregorian" placeholder="تاریخ و ساعت شمسی">
                         <input type="hidden" id="taskDueAtGregorian" name="due_at">
+                        <small class="text-muted d-none" id="taskDueReminderHint">پاپ‌آپ و اعلان یادآوری دقیقاً در همین تاریخ و ساعت نمایش داده می‌شود.</small>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="taskTitle">عنوان</label>
@@ -105,10 +106,15 @@ $statusLabels = [
                         <label class="form-label" for="taskBranches">شعبه‌ها</label>
                         <select class="form-select" id="taskBranches" name="audience[branch_ids][]" multiple size="6"></select>
                     </div>
+                    <div class="col-md-4 d-none" id="taskBranchRolesWrap">
+                        <label class="form-label" for="taskBranchRoles">سمت‌های پاسخ‌دهنده در شعبه</label>
+                        <select class="form-select" id="taskBranchRoles" name="audience[branch_role_ids][]" multiple size="5"></select>
+                        <small class="text-muted">فقط افرادی با این سمت‌ها در شعبه مخاطب‌اند. پاسخ یک یا چند نفر، به‌نام شعبه (یک مخاطب) ثبت می‌شود.</small>
+                    </div>
                     <div class="col-md-4" id="taskPopupWrap">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" value="1" id="taskPopupEnabled" name="popup_enabled">
-                            <label class="form-check-label" for="taskPopupEnabled">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
+                            <label class="form-check-label" for="taskPopupEnabled" id="taskPopupLabel">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
                         </div>
                     </div>
                     <div class="col-md-4 d-none" id="reminderAllWrap">
@@ -125,15 +131,18 @@ $statusLabels = [
                             <input class="form-check-input" type="checkbox" value="1" id="taskHierarchyVisibility" name="hierarchy_visibility">
                             <label class="form-check-label" for="taskHierarchyVisibility">اعلان سلسله‌مراتبی برای مدیران میانی</label>
                         </div>
-                        <small class="text-muted">مدیران مجاز در زنجیره نقش مخاطبان، فقط برای مشاهده مطلع می‌شوند.</small>
+                        <small class="text-muted" id="taskHierarchyHelp">مدیران مجاز در زنجیره نقش مخاطبان، فقط برای مشاهده مطلع می‌شوند.</small>
+                        <small class="text-danger d-none" id="taskHierarchyUnitHint">اعلان سلسله‌مراتبی فقط برای تسک‌های واحد خودتان قابل استفاده است؛ برای واحدهای دیگر، مطلعین را دستی انتخاب کنید.</small>
                     </div>
                     <div class="col-12" id="taskObserversWrap">
+                        <fieldset id="taskObserversFieldset" class="border-0 p-0 m-0">
                         <?php
                         $observerPickerId = 'taskObserverPicker';
                         $observerPickerExisting = [];
                         $observerPickerLock = false;
                         include BASE_PATH . '/app/views/tasks/_observer_picker.php';
                         ?>
+                        </fieldset>
                     </div>
 
                     <div class="col-12">
@@ -163,7 +172,7 @@ $statusLabels = [
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت</th><th><?= $created ? 'تعداد مخاطب' : ($observer ? 'نوع اطلاع' : 'وضعیت پاسخ شما') ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
+                <thead><tr><th>عنوان</th><th>نوع</th><th>ثبت‌کننده</th><th>اولویت</th><th>مهلت / زمان یادآوری</th><th><?= $created ? 'تعداد مخاطب' : ($observer ? 'نوع اطلاع' : 'وضعیت پاسخ شما') ?></th><th><?= $created ? 'تغییرات پاسخ' : 'وضعیت' ?></th></tr></thead>
                 <tbody>
                 <?php if (!$rows): ?><tr><td colspan="7" class="text-center text-muted py-4">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($rows as $task): ?>
@@ -293,8 +302,10 @@ $statusLabels = [
         return Array.from(select.selectedOptions).map(option => option.value);
     }
 
+    let ownUnitId = '';
     async function loadUnits() {
         const data = await post('eligible_units');
+        ownUnitId = String(data.own_unit_id || '');
         targetUnit.innerHTML = '';
         (data.units || []).forEach(item => {
             targetUnit.add(new Option(item.name, item.id));
@@ -310,12 +321,39 @@ $statusLabels = [
         });
     }
 
+    const branchRoles = document.getElementById('taskBranchRoles');
+    const branchRolesWrap = document.getElementById('taskBranchRolesWrap');
+    async function loadBranchRoles() {
+        const previous = new Set(selected(branchRoles));
+        branchRoles.innerHTML = '';
+        const chosenBranches = selected(branches);
+        if (!chosenBranches.length) return;
+        const data = await post('eligible_branch_roles', {unit_id: targetUnit.value, branch_ids: chosenBranches});
+        (data.roles || []).forEach(item => {
+            const option = new Option(item.role_name, item.id);
+            option.selected = previous.has(String(item.id));
+            branchRoles.add(option);
+        });
+    }
+
     async function loadAudience() {
         const taskKind = kind.value;
         const reminder = taskKind !== 'organizational';
+        // در یادآوری‌ها «مهلت» همان زمان یادآوری است (اعلان و پاپ‌آپ در همان زمان نمایش داده می‌شود)
+        document.getElementById('taskDueLabel').textContent = reminder ? 'زمان یادآوری' : 'مهلت انجام';
+        document.getElementById('taskDueReminderHint').classList.toggle('d-none', !reminder);
+        document.getElementById('taskDueAt').required = reminder;
         document.getElementById('taskTargetUnitWrap').classList.toggle('d-none', reminder);
         hierarchyWrap.classList.toggle('d-none', reminder);
         if (reminder) hierarchyCheckbox.checked = false;
+        // Observers (مطلعین) exist only on organizational tasks; the hierarchy option only for the creator's own unit.
+        document.getElementById('taskObserversWrap').classList.toggle('d-none', reminder);
+        document.getElementById('taskObserversFieldset').disabled = reminder;
+        const otherUnit = !reminder && ownUnitId !== '' && String(targetUnit.value) !== ownUnitId;
+        hierarchyCheckbox.disabled = otherUnit;
+        if (otherUnit) hierarchyCheckbox.checked = false;
+        document.getElementById('taskHierarchyUnitHint').classList.toggle('d-none', !otherUnit);
+        document.getElementById('taskHierarchyHelp').classList.toggle('d-none', otherUnit);
         document.getElementById('taskAudienceSearchWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         const branchReminder = taskKind === 'branch_reminder';
         reminderAllWrap.classList.toggle('d-none', !branchReminder);
@@ -328,11 +366,35 @@ $statusLabels = [
             mode.value = 'individuals';
         }
 
+        // "All eligible people" = every subordinate of the creator: only for information-only tasks in the creator's own unit.
+        const allPeopleOption = mode.querySelector('option[value="all_people"]');
+        const allPeopleAllowed = !reminder && delivery.value === 'notice' && !otherUnit;
+        allPeopleOption.hidden = !allPeopleAllowed;
+        allPeopleOption.disabled = !allPeopleAllowed;
+        if (!allPeopleAllowed && mode.value === 'all_people') mode.value = 'individuals';
+
         const currentMode = mode.value;
         rolesWrap.classList.toggle('d-none', currentMode !== 'roles');
-        usersWrap.classList.toggle('d-none', currentMode === 'all_people' || currentMode === 'branches' || (branchReminder && reminderAllPeople.checked));
+        // A personal reminder is always for the creator, so there is nobody to pick; it only needs the popup.
+        usersWrap.classList.toggle('d-none', taskKind === 'personal_reminder' || currentMode === 'all_people' || currentMode === 'branches' || (branchReminder && reminderAllPeople.checked));
+        const popupBox = document.getElementById('taskPopupEnabled');
+        if (taskKind === 'personal_reminder') popupBox.checked = true;
+        popupBox.disabled = taskKind === 'personal_reminder';
+        // یادآوری شخصی همیشه پاپ‌آپ دارد؛ نوع ابلاغ هم فقط برای تسک سازمانی معنی دارد.
+        document.getElementById('taskPopupWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
+        document.getElementById('taskPopupLabel').textContent = reminder ? 'اعلان پاپ‌آپ در زمان یادآوری' : 'اعلان پاپ‌آپ هنگام ورود مخاطب';
+        document.getElementById('taskDeliveryWrap').classList.toggle('d-none', reminder);
+        if (reminder) {
+            if (delivery.value !== 'notice') delivery.dataset.previous = delivery.value;
+            delivery.value = 'notice';
+        } else if (delivery.dataset.previous) {
+            delivery.value = delivery.dataset.previous;
+            delete delivery.dataset.previous;
+        }
         branchesWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchPolicyWrap.classList.toggle('d-none', currentMode !== 'branches');
+        branchRolesWrap.classList.toggle('d-none', currentMode !== 'branches');
+        branchRoles.innerHTML = '';
 
         users.innerHTML = '';
         roles.innerHTML = '';
@@ -364,11 +426,14 @@ $statusLabels = [
         filterAudienceOptions();
     }
 
+    const delivery = document.getElementById('taskDelivery');
+    delivery.addEventListener('change', loadAudience);
     kind.addEventListener('change', loadAudience);
     targetUnit.addEventListener('change', loadAudience);
     searchInput.addEventListener('input', filterAudienceOptions);
     mode.addEventListener('change', loadAudience);
     reminderAllPeople.addEventListener('change', loadAudience);
+    branches.addEventListener('change', () => { loadBranchRoles().catch(error => { message.textContent = error.message; }); });
     roles.addEventListener('change', async () => {
         if (mode.value !== 'roles') return;
         users.innerHTML = '';
@@ -383,6 +448,10 @@ $statusLabels = [
     form.addEventListener('submit', async event => {
         event.preventDefault();
         message.textContent = '';
+        if (kind.value !== 'organizational' && !document.getElementById('taskDueAtGregorian').value) {
+            message.textContent = 'زمان یادآوری را انتخاب کنید.';
+            return;
+        }
         submit.disabled = true;
         const body = new FormData(form);
         body.append('operation', 'create_task');
@@ -392,6 +461,7 @@ $statusLabels = [
         }
         if (mode.value !== 'roles') body.delete('audience[role_ids][]');
         if (mode.value !== 'branches') body.delete('audience[branch_ids][]');
+        if (mode.value !== 'branches') body.delete('audience[branch_role_ids][]');
 
         try {
             const response = await fetch('/tasks/ajax-handler', {method: 'POST', body, credentials: 'same-origin'});

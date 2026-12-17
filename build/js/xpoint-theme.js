@@ -5,7 +5,7 @@
     var root = document.documentElement;
     function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
     function systemTheme() { return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
-    function apply(theme) { root.setAttribute('data-theme', theme); }
+    function apply(theme) { root.setAttribute('data-theme', theme); root.setAttribute('data-bs-theme', theme); }
     apply(stored() || systemTheme());
 
     document.addEventListener('DOMContentLoaded', function () {

@@ -870,6 +870,7 @@ $skipped = 0;
 $journeysRegistered = 0;
 
 $journeysIgnored = 0;
+$smsQueued = 0;
 
 
 /*
@@ -1196,6 +1197,20 @@ try {
                     );
 
 
+                // Automatic SMS for inbound calls (queued; the cron worker sends it).
+                // Must never break call ingestion.
+                if ($normalizedCallType === 'INBOUND') {
+                    try {
+                        require_once BASE_PATH . '/app/services/InboundCallSmsService.php';
+                        $smsResult = (new InboundCallSmsService())->enqueueForCall($centralCallId);
+                        if (($smsResult['status'] ?? '') === 'queued') {
+                            $smsQueued++;
+                        }
+                    } catch (Throwable $smsError) {
+                        error_log('[push.php inbound sms] ' . $smsError->getMessage());
+                    }
+                }
+
                 if (
                     ($journeyResult['status'] ?? '')
                     === 'registered'
@@ -1230,7 +1245,8 @@ try {
         'updated' => $updated,
         'skipped' => $skipped,
         'journeys_registered' => $journeysRegistered,
-        'journeys_ignored' => $journeysIgnored
+        'journeys_ignored' => $journeysIgnored,
+        'inbound_sms_queued' => $smsQueued
     ], JSON_UNESCAPED_UNICODE);
 
 

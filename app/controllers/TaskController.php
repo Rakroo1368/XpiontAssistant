@@ -41,7 +41,7 @@ final class TaskController
                 SELECT 1 FROM task_recipients tr
                 WHERE tr.task_id = t.id AND tr.is_active = 1
                   AND tr.recipient_type = 'branch'
-                  AND tr.recipient_branch_id IN ({$placeholders})
+                  AND " . TaskScopeService::branchRecipientAccessSql('tr', (string)(int)$userId) . " AND tr.recipient_branch_id IN ({$placeholders})
             )";
             $params = array_merge($params, $branchIds);
         }
@@ -97,6 +97,7 @@ final class TaskController
         ) ?: [];
 
         $canCreate = can('create_tasks');
+        $canCreateOrg = can('create_organizational_tasks');
         $csrf = csrf_token();
         $NAV = 'مدیریت تسک‌ها';
         include BASE_PATH . '/app/views/tasks/index.php';
@@ -149,11 +150,30 @@ final class TaskController
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
             if (empty($detail['is_creator'])) { http_response_code(403); echo 'فقط ثبت‌کننده تسک می‌تواند وضعیت همه مخاطبان را مشاهده کند.'; return; }
+            $eventLocationOptions = ['regions' => [], 'branches' => [], 'units' => []];
+            $eventBranchScoped = false;
+            if (can('create_events')) {
+                require_once BASE_PATH . '/app/services/EventService.php';
+                $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
+                $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
+            }
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
             $attachmentService = new WorkAttachmentService($this->db);
             $responseAttachments = [];
             foreach ($detail['responses'] as $responseRow) {
                 $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
+            }
+            $eventAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                foreach (($responseRow['events'] ?? []) as $linkedEvent) {
+                    $linkedEventId = (int)$linkedEvent['event_id'];
+                    if (isset($eventAttachments[$linkedEventId])) continue;
+                    try {
+                        $eventAttachments[$linkedEventId] = $attachmentService->listForOwner('event', $linkedEventId);
+                    } catch (Throwable $e) {
+                        $eventAttachments[$linkedEventId] = [];
+                    }
+                }
             }
             $user_info = current_user();
             $csrf = csrf_token();
@@ -188,6 +208,7 @@ final class TaskController
                 $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
                 $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
             }
+            $ownUnitId = (new TaskScopeService($this->db))->organizationalUnitId((int)($_SESSION['user_id'] ?? 0));
             $editAudienceUsers = [];
             $editAudienceBranches = [];
             $editAudienceUnits = [];
@@ -216,6 +237,18 @@ final class TaskController
             $responseAttachments = [];
             foreach ($detail['responses'] as $responseRow) {
                 $responseAttachments[(int)$responseRow['id']] = $attachmentService->listForOwner('task_response', (int)$responseRow['id']);
+            }
+            $eventAttachments = [];
+            foreach ($detail['responses'] as $responseRow) {
+                foreach (($responseRow['events'] ?? []) as $linkedEvent) {
+                    $linkedEventId = (int)$linkedEvent['event_id'];
+                    if (isset($eventAttachments[$linkedEventId])) continue;
+                    try {
+                        $eventAttachments[$linkedEventId] = $attachmentService->listForOwner('event', $linkedEventId);
+                    } catch (Throwable $e) {
+                        $eventAttachments[$linkedEventId] = [];
+                    }
+                }
             }
             $user_info = current_user();
             $csrf = csrf_token();
@@ -252,7 +285,11 @@ final class TaskController
             if ($operation === 'eligible_units') {
                 if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
-                json_response(['success' => true, 'units' => $service->eligibleUnits()]);
+                json_response([
+                    'success' => true,
+                    'units' => $service->eligibleUnits(),
+                    'own_unit_id' => (new TaskScopeService($this->db))->organizationalUnitId((int)($_SESSION['user_id'] ?? 0)),
+                ]);
             }
 
             if ($operation === 'eligible_users') {
@@ -302,6 +339,13 @@ final class TaskController
                 if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
                 $service = new TaskAudienceService($this->db);
                 json_response(['success' => true, 'branches' => $service->eligibleBranches((int)($_POST['unit_id'] ?? 0), (string)($_POST['search'] ?? ''))]);
+            }
+
+            if ($operation === 'eligible_branch_roles') {
+                if (!can('create_tasks') && !can('manage_tasks')) abort_if_cannot('create_tasks');
+                $service = new TaskAudienceService($this->db);
+                $branchIdsPosted = is_array($_POST['branch_ids'] ?? null) ? $_POST['branch_ids'] : [];
+                json_response(['success' => true, 'roles' => $service->eligibleBranchRoles($branchIdsPosted, (int)($_POST['unit_id'] ?? 0))]);
             }
 
             if ($operation === 'create_task') {
@@ -377,6 +421,33 @@ final class TaskController
                 json_response(['success' => true, 'response_id' => $responseId, 'message' => $message]);
             }
 
+            if ($operation === 'post_thread_message') {
+                $recipientId = filter_var($_POST['recipient_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$recipientId || $recipientId <= 0) throw new InvalidArgumentException('مخاطب گفت‌وگو معتبر نیست.');
+                $hasFiles = isset($_FILES['attachments']) && (
+                    (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
+                    (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
+                );
+                $messageId = $workflow->postThreadMessage(
+                    (int)$taskId,
+                    (int)$recipientId,
+                    (string)($_POST['message_text'] ?? ''),
+                    (string)($_POST['message_kind'] ?? 'report'),
+                    $hasFiles
+                );
+                $message = 'پیام شما ثبت شد.';
+                if ($hasFiles) {
+                    require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+                    try {
+                        (new WorkAttachmentService($this->db))->uploadMany('task_response', $messageId, $_FILES['attachments']);
+                    } catch (Throwable $uploadError) {
+                        error_log('[TaskController attachment] ' . $uploadError->getMessage());
+                        $message = 'پیام ثبت شد، اما بارگذاری یک یا چند فایل ناموفق بود. فایل‌ها را از داخل پیام دوباره بارگذاری کنید.';
+                    }
+                }
+                json_response(['success' => true, 'message_id' => $messageId, 'message' => $message]);
+            }
+
             if ($operation === 'add_response_comment') {
                 $responseId = filter_var($_POST['response_id'] ?? null, FILTER_VALIDATE_INT);
                 if (!$responseId || $responseId <= 0) throw new InvalidArgumentException('شناسه پاسخ معتبر نیست.');
@@ -404,7 +475,21 @@ final class TaskController
                     'task_ids' => [(int)$taskId],
                 ]);
                 $workflow->linkEventToResponse((int)$taskId, (int)$responseId, $eventId);
-                json_response(['success' => true, 'event_id' => $eventId, 'message' => 'ایونت ثبت و به پاسخ متصل شد.']);
+                $message = 'ایونت ثبت و به پاسخ متصل شد.';
+                $hasEventFiles = isset($_FILES['attachments']) && (
+                    (is_array($_FILES['attachments']['name'] ?? null) && count(array_filter($_FILES['attachments']['name'])) > 0) ||
+                    (!is_array($_FILES['attachments']['name'] ?? null) && !empty($_FILES['attachments']['name']))
+                );
+                if ($hasEventFiles) {
+                    require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
+                    try {
+                        (new WorkAttachmentService($this->db))->uploadMany('event', $eventId, $_FILES['attachments']);
+                    } catch (Throwable $uploadError) {
+                        error_log('[TaskController event attachment] ' . $uploadError->getMessage());
+                        $message = 'ایونت ثبت شد، اما بارگذاری فایل ناموفق بود. فایل را از صفحه جزئیات ایونت دوباره بارگذاری کنید.';
+                    }
+                }
+                json_response(['success' => true, 'event_id' => $eventId, 'message' => $message]);
             }
 
             if ($operation === 'update_task') {
@@ -433,12 +518,14 @@ final class TaskController
                         'description' => $_POST['description'] ?? '',
                         'priority' => $_POST['priority'] ?? 'important',
                         'due_at' => $_POST['due_at'] ?? null,
+                        'purpose' => $_POST['purpose'] ?? 'followup',
+                        'original_title' => $_POST['original_title'] ?? '',
                     ]
                 );
                 json_response([
                     'success' => true,
                     'task_id' => $followupTaskId,
-                    'message' => 'تسک پیگیری ثبت شد.',
+                    'message' => (($_POST['purpose'] ?? '') === 'next_stage') ? 'تسک مرحله بعد ثبت شد.' : 'تسک پیگیری ثبت شد.',
                 ]);
             }
 

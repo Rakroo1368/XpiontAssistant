@@ -3,7 +3,12 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 function task_recipient_status_h($value): string { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
 $task = $detail['task'];
 $responsesByRecipient = [];
-foreach ($detail['responses'] as $response) $responsesByRecipient[(int)$response['task_recipient_id']][] = $response;
+require_once __DIR__ . '/_thread_helpers.php';
+foreach ($detail['responses'] as $response) {
+    if (($response['author_side'] ?? 'recipient') === 'recipient') $responsesByRecipient[(int)$response['task_recipient_id']][] = $response;
+}
+$chatMessages = task_thread_build_messages($detail);
+$chatMyId = (int)($_SESSION['user_id'] ?? 0);
 $statusLabels = ['pending' => 'پاسخ نداده', 'responded' => 'پاسخ داده', 'not_required' => 'بدون نیاز به پاسخ'];
 $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری', 'in_progress' => 'در حال انجام', 'done' => 'انجام‌شده'];
 ?>
@@ -69,52 +74,32 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
         <div class="card-body">
             <div id="recipientDetailEmpty" class="text-muted">برای مشاهده پاسخ‌ها و سوابق، یک مخاطب را از جدول بالا انتخاب کنید.</div>
             <?php foreach ($detail['recipients'] as $recipient): ?>
-                <?php $rid = (int)$recipient['id']; $responses = $responsesByRecipient[$rid] ?? []; ?>
+                <?php $rid = (int)$recipient['id']; ?>
                 <div class="recipientDetailPanel d-none" data-recipient-id="<?= $rid ?>">
-                    <?php if (!$responses): ?>
-                        <div class="text-muted">این مخاطب هنوز پاسخی ثبت نکرده است.</div>
-                    <?php else: ?>
-                        <?php foreach ($responses as $response): ?>
-                            <div class="border rounded p-3 mb-3">
-                                <div class="d-flex justify-content-between flex-wrap gap-2 small text-muted mb-2">
-                                    <strong><?= task_recipient_status_h($response['submitter_name']) ?> · <?= ($response['response_kind'] ?? 'report') === 'question' ? 'سؤال' : 'گزارش' ?></strong>
-                                    <span><?= function_exists('jdate') ? task_recipient_status_h(jdate('Y/m/d H:i', strtotime($response['created_at']))) : task_recipient_status_h($response['created_at']) ?></span>
-                                </div>
-                                <div style="white-space:pre-wrap"><?= task_recipient_status_h($response['response_text'] ?? '') ?></div>
-                                <?php if (!empty($responseAttachments[(int)$response['id']])): ?>
-                                    <ul class="mt-2"><?php foreach ($responseAttachments[(int)$response['id']] as $attachment): ?><li><a href="<?= BASE_URL ?>work-attachments/download?id=<?= (int)$attachment['id'] ?>"><?= task_recipient_status_h($attachment['original_name']) ?></a></li><?php endforeach; ?></ul>
-                                <?php endif; ?>
-                                <?php if (!empty($response['events'])): ?>
-                                    <div class="mt-2"><strong>ایونت‌ها:</strong>
-                                        <?php foreach ($response['events'] as $event): ?><a class="ms-2" href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['event_id'] ?>"><?= task_recipient_status_h($event['title']) ?></a><?php endforeach; ?>
-                                    </div>
-                                <?php endif; ?>
-                                <?php foreach (($response['comments'] ?? []) as $comment): ?>
-                                    <div class="border-top mt-2 pt-2">
-                                        <div class="d-flex justify-content-between flex-wrap gap-2">
-                                            <strong><?= task_recipient_status_h($comment['author_name']) ?></strong>
-                                            <small class="text-muted"><?= !empty($comment['created_at']) && function_exists('jdate') ? task_recipient_status_h(jdate('Y/m/d H:i', strtotime($comment['created_at']))) : task_recipient_status_h($comment['created_at'] ?? '') ?></small>
-                                        </div>
-                                        <div style="white-space:pre-wrap"><?= task_recipient_status_h($comment['comment_text']) ?></div>
-                                    </div>
-                                <?php endforeach; ?>
-                                <form class="recipientStatusCommentForm border-top mt-3 pt-3">
-                                    <input type="hidden" name="_csrf_token" value="<?= task_recipient_status_h($csrf) ?>">
-                                    <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
-                                    <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
-                                    <label class="form-label"><?= ($response['response_kind'] ?? 'report') === 'question' ? 'پاسخ ثبت‌کننده به سؤال مخاطب' : 'پاسخ / توضیح ثبت‌کننده درباره این گزارش' ?></label>
-                                    <textarea class="form-control mb-2" name="comment_text" rows="2" maxlength="5000" required placeholder="پاسخ یا توضیح خود را بنویسید..."></textarea>
-                                    <button class="btn btn-sm btn-primary" type="submit">ثبت پاسخ</button>
-                                    <span class="text-muted ms-2 recipientStatusCommentMessage" role="status"></span>
-                                </form>
-                            </div>
-                        <?php endforeach; ?>
+                    <?php if (empty($chatMessages[$rid])): ?>
+                        <div class="text-muted mb-3">هنوز پیامی در این گفت‌وگو ثبت نشده است.</div>
+                    <?php endif; ?>
+                    <?php foreach (($chatMessages[$rid] ?? []) as $msg): ?>
+                        <?php include __DIR__ . '/_thread_message.php'; ?>
+                    <?php endforeach; ?>
+                    <?php if (!empty($recipient['is_active'])): ?>
+                        <form class="recipientThreadComposer border-top mt-3 pt-3" enctype="multipart/form-data">
+                            <input type="hidden" name="_csrf_token" value="<?= task_recipient_status_h($csrf) ?>">
+                            <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
+                            <input type="hidden" name="recipient_id" value="<?= $rid ?>">
+                            <label class="form-label small mb-1">پیام ثبت‌کننده به این مخاطب</label>
+                            <textarea class="form-control mb-2" name="message_text" rows="3" maxlength="50000" placeholder="پاسخ یا پیام خود را بنویسید..."></textarea>
+                            <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
+                            <button class="btn btn-sm btn-primary" type="submit">ارسال پیام</button>
+                            <span class="text-muted ms-2 recipientThreadMessage" role="status"></span>
+                        </form>
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>
     </section>
 </div>
+<script src="<?= BASE_URL ?>build/js/pages/task-thread-actions.js"></script>
 <script>
 (() => {
     const taskId = <?= (int)$task['id'] ?>;
@@ -190,27 +175,31 @@ $executionLabels = ['new' => 'جدید', 'tracking' => 'در حال پیگیری
     prev.addEventListener('click', () => { if (currentPage > 1) { currentPage--; render(); } });
     next.addEventListener('click', () => { currentPage++; render(); });
 
-    document.querySelectorAll('.recipientStatusCommentForm').forEach(form => {
+    document.querySelectorAll('.recipientThreadComposer').forEach(form => {
         form.addEventListener('submit', async event => {
             event.preventDefault();
             const button = form.querySelector('button[type="submit"]');
-            const message = form.querySelector('.recipientStatusCommentMessage');
+            const message = form.querySelector('.recipientThreadMessage');
             const body = new FormData(form);
-            body.append('operation', 'add_response_comment');
+            body.append('operation', 'post_thread_message');
             button.disabled = true;
-            message.textContent = 'در حال ثبت پاسخ...';
+            message.textContent = 'در حال ارسال پیام...';
             try {
                 const response = await fetch('/tasks/ajax-handler', {method:'POST', body, credentials:'same-origin'});
                 const result = await response.json();
-                if (!response.ok || !result.success) throw new Error(result.message || 'ثبت پاسخ انجام نشد.');
-                message.textContent = result.message || 'پاسخ ثبت شد.';
+                if (!response.ok || !result.success) throw new Error(result.message || 'ارسال پیام انجام نشد.');
+                message.textContent = result.message || 'پیام ثبت شد.';
+                window.location.hash = 'r' + form.querySelector('[name="recipient_id"]').value;
                 window.location.reload();
             } catch (error) {
-                message.textContent = error.message || 'خطا در ثبت پاسخ.';
+                message.textContent = error.message || 'خطا در ارسال پیام.';
                 button.disabled = false;
             }
         });
     });
+    // Re-open the conversation that was active before the reload.
+    const reopenId = (window.location.hash.match(/^#r(\d+)$/) || [])[1];
+    if (reopenId) { const row = rows.find(item => item.dataset.recipientId === reopenId); if (row) selectRecipient(row); }
     render();
 })();
 </script>

@@ -90,7 +90,7 @@ final class TaskEditService
                 $desiredBranches = array_values(array_unique(array_filter(array_map('intval', $rawBranches), static fn($id) => $id > 0)));
             } else {
                 $selection['unit_id'] = (int)($selection['unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0);
-                $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection);
+                $validated = $this->audience->validateAudience((string)$task['task_kind'], $selection, (string)($task['delivery_type'] ?? 'report'), false);
                 $desiredUsers = array_values(array_unique(array_map('intval', $validated['individual_user_ids'] ?? [])));
                 $desiredBranches = array_values(array_unique(array_map('intval', $validated['branch_ids'] ?? [])));
 
@@ -133,6 +133,17 @@ final class TaskEditService
                 throw new RuntimeException('پس از تثبیت فهرست پاسخ‌نداده‌ها، تغییر مخاطبان یا مهلت مجاز نیست؛ snapshot نهایی باید ثابت بماند.');
             }
 
+            // در یادآوری‌ها «مهلت» همان زمان یادآوری است و باید همیشه مقدار داشته باشد.
+            $isReminder = $task['task_kind'] !== 'organizational';
+            if ($isReminder) {
+                if ($dueAt === null) {
+                    throw new InvalidArgumentException('زمان یادآوری الزامی است.');
+                }
+                if ($dueChanged && new DateTimeImmutable($dueAt) <= new DateTimeImmutable('now')) {
+                    throw new InvalidArgumentException('زمان یادآوری باید در آینده باشد.');
+                }
+            }
+
             $targetUnitId = $task['task_kind'] === 'organizational'
                 ? (int)($validated['target_unit_id'] ?? $task['target_unit_id'] ?? $task['creator_unit_id'] ?? 0)
                 : (int)($task['creator_unit_id'] ?? 0);
@@ -166,6 +177,17 @@ final class TaskEditService
                     $taskId,
                 ]
             );
+
+            if ($isReminder && $dueChanged) {
+                // زمان جدید: اعلان و پاپ‌آپ یادآوری دوباره در همان زمان فعال می‌شود
+                $this->execute(
+                    "UPDATE task_notifications
+                     SET scheduled_at = ?, message = ?, read_at = NULL, popup_dismissed_at = NULL
+                     WHERE task_id = ? AND notification_type = 'task_assigned' AND status <> 'cancelled'",
+                    'ssi',
+                    [$dueAt, 'زمان یادآوری شما فرا رسیده است.', $taskId]
+                );
+            }
 
             foreach ($currentRecipients as $recipient) {
                 $key = $recipient['recipient_type'] === 'individual'
@@ -214,6 +236,9 @@ final class TaskEditService
                                          AND tr2.recipient_type = 'branch'
                                          AND (u2.user_branch_id = tr2.recipient_branch_id
                                               OR ub2.branch_id = tr2.recipient_branch_id)
+                                         AND u2.id <> (SELECT ct2.creator_user_id FROM tasks ct2 WHERE ct2.id = tr2.task_id)
+                                         AND (NOT EXISTS (SELECT 1 FROM task_recipient_roles rr2 WHERE rr2.task_recipient_id = tr2.id)
+                                              OR u2.role_id IN (SELECT rr3.role_id FROM task_recipient_roles rr3 WHERE rr3.task_recipient_id = tr2.id))
                                    ) remaining
                                )
                                AND status = 'pending'",
@@ -251,7 +276,7 @@ final class TaskEditService
                     if ($target['type'] === 'individual') {
                         $notificationUsers[$target['id']] = true;
                     } else {
-                        $this->addBranchMembersToNotifications($target['id'], $notificationUsers);
+                        $this->addBranchMembersToNotifications((int)$existing['id'], $notificationUsers);
                     }
                     continue;
                 }
@@ -299,13 +324,24 @@ final class TaskEditService
                         ]
                     );
                     $newId = (int)$this->db->insert_id;
+                    $templateRecipient = $this->fetchOne(
+                        "SELECT tr.id FROM task_recipients tr
+                         INNER JOIN task_recipient_roles rr ON rr.task_recipient_id = tr.id
+                         WHERE tr.task_id = ? AND tr.recipient_type = 'branch' AND tr.id <> ? LIMIT 1",
+                        [$taskId, $newId]
+                    );
+                    if ($templateRecipient) {
+                        (new TaskScopeService($this->db, $this->actorId))->copyRecipientRoles((int)$templateRecipient['id'], $newId);
+                    }
                     $this->recipientHistory($newId, 'added', null, ['branch_id' => $target['id']]);
-                    $this->addBranchMembersToNotifications($target['id'], $notificationUsers);
+                    $this->addBranchMembersToNotifications($newId, $notificationUsers);
                 }
             }
 
+            $addedUsers = $notificationUsers;
+
             $activeRecipients = $this->fetchAll(
-                "SELECT recipient_type, recipient_user_id, recipient_branch_id
+                "SELECT id, recipient_type, recipient_user_id, recipient_branch_id
                  FROM task_recipients
                  WHERE task_id = ? AND is_active = 1",
                 [$taskId]
@@ -317,10 +353,23 @@ final class TaskEditService
                         $notificationUsers[$activeUserId] = true;
                     }
                 } else {
-                    $this->addBranchMembersToNotifications((int)$activeRecipient['recipient_branch_id'], $notificationUsers);
+                    $this->addBranchMembersToNotifications((int)$activeRecipient['id'], $notificationUsers);
                 }
             }
             unset($notificationUsers[$this->actorId]);
+
+            if ($isReminder && $dueAt !== null) {
+                // مخاطبان تازه‌اضافه‌شده هم باید در زمان یادآوری، اعلان و پاپ‌آپ بگیرند
+                foreach (array_keys($addedUsers) as $addedUserId) {
+                    $this->execute(
+                        "INSERT INTO task_notifications
+                            (recipient_user_id, task_id, notification_type, title, message, scheduled_at, status)
+                         VALUES (?, ?, 'task_assigned', ?, ?, ?, 'pending')",
+                        'iisss',
+                        [(int)$addedUserId, $taskId, $title, 'زمان یادآوری شما فرا رسیده است.', $dueAt]
+                    );
+                }
+            }
 
             foreach (array_keys($notificationUsers) as $userId) {
                 $this->execute(
@@ -416,16 +465,11 @@ final class TaskEditService
         return implode('، ', array_column($rows, 'branch_name'));
     }
 
-    private function addBranchMembersToNotifications(int $branchId, array &$users): void
+    private function addBranchMembersToNotifications(int $recipientId, array &$users): void
     {
-        $members = $this->fetchAll(
-            "SELECT DISTINCT u.id FROM users u
-             LEFT JOIN user_branches ub ON ub.user_id = u.id
-             WHERE u.status = 1 AND u.deleted_at IS NULL
-               AND (u.user_branch_id = ? OR ub.branch_id = ?)",
-            [$branchId, $branchId]
-        );
-        foreach ($members as $member) $users[(int)$member['id']] = true;
+        foreach ((new TaskScopeService($this->db, $this->actorId))->branchRecipientMemberIds($recipientId) as $memberId) {
+            $users[$memberId] = true;
+        }
     }
 
     private function normalizeDateTime($value): ?string

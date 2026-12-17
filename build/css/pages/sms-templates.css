@@ -535,9 +535,9 @@
         overflow: hidden;
     }
 
-    .form-label {
-        color: #344767;
-    }
+    /* .form-label {
+         color: #344767; 
+    }  */
 
     .form-text {
         font-size: 12px;

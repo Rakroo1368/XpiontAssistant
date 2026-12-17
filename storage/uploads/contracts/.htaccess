@@ -1,4 +1,8 @@
 Options -Indexes
-<FilesMatch "\\.(php[0-9]?|phtml|phar|cgi|pl)$">
+# تصاویر فقط از طریق /contracts/photo (با کنترل دسترسی) سرو می‌شوند
+<IfModule mod_authz_core.c>
     Require all denied
-</FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>

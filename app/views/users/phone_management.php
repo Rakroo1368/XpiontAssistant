@@ -838,6 +838,17 @@ $phoneManagementData = [
 
                             </div>
 
+                            <div class="form-check form-switch mt-2">
+
+                                <input class="form-check-input" type="checkbox" name="inbound_sms_enabled"
+                                    id="server_inbound_sms_enabled" value="1">
+
+                                <label class="form-check-label" for="server_inbound_sms_enabled">
+                                    ارسال خودکار پیامک برای تماس‌های ورودی
+                                </label>
+
+                            </div>
+
                         </div>
 
                         <div class="col-12">
