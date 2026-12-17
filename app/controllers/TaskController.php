@@ -97,6 +97,7 @@ final class TaskController
         ) ?: [];
 
         $canCreate = can('create_tasks');
+        $canCreateOrg = can('create_organizational_tasks');
         $csrf = csrf_token();
         $NAV = 'مدیریت تسک‌ها';
         include BASE_PATH . '/app/views/tasks/index.php';
