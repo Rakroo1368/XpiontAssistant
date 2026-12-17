@@ -51,7 +51,8 @@ foreach ($detail['recipients'] as $recipient) {
         </div>
     </div>
 
-    <?php if ($detail['is_creator'] || !empty($detail['is_observer'])): ?>
+    <?php /* آمار پاسخ مخاطبان و مطلعین فقط برای تسک سازمانی معنی دارد؛ یادآوری‌ها پاسخ‌گویی و مطلع ندارند */ ?>
+    <?php if (($detail['is_creator'] || !empty($detail['is_observer'])) && $task['task_kind'] === 'organizational'): ?>
     <?php
         $activeRecipients = array_values(array_filter($detail['recipients'], static fn($r) => !empty($r['is_active'])));
         $respondedRecipients = count(array_filter($activeRecipients, static fn($r) => $r['response_status'] === 'responded'));
@@ -264,7 +265,7 @@ foreach ($detail['recipients'] as $recipient) {
                     <div class="col-md-4">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" id="editTaskPopup" name="popup_enabled" value="1" <?= !empty($task['popup_enabled']) ? 'checked' : '' ?>>
-                            <label class="form-check-label" for="editTaskPopup">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
+                            <label class="form-check-label" for="editTaskPopup"><?= $task['task_kind'] === 'organizational' ? 'اعلان پاپ‌آپ هنگام ورود مخاطب' : 'اعلان پاپ‌آپ در زمان یادآوری' ?></label>
                         </div>
                     </div>
                     <div class="col-12">

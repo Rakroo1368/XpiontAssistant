@@ -40,12 +40,12 @@ $statusLabels = [
                     <div class="col-md-3">
                         <label class="form-label" for="taskKind">نوع</label>
                         <select class="form-select" id="taskKind" name="task_kind">
-                            <option value="organizational">تسک سازمانی</option>
+                            <?php if (!empty($canCreateOrg)): ?><option value="organizational">تسک سازمانی</option><?php endif; ?>
                             <option value="personal_reminder">یادآوری شخصی</option>
                             <option value="branch_reminder">یادآوری هم‌شعبه‌ای</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="taskDeliveryWrap">
                         <label class="form-label" for="taskDelivery">نوع ابلاغ</label>
                         <select class="form-select" id="taskDelivery" name="delivery_type">
                             <option value="report">نیازمند گزارش</option>
@@ -114,7 +114,7 @@ $statusLabels = [
                     <div class="col-md-4" id="taskPopupWrap">
                         <div class="form-check mt-4">
                             <input class="form-check-input" type="checkbox" value="1" id="taskPopupEnabled" name="popup_enabled">
-                            <label class="form-check-label" for="taskPopupEnabled">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
+                            <label class="form-check-label" for="taskPopupEnabled" id="taskPopupLabel">اعلان پاپ‌آپ هنگام ورود مخاطب</label>
                         </div>
                     </div>
                     <div class="col-md-4 d-none" id="reminderAllWrap">
@@ -380,6 +380,17 @@ $statusLabels = [
         const popupBox = document.getElementById('taskPopupEnabled');
         if (taskKind === 'personal_reminder') popupBox.checked = true;
         popupBox.disabled = taskKind === 'personal_reminder';
+        // یادآوری شخصی همیشه پاپ‌آپ دارد؛ نوع ابلاغ هم فقط برای تسک سازمانی معنی دارد.
+        document.getElementById('taskPopupWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
+        document.getElementById('taskPopupLabel').textContent = reminder ? 'اعلان پاپ‌آپ در زمان یادآوری' : 'اعلان پاپ‌آپ هنگام ورود مخاطب';
+        document.getElementById('taskDeliveryWrap').classList.toggle('d-none', reminder);
+        if (reminder) {
+            if (delivery.value !== 'notice') delivery.dataset.previous = delivery.value;
+            delivery.value = 'notice';
+        } else if (delivery.dataset.previous) {
+            delivery.value = delivery.dataset.previous;
+            delete delivery.dataset.previous;
+        }
         branchesWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchPolicyWrap.classList.toggle('d-none', currentMode !== 'branches');
         branchRolesWrap.classList.toggle('d-none', currentMode !== 'branches');
