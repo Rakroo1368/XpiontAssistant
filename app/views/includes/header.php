@@ -441,10 +441,29 @@
                 <!-- Sidebar Menu -->
                 <ul class="sidebar-menu">
 
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank'])): ?>
+                    <?php
+                    $xpHasDashboards = false;
+                    if (!empty($_SESSION['user_id']) && function_exists('fetch_one')) {
+                        $xpDashboardRow = fetch_one(
+                            'SELECT 1 AS ok FROM dashboards d
+                             INNER JOIN dashboard_roles dr ON dr.dashboard_id = d.id
+                             INNER JOIN users u ON u.role_id = dr.role_id
+                             WHERE d.is_active = 1 AND u.id = ? LIMIT 1',
+                            [(int)$_SESSION['user_id']]
+                        );
+                        $xpHasDashboards = !empty($xpDashboardRow);
+                    }
+                    ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank']) || $xpHasDashboards || can('manage_dashboards')): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
+                    <?php endif ?>
+                    <?php if (can('manage_dashboards')): ?>
+                    <li><a href="<?= BASE_URL ?>dashboards/manage"><i class="fa fa-th-large"></i>
+                            <span>مدیریت داشبوردها</span></a></li>
+                    <?php endif ?>
 
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
                                 class="fa fa-angle-left pull-right"></i></a>

@@ -23,6 +23,14 @@ class DashboardController
     {
         require_login();
 
+        // اگر برای نقش کاربر داشبورد تعریف شده باشد، همان نمایش داده می‌شود (داشبورد قبلی: /dashboard?legacy=1)
+        if (empty($_GET['legacy'])) {
+            require_once BASE_PATH . '/app/controllers/DashboardsController.php';
+            if ((new DashboardsController($this->db))->tryRender()) {
+                return;
+            }
+        }
+
         $userId = (int)($_SESSION['user_id'] ?? 0);
 
         $user_info = current_user();
