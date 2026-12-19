@@ -5410,7 +5410,7 @@ textarea.input-group-sm>.input-group-btn>.btn {
 		float: none;
 		width: auto;
 		margin-top: 0;
-		background-color: transparent;
+		/* background-color: transparent; */
 		border: 0;
 		-webkit-box-shadow: none;
 		box-shadow: none
@@ -14270,8 +14270,8 @@ a:hover {
 
 .navbar-nav>.user-menu>.dropdown-menu>li.user-header>p {
 	z-index: 5;
-	color: #fff;
-	color: rgba(255, 255, 255, .8);
+	/* color: #fff;
+	color: rgba(255, 255, 255, .8); */
 	font-size: 17px;
 	margin-top: 10px
 }
@@ -14311,7 +14311,7 @@ a:hover {
 }
 
 .navbar-nav>.user-menu>.dropdown-menu>.user-footer {
-	background-color: #f9f9f9;
+	/* background-color: #f9f9f9; */
 	padding: 10px
 }
 
@@ -14419,8 +14419,8 @@ a:hover {
 		position: absolute;
 		left: 5%;
 		right: auto;
-		border: 1px solid #ddd;
-		background: #fff
+		border: 1px solid #cdd0cd;
+		/* background: #fff */
 	}
 }
 
@@ -18398,7 +18398,7 @@ pre {
 }
 
 .skin-blue .main-header li.user-header {
-	background-color: #e4e4e4
+	/* background-color: #e4e4e4 */
 }
 
 .skin-blue .content-header {
