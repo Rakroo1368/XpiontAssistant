@@ -5410,7 +5410,7 @@ textarea.input-group-sm>.input-group-btn>.btn {
 		float: none;
 		width: auto;
 		margin-top: 0;
-		/* background-color: transparent; */
+		/* background-color: transparent ; */
 		border: 0;
 		-webkit-box-shadow: none;
 		box-shadow: none
@@ -14420,7 +14420,7 @@ a:hover {
 		left: 5%;
 		right: auto;
 		border: 1px solid #cdd0cd;
-		/* background: #fff */
+		/* background: #fff  */
 	}
 }
 
