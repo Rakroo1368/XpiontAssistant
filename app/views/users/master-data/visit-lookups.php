@@ -1,11 +1,39 @@
 <?php
 if (!can('data_managment')) return;
 
+require_once BASE_PATH . '/app/services/CustomerFormFields.php';
+$customerFormFields = CustomerFormFields::all();
+
 $visitLookupSections = [
     'reason' => ['title' => 'مدیریت دلایل مراجعه', 'add' => 'افزودن دلیل مراجعه', 'rows' => $visitReasonsRows ?? [], 'name' => 'reason_name'],
     'result' => ['title' => 'مدیریت نتایج مراجعه', 'add' => 'افزودن نتیجه مراجعه', 'rows' => $visitResultsRows ?? [], 'name' => 'result_name'],
 ];
 ?>
+<div class="card mt-4">
+    <div class="card-header fw-bold">تنظیم فیلدهای فرم مشتری</div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">برای هر فیلد مشخص کنید در مودال «افزودن مشتری» نمایش داده شود یا نه، و اگر نمایش داده می‌شود پر کردنش ضروری باشد یا اختیاری. فیلد غیرفعال در مودال دیده نمی‌شود.</p>
+        <form id="customerFormFieldsForm">
+            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+            <div class="table-responsive">
+                <table class="table align-middle mb-3">
+                    <thead class="table-light"><tr><th>فیلد</th><th class="text-center">فعال</th><th class="text-center">ضروری</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($customerFormFields as $fieldKey => $field): ?>
+                            <tr>
+                                <td><?= htmlspecialchars($field['label']) ?></td>
+                                <td class="text-center"><input class="form-check-input js-field-enabled" type="checkbox" name="fields[<?= $fieldKey ?>][enabled]" value="1" <?= $field['enabled'] ? 'checked' : '' ?> aria-label="فعال"></td>
+                                <td class="text-center"><input class="form-check-input js-field-required" type="checkbox" name="fields[<?= $fieldKey ?>][required]" value="1" <?= $field['required'] ? 'checked' : '' ?> <?= $field['enabled'] ? '' : 'disabled' ?> aria-label="ضروری"></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-danger" id="customerFormFieldsSubmit">ذخیره‌ی تنظیمات</button>
+        </form>
+    </div>
+</div>
+
 <?php foreach ($visitLookupSections as $lookupKey => $section): ?>
     <div class="card mt-4">
         <div class="card-header d-flex justify-content-between align-items-center">

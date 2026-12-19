@@ -1,5 +1,7 @@
 <?php
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
+require_once BASE_PATH . '/app/services/CustomerFormFields.php';
+
 class CustomersController
 {
 
@@ -769,6 +771,8 @@ class CustomersController
         }
 
 
+        $this->applyFieldSettings($data, null);
+
         $logData = $this->customerLogData($data);
 
 
@@ -805,7 +809,7 @@ class CustomersController
                 $data['age_group'],
                 $data['organization_id'],
                 $data['customer_description'],
-                $data['information_source_id'],
+                $data['information_source_id'] ?: null,
                 $data['nationalCode'],
                 $data['customer_address'],
                 $data['customer_official_position'],
@@ -896,6 +900,8 @@ class CustomersController
 
 
 
+        $this->applyFieldSettings($data, $existingCustomer);
+
         $logData =
             $this->customerLogData($data);
 
@@ -936,7 +942,7 @@ class CustomersController
                 $data['gender'],
                 $data['age_group'],
                 $data['organization_id'],
-                $data['information_source_id'],
+                $data['information_source_id'] ?: null,
                 $data['nationalCode'],
                 $data['customer_description'],
                 $data['customer_address'],
@@ -1750,6 +1756,31 @@ UNION ALL
             'visit_result_id' =>
             $data['visit_result_id']
         ];
+    }
+
+    /**
+     * فیلدهای غیرفعال نادیده گرفته می‌شوند (در ویرایش مقدار قبلی حفظ می‌شود)
+     * و فیلدهای فعالِ ضروری باید مقدار داشته باشند.
+     */
+    private function applyFieldSettings(array &$data, ?array $existing): void
+    {
+        foreach (CustomerFormFields::all() as $setting) {
+            $column = $setting['column'];
+
+            if (!$setting['enabled']) {
+                $data[$column] = $existing !== null ? (int)($existing[$column] ?? 0) : 0;
+                continue;
+            }
+
+            if ($setting['required'] && (int)($data[$column] ?? 0) <= 0) {
+                $message = $setting['label'] . ' را انتخاب کنید.';
+                json_response([
+                    'success' => false,
+                    'message' => $message,
+                    'errors' => [$column => [$message]],
+                ], 422);
+            }
+        }
     }
 
     /** دلیل/نتیجه مراجعه باید در جدول‌های پایه وجود داشته باشد (۰ = انتخاب‌نشده). */

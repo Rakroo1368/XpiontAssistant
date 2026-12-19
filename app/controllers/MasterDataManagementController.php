@@ -153,6 +153,11 @@ Organizations
             'permission' => 'data_managment',
         ],
 
+        'customer_form_fields_save' => [
+            'method' => 'saveCustomerFormFields',
+            'permission' => 'data_managment',
+        ],
+
     ];
 
     public function ajaxHandler(): void
@@ -1675,6 +1680,15 @@ VALUES(?,?)
             json_response(['success' => false, 'message' => 'عنوان الزامی است (حداکثر ۱۵۰ کاراکتر).'], 422);
         }
         return $name;
+    }
+
+    /** تنظیم فعال/ضروری بودن فیلدهای اختیاری فرم مشتری */
+    private function saveCustomerFormFields(): void
+    {
+        require_once BASE_PATH . '/app/services/CustomerFormFields.php';
+        $fields = $_POST['fields'] ?? [];
+        CustomerFormFields::save(is_array($fields) ? $fields : [], (int)($_SESSION['user_id'] ?? 0));
+        json_response(['success' => true, 'message' => 'تنظیمات فیلدهای فرم مشتری ذخیره شد.']);
     }
 
     private function storeVisitLookup(): void

@@ -497,3 +497,28 @@ html[data-theme="dark"] .dataTables_wrapper .dataTables_filter { color: var(--xp
 @keyframes taskPopupIn { from { opacity: 0; transform: translateX(-18px) scale(0.97); } to { opacity: 1; transform: none; } }
 @media (max-width: 575px) { #taskPopupStack { top: 64px; inset-inline-start: 14px; } }
 @media (prefers-reduced-motion: reduce) { .taskPopupCard { animation: none; } }
+
+/* ---------- مودال‌های اسکرول‌شونده‌ای که <form> دور header/body/footer دارند ----------
+   Bootstrap انتظار دارد .modal-body فرزند مستقیم .modal-content باشد. وقتی form بینشان است،
+   بدنه محدود نمی‌شود و در موبایل محتوا بریده می‌شود و اسکرول نمی‌کند. */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+}
+
+.modal-dialog-scrollable .modal-content > form > .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.modal-dialog-scrollable .modal-content > form > .modal-header,
+.modal-dialog-scrollable .modal-content > form > .modal-footer {
+    flex: 0 0 auto;
+}

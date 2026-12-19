@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="<?= BASE_URL ?>build/bootstrap/assets/dist/css/dropdowns.css">
     <link href="<?= BASE_URL ?>build/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <link href="<?= BASE_URL ?>build/css/jalalidatepicker.css" rel="stylesheet">
-    <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-theme.css?v=20261219">
     <link rel="stylesheet" href="<?= BASE_URL ?>build/css/xpoint-dark-compat.css">
     <script src="<?= BASE_URL ?>build/js/xpoint-theme.js"></script>
     <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>

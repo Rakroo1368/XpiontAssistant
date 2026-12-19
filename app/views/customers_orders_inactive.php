@@ -686,13 +686,20 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
 
                                     <!-- نحوه آشنایی -->
-                                    <div class="col-12 col-md-6">
+                                    <?php
+                                    require_once BASE_PATH . '/app/services/CustomerFormFields.php';
+                                    $fieldSettings = CustomerFormFields::all();
+                                    $fieldHidden = static fn(string $key): string => $fieldSettings[$key]['enabled'] ? '' : ' hidden';
+                                    $fieldAttrs = static fn(string $key): string => ' data-required="' . ($fieldSettings[$key]['required'] ? '1' : '0') . '"' . ($fieldSettings[$key]['enabled'] ? '' : ' disabled');
+                                    $fieldStar = static fn(string $key): string => $fieldSettings[$key]['required'] ? ' <span class="text-danger">*</span>' : '';
+                                    ?>
+                                    <div class="col-12 col-md-6"<?= $fieldHidden('information_source') ?>>
 
                                         <label class="form-label">
-                                            نحوه آشنایی
+                                            نحوه آشنایی<?= $fieldStar('information_source') ?>
                                         </label>
 
-                                        <select name="information_source" id="relationType" class="form-select">
+                                        <select name="information_source" id="relationType" class="form-select"<?= $fieldAttrs('information_source') ?>>
 
                                             <option value="">
                                                 انتخاب ...
@@ -715,9 +722,9 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                     $visitReasons = fetch_all('SELECT id, reason_name FROM visit_reasons WHERE is_active = 1 ORDER BY sort_order, id');
                                     $visitResults = fetch_all('SELECT id, result_name FROM visit_results WHERE is_active = 1 ORDER BY sort_order, id');
                                     ?>
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label" for="visitReason">دلیل مراجعه</label>
-                                        <select name="visit_reason_id" id="visitReason" class="form-select">
+                                    <div class="col-12 col-md-6"<?= $fieldHidden('visit_reason') ?>>
+                                        <label class="form-label" for="visitReason">دلیل مراجعه<?= $fieldStar('visit_reason') ?></label>
+                                        <select name="visit_reason_id" id="visitReason" class="form-select"<?= $fieldAttrs('visit_reason') ?>>
                                             <option value="">انتخاب ...</option>
                                             <?php foreach ($visitReasons as $visitReason): ?>
                                                 <option value="<?= (int)$visitReason['id'] ?>"><?= htmlspecialchars($visitReason['reason_name']) ?></option>
@@ -725,9 +732,9 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         </select>
                                     </div>
 
-                                    <div class="col-12 col-md-6">
-                                        <label class="form-label" for="visitResult">نتیجه مراجعه</label>
-                                        <select name="visit_result_id" id="visitResult" class="form-select">
+                                    <div class="col-12 col-md-6"<?= $fieldHidden('visit_result') ?>>
+                                        <label class="form-label" for="visitResult">نتیجه مراجعه<?= $fieldStar('visit_result') ?></label>
+                                        <select name="visit_result_id" id="visitResult" class="form-select"<?= $fieldAttrs('visit_result') ?>>
                                             <option value="">انتخاب ...</option>
                                             <?php foreach ($visitResults as $visitResult): ?>
                                                 <option value="<?= (int)$visitResult['id'] ?>"><?= htmlspecialchars($visitResult['result_name']) ?></option>

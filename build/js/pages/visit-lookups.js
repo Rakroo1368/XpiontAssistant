@@ -48,3 +48,26 @@
         window.location.reload();
     });
 })();
+
+// تنظیم فعال/ضروری بودن فیلدهای فرم مشتری
+(() => {
+    const form = document.getElementById('customerFormFieldsForm');
+    if (!form) return;
+
+    form.addEventListener('change', event => {
+        if (!event.target.classList.contains('js-field-enabled')) return;
+        const required = event.target.closest('tr').querySelector('.js-field-required');
+        required.disabled = !event.target.checked;
+        if (!event.target.checked) required.checked = false;
+    });
+
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('customerFormFieldsSubmit');
+        button.disabled = true;
+        const result = await Ajax.send('/data-management/ajax-handler', 'customer_form_fields_save', createFormData(form));
+        button.disabled = false;
+        if (!result.success) return showError(result.message || 'خطا در ذخیره');
+        await showSuccess(result.message);
+    });
+})();

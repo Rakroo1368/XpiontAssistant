@@ -350,6 +350,11 @@ function addError(errors, element, errorElement, message) {
 
 }
 
+/** فیلدهای اختیاری مودال مشتری: فقط وقتی فعال (disabled نیست) و ضروری باشند اجباری‌اند. */
+function isCustomerFieldRequired(field) {
+    return !!field && !field.disabled && field.dataset.required === '1';
+}
+
 function validateCustomerForm() {
 
 
@@ -501,7 +506,7 @@ function validateCustomerForm() {
 
     // نحوه آشنایی
 
-    if (!UI.customer.relationType.value) {
+    if (isCustomerFieldRequired(UI.customer.relationType) && !UI.customer.relationType.value) {
 
 
         UI.customer.relationType
@@ -516,6 +521,20 @@ function validateCustomerForm() {
 
         return false;
 
+    }
+
+    // دلیل مراجعه
+    if (isCustomerFieldRequired(UI.customer.visitReason) && !UI.customer.visitReason.value) {
+        UI.customer.visitReason.classList.add('input-error');
+        showFormError(UI.forms.customer, 'دلیل مراجعه را انتخاب کنید.');
+        return false;
+    }
+
+    // نتیجه مراجعه
+    if (isCustomerFieldRequired(UI.customer.visitResult) && !UI.customer.visitResult.value) {
+        UI.customer.visitResult.classList.add('input-error');
+        showFormError(UI.forms.customer, 'نتیجه مراجعه را انتخاب کنید.');
+        return false;
     }
 
 
