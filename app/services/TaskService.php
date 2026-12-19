@@ -44,6 +44,14 @@ final class TaskService
 
         $taskKind = trim((string)($input['task_kind'] ?? 'organizational'));
         $deliveryType = trim((string)($input['delivery_type'] ?? 'report'));
+        // یادآوری‌ها پاسخ‌گویی ندارند؛ همیشه «صرفاً اطلاع‌رسانی» ثبت می‌شوند.
+        if ($taskKind !== 'organizational') {
+            $deliveryType = 'notice';
+        }
+        // ثبت تسک سازمانی فقط با مجوز ایجاد تسک سازمانی (بخش Permissions) ممکن است.
+        if ($taskKind === 'organizational' && function_exists('can') && !can('create_organizational_tasks')) {
+            throw new InvalidArgumentException('شما مجوز ایجاد تسک سازمانی را ندارید.');
+        }
         $title = trim((string)($input['title'] ?? ''));
         $description = trim((string)($input['description'] ?? ''));
         $priority = trim((string)($input['priority'] ?? 'normal'));
