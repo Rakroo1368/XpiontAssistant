@@ -380,10 +380,15 @@ $statusLabels = [
         const popupBox = document.getElementById('taskPopupEnabled');
         if (taskKind === 'personal_reminder') popupBox.checked = true;
         popupBox.disabled = taskKind === 'personal_reminder';
-        // یادآوری شخصی همیشه پاپ‌آپ دارد؛ نوع ابلاغ هم فقط برای تسک سازمانی معنی دارد.
+        // یادآوری شخصی همیشه پاپ‌آپ دارد.
         document.getElementById('taskPopupWrap').classList.toggle('d-none', taskKind === 'personal_reminder');
         document.getElementById('taskPopupLabel').textContent = reminder ? 'اعلان پاپ‌آپ در زمان یادآوری' : 'اعلان پاپ‌آپ هنگام ورود مخاطب';
-        document.getElementById('taskDeliveryWrap').classList.toggle('d-none', reminder);
+        // نوع ابلاغ: در یادآوری فقط «صرفاً اطلاع‌رسانی» قابل انتخاب است.
+        Array.from(delivery.options).forEach(option => {
+            const blocked = reminder && option.value !== 'notice';
+            option.disabled = blocked;
+            option.hidden = blocked;
+        });
         if (reminder) {
             if (delivery.value !== 'notice') delivery.dataset.previous = delivery.value;
             delivery.value = 'notice';
