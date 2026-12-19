@@ -123,6 +123,38 @@ renderSmsAccounts();
 
 }
 
+// باز کردن مودال پیامک برای یک مشتری مشخص (مثلاً بعد از ثبت مشتری)؛ در صفحه‌ی سفارشات هم منبع «مشتریان» استفاده می‌شود.
+async function openSmsModalForCustomer(customerId, onClosed = null) {
+    const modalEl = document.getElementById(smsContext.modalId);
+    const id = Number(customerId);
+
+    if (!modalEl || !(id > 0)) {
+        if (typeof onClosed === 'function') onClosed();
+        return false;
+    }
+
+    const previous = {source: smsContext.source, categoryKey: smsContext.categoryKey};
+    smsContext.source = 'customers';
+    smsContext.categoryKey = 'customers';
+
+    modalEl.addEventListener('hidden.bs.modal', () => {
+        smsContext.source = previous.source;
+        smsContext.categoryKey = previous.categoryKey;
+        if (typeof onClosed === 'function') onClosed();
+    }, {once: true});
+
+    try {
+        await openSmsModal([id]);
+    } catch (error) {
+        console.error(error);
+        smsContext.source = previous.source;
+        smsContext.categoryKey = previous.categoryKey;
+        if (typeof onClosed === 'function') onClosed();
+        return false;
+    }
+    return true;
+}
+
 // نمایش اکانت‌ها
 function renderSmsAccounts() {
 

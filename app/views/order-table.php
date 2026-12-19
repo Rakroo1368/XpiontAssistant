@@ -529,6 +529,31 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                     </div>
 
+                                    <!-- دلیل و نتیجه مراجعه (از بخش اطلاعات پایه) -->
+                                    <?php
+                                    $visitReasons = fetch_all('SELECT id, reason_name FROM visit_reasons WHERE is_active = 1 ORDER BY sort_order, id');
+                                    $visitResults = fetch_all('SELECT id, result_name FROM visit_results WHERE is_active = 1 ORDER BY sort_order, id');
+                                    ?>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label" for="visitReason">دلیل مراجعه</label>
+                                        <select name="visit_reason_id" id="visitReason" class="form-select">
+                                            <option value="">انتخاب ...</option>
+                                            <?php foreach ($visitReasons as $visitReason): ?>
+                                                <option value="<?= (int)$visitReason['id'] ?>"><?= htmlspecialchars($visitReason['reason_name']) ?></option>
+                                            <?php endforeach ?>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label" for="visitResult">نتیجه مراجعه</label>
+                                        <select name="visit_result_id" id="visitResult" class="form-select">
+                                            <option value="">انتخاب ...</option>
+                                            <?php foreach ($visitResults as $visitResult): ?>
+                                                <option value="<?= (int)$visitResult['id'] ?>"><?= htmlspecialchars($visitResult['result_name']) ?></option>
+                                            <?php endforeach ?>
+                                        </select>
+                                    </div>
+
                                 </div>
 
                             </div>
@@ -673,7 +698,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             افزودن سفارش
                         </h5>
 
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="closeOrderModal()"
                             aria-label="Close">
                         </button>
 

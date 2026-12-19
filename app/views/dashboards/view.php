@@ -26,6 +26,7 @@ $query = static fn(array $extra): string => '/dashboard?' . http_build_query(arr
     .dash-chip-warning { background: #fef3c7; color: #92400e }
     .dash-primary .dash-stat-value { color: #1d4ed8 }
     .dash-success .dash-stat-value { color: #15803d }
+    .dash-actions { display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 64px }
     .dash-chart { position: relative; height: 280px }
     .dash-note { color: #6b7280; font-size: 13px; padding: 24px 8px; text-align: center }
     .dash-table-wrap { max-height: 360px; overflow: auto }
@@ -103,7 +104,7 @@ $query = static fn(array $extra): string => '/dashboard?' . http_build_query(arr
     <div class="row g-3">
         <?php foreach ($widgets as $widget):
             $colClass = $widget['w'] === 12 ? 'col-12' : 'col-12 col-md-6 col-xl-' . $widget['w'];
-            $isCard = $widget['type'] === 'card'; ?>
+            $isCard = in_array($widget['type'], ['card', 'action'], true); ?>
             <div class="<?= $colClass ?>">
                 <div class="card shadow-sm h-100">
                     <?php if (!$isCard): ?><div class="card-header bg-white fw-bold"><?= dash_h($widget['title']) ?></div><?php endif; ?>

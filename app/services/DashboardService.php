@@ -169,6 +169,19 @@ final class DashboardService
         ];
     }
 
+    /* ------------------------------------------------------------------ دکمه‌های میان‌بر */
+
+    /** دکمه‌ی افزودن مشتری: صفحه‌ی مشتریان را با مودال «افزودن مشتری» باز می‌کند. */
+    private function widget_action_add_customer(array $c): array
+    {
+        $allowed = !function_exists('can') || (can('view_customers') && can('create_customer'));
+        return [
+            'kind' => 'action',
+            'buttons' => $allowed ? [['label' => 'افزودن مشتری', 'url' => '/customers?add=1', 'icon' => 'fa-user-plus', 'tone' => 'primary']] : [],
+            'note' => $allowed ? '' : 'برای افزودن مشتری مجوز لازم را ندارید.',
+        ];
+    }
+
     /* ------------------------------------------------------------------ کارت‌ها */
 
     private function widget_card_calls(array $c): array

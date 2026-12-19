@@ -15,12 +15,15 @@ final class DashboardRegistry
         'card' => 'کارت',
         'chart' => 'نمودار',
         'list' => 'لیست',
+        'action' => 'دکمه‌های میان‌بر',
     ];
 
     public static function all(): array
     {
         return [
             'calendar' => ['title' => 'تقویم شمسی (ایونت، تسک، یادآوری و قرارداد)', 'type' => 'calendar', 'w' => 12, 'branch' => false],
+
+            'action_add_customer' => ['title' => 'دکمه‌ی افزودن مشتری', 'type' => 'action', 'w' => 3, 'branch' => false],
 
             'card_calls' => ['title' => 'تماس‌های ورودی و بی‌پاسخ ماه', 'type' => 'card', 'w' => 3, 'branch' => true],
             'card_sales' => ['title' => 'فروش کل ماه (سیستم فروش)', 'type' => 'card', 'w' => 3, 'branch' => true],

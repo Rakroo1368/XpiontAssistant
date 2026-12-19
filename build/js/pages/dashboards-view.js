@@ -59,6 +59,24 @@
         target.appendChild(box);
     }
 
+    /* ---------------------------------------------------------------- دکمه‌های میان‌بر */
+    function renderAction(target, data) {
+        target.textContent = '';
+        if (!data.buttons || !data.buttons.length) return note(target, data.note || 'دکمه‌ای در دسترس نیست.', 'fa-lock');
+        var box = el('div', 'dash-actions');
+        data.buttons.forEach(function (button) {
+            var link = el('a', 'btn btn-' + (button.tone || 'primary') + ' btn-lg w-100');
+            link.href = button.url;
+            if (button.icon) {
+                link.appendChild(el('i', 'fa ' + button.icon));
+                link.appendChild(document.createTextNode(' '));
+            }
+            link.appendChild(document.createTextNode(button.label));
+            box.appendChild(link);
+        });
+        target.appendChild(box);
+    }
+
     /* ---------------------------------------------------------------- نمودار */
     function renderChart(target, data) {
         target.textContent = '';
@@ -192,7 +210,7 @@
         target.appendChild(grid);
     }
 
-    var RENDERERS = {card: renderCard, chart: renderChart, list: renderList, calendar: renderCalendar, error: function (target, data) {
+    var RENDERERS = {action: renderAction, card: renderCard, chart: renderChart, list: renderList, calendar: renderCalendar, error: function (target, data) {
         note(target, data.message || 'خطا در دریافت داده.', 'fa-exclamation-triangle');
     }};
 

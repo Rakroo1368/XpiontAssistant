@@ -744,6 +744,8 @@ class CustomersController
 
         $data = $this->getCustomerFormData();
 
+        $this->validateVisitLookups($data);
+
 
         $existingCustomer = fetch_one(
             "SELECT id FROM customers_tb WHERE customer_phone_number=?",
@@ -786,11 +788,13 @@ class CustomersController
             nationalCode,
             customer_address,
             customer_official_position,
+            visit_reason_id,
+            visit_result_id,
             customer_branch_id,
             created_by
         )
 
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ",
 
             [
@@ -805,6 +809,8 @@ class CustomersController
                 $data['nationalCode'],
                 $data['customer_address'],
                 $data['customer_official_position'],
+                $data['visit_reason_id'] ?: null,
+                $data['visit_result_id'] ?: null,
                 current_user()['user_branch_id'],
                 current_user()['id']
             ],
@@ -835,7 +841,8 @@ class CustomersController
 
         $response = [
             'success' => true,
-            'message' => 'مشتری جدید ثبت شد.'
+            'message' => 'مشتری جدید ثبت شد.',
+            'customer_id' => (int)$customerId
         ];
 
 
@@ -862,6 +869,8 @@ class CustomersController
     {
 
         $data = $this->getCustomerFormData();
+
+        $this->validateVisitLookups($data);
 
 
 
@@ -890,7 +899,16 @@ class CustomersController
         $logData =
             $this->customerLogData($data);
 
-
+        // اطلاعات مشتری تغییری نکرده (مثلاً فقط سفارش جدید ثبت می‌شود): بدون UPDATE و بدون لاگ ویرایش
+        if (!$this->customerHasChanges($existingCustomer, $data)) {
+            $response = [
+                'success' => true,
+                'message' => 'اطلاعات مشتری تغییری نکرده است.',
+                'customer_id' => (int)$customerId,
+            ];
+            $this->createCustomerOrder($customerId, $data, $response);
+            json_response($response);
+        }
 
         $result = execute_query(
 
@@ -905,7 +923,9 @@ class CustomersController
             nationalCode=?,
             customer_description=?,
             customer_address=?,
-            customer_official_position=?
+            customer_official_position=?,
+            visit_reason_id=?,
+            visit_result_id=?
 
         WHERE customer_phone_number=?
         ",
@@ -921,6 +941,8 @@ class CustomersController
                 $data['customer_description'],
                 $data['customer_address'],
                 $data['customer_official_position'],
+                $data['visit_reason_id'] ?: null,
+                $data['visit_result_id'] ?: null,
                 $data['customer_phone_number']
             ]
         );
@@ -947,7 +969,8 @@ class CustomersController
 
         $response = [
             'success' => true,
-            'message' => 'اطلاعات مشتری بروزرسانی شد.'
+            'message' => 'اطلاعات مشتری بروزرسانی شد.',
+            'customer_id' => (int)$customerId
         ];
 
 
@@ -1562,6 +1585,12 @@ UNION ALL
             'customer_official_position' =>
             $this->postString('customer_official_position'),
 
+            'visit_reason_id' =>
+            $this->postInt('visit_reason_id'),
+
+            'visit_result_id' =>
+            $this->postInt('visit_result_id'),
+
             'category_id' =>
             $this->postInt('categoryId'),
 
@@ -1713,10 +1742,55 @@ UNION ALL
             $data['customer_address'],
 
             'customer_official_position' =>
-            $data['customer_official_position']
+            $data['customer_official_position'],
+
+            'visit_reason_id' =>
+            $data['visit_reason_id'],
+
+            'visit_result_id' =>
+            $data['visit_result_id']
         ];
     }
-    private function createCustomerOrder(
+
+    /** دلیل/نتیجه مراجعه باید در جدول‌های پایه وجود داشته باشد (۰ = انتخاب‌نشده). */
+    private function validateVisitLookups(array $data): void
+    {
+        $checks = [
+            'visit_reason_id' => ['visit_reasons', 'دلیل مراجعه'],
+            'visit_result_id' => ['visit_results', 'نتیجه مراجعه'],
+        ];
+
+        foreach ($checks as $field => [$table, $label]) {
+            $id = (int)($data[$field] ?? 0);
+            if ($id > 0 && !fetch_one("SELECT id FROM {$table} WHERE id = ? LIMIT 1", [$id])) {
+                json_response([
+                    'success' => false,
+                    'message' => $label . ' نامعتبر است.',
+                    'errors' => [$field => [$label . ' نامعتبر است.']],
+                ], 422);
+            }
+        }
+    }
+
+    /** آیا اطلاعات ارسالی با اطلاعات ذخیره‌شده‌ی مشتری تفاوت دارد؟ */
+    private function customerHasChanges(array $existing, array $data): bool
+    {
+        $stringFields = ['customer_name', 'gender', 'age_group', 'nationalCode', 'customer_description', 'customer_address', 'customer_official_position'];
+        foreach ($stringFields as $field) {
+            if (trim((string)($existing[$field] ?? '')) !== trim((string)($data[$field] ?? ''))) {
+                return true;
+            }
+        }
+
+        foreach (['organization_id', 'information_source_id', 'visit_reason_id', 'visit_result_id'] as $field) {
+            if ((int)($existing[$field] ?? 0) !== (int)($data[$field] ?? 0)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+private function createCustomerOrder(
         int $customerId,
         array $data,
         array &$response
@@ -1758,6 +1832,7 @@ UNION ALL
 
             $response['order_message'] =
                 'سفارش جدید با موفقیت ثبت شد.';
+            $response['order_created'] = true;
         } else {
 
 

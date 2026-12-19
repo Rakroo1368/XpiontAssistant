@@ -22,6 +22,8 @@ const UI = {
         address: document.getElementById('customer_address'),
         description: document.getElementById('customer_description'),
         officialPosition: document.getElementById('customer_official_position'),
+        visitReason: document.getElementById('visitReason'),
+        visitResult: document.getElementById('visitResult'),
         orderCustomer: document.getElementById('order-customer'),
 
     },
@@ -148,7 +150,7 @@ prepareProductIdsBeforeSubmit();
                 .getInstance(UI.modals.order)
                 ?.hide();
 
-            openCustomerModal();
+            openCustomerModal(isEditingCustomer ? "edit" : "add");
         }
 
     });
@@ -234,11 +236,26 @@ if (UI.forms.customer) {
             );
 
             console.log('نتیجه:', result);
+
+            // بعد از ثبت مشتری (یا ثبت سفارش برای مشتری موجود) مودال پیامک برای همان مشتری باز می‌شود
+            const offerSms = result.success === true
+                && Number(result.customer_id) > 0
+                && (operation === 'add_customer' || result.order_created === true)
+                && typeof openSmsModalForCustomer === 'function'
+                && !!document.getElementById('openSmsModalBtn');
+
+            if (offerSms) {
+                await handleAjaxResult(result, null, false);
+                closeCustomerModal();
+                UI.modals.customer.addEventListener('hidden.bs.modal', () => {
+                    openSmsModalForCustomer(Number(result.customer_id), () => location.reload());
+                }, {once: true});
+                return;
+            }
+
             handleAjaxResult(result);
 
             if (!result.success) {
-
-
                 return;
             }
 
@@ -720,6 +737,9 @@ function setCustomerFormState(editMode, customer = null) {
             UI.customer.officialPosition.value =
                 customer.customer_official_position ?? '';
 
+            if (UI.customer.visitReason) UI.customer.visitReason.value = customer.visit_reason_id ?? '';
+            if (UI.customer.visitResult) UI.customer.visitResult.value = customer.visit_result_id ?? '';
+
             setOrganizationField(
                 customer.organization_id,
                 customer.organization_name
@@ -753,6 +773,8 @@ function setCustomerFormState(editMode, customer = null) {
         UI.customer.address.value = '';
         UI.customer.description.value = '';
         UI.customer.officialPosition.value = '';
+        if (UI.customer.visitReason) UI.customer.visitReason.value = '';
+        if (UI.customer.visitResult) UI.customer.visitResult.value = '';
 
         UI.customer.genderRadios.forEach(r => r.checked = false);
         UI.customer.ageGroupRadios.forEach(r => r.checked = false);
@@ -1711,7 +1733,7 @@ function closeOrderModal(mode = "cancel") {
     }
 
     if (orderFormMode === "addByCustomerModal") {
-        openCustomerModal();
+        openCustomerModal(isEditingCustomer ? "edit" : "add");
     }
 
     bootstrap.Modal
@@ -2546,6 +2568,16 @@ if (window.permissions.exportCustomers) {
 }
 
 // مربوط به دریافت الگوها و  ارسال پیامک
+
+document.addEventListener('DOMContentLoaded', () => {
+    const openAddCustomer = new URLSearchParams(window.location.search).get('add') === '1';
+    if (openAddCustomer && UI.modals.customer && document.getElementById('btnAddCustomer')) {
+        openCustomerModal('add');
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('add');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     initSmsSender({

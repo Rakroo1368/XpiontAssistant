@@ -61,6 +61,9 @@ ORDER BY organization_name
            متغیرهای View
         ====================== */
 
+        $visitReasonsRows = fetch_all("SELECT * FROM visit_reasons ORDER BY sort_order, id");
+        $visitResultsRows = fetch_all("SELECT * FROM visit_results ORDER BY sort_order, id");
+
         $NAV = "مدیریت اطلاعات  پایه";
         include BASE_PATH . '/app/views/users/MasterDataManagement.php';
     }
@@ -127,6 +130,26 @@ Organizations
 
         'order_statuses_delete' => [
             'method' => 'deleteOrderStatus',
+            'permission' => 'data_managment',
+        ],
+
+        /*
+    ==========================================
+    Visit reasons / results (دلیل و نتیجه مراجعه)
+    ==========================================
+    */
+        'visit_lookup_store' => [
+            'method' => 'storeVisitLookup',
+            'permission' => 'data_managment',
+        ],
+
+        'visit_lookup_update' => [
+            'method' => 'updateVisitLookup',
+            'permission' => 'data_managment',
+        ],
+
+        'visit_lookup_delete' => [
+            'method' => 'deleteVisitLookup',
             'permission' => 'data_managment',
         ],
 
@@ -1629,5 +1652,111 @@ VALUES(?,?)
                 'message' => 'نشست شما منقضی شده است. لطفاً صفحه را دوباره بارگذاری کنید.'
             ], 419);
         }
+    }
+
+    private const VISIT_LOOKUPS = [
+        'reason' => ['table' => 'visit_reasons', 'column' => 'reason_name', 'fk' => 'visit_reason_id', 'label' => 'دلیل مراجعه'],
+        'result' => ['table' => 'visit_results', 'column' => 'result_name', 'fk' => 'visit_result_id', 'label' => 'نتیجه مراجعه'],
+    ];
+
+    private function visitLookup(): array
+    {
+        $key = $this->postString('lookup', true);
+        if (!isset(self::VISIT_LOOKUPS[$key])) {
+            json_response(['success' => false, 'message' => 'نوع فهرست نامعتبر است.'], 422);
+        }
+        return self::VISIT_LOOKUPS[$key];
+    }
+
+    private function visitLookupName(): string
+    {
+        $name = trim($this->postString('name', true));
+        if ($name === '' || mb_strlen($name) > 150) {
+            json_response(['success' => false, 'message' => 'عنوان الزامی است (حداکثر ۱۵۰ کاراکتر).'], 422);
+        }
+        return $name;
+    }
+
+    private function storeVisitLookup(): void
+    {
+        $lookup = $this->visitLookup();
+        $name = $this->visitLookupName();
+        $isActive = $this->postStatus('is_active');
+        $sortOrder = $this->postInt('sort_order') ?: 100;
+
+        if (fetch_one("SELECT id FROM {$lookup['table']} WHERE {$lookup['column']} = ? LIMIT 1", [$name])) {
+            json_response(['success' => false, 'message' => $lookup['label'] . ' با این عنوان قبلاً ثبت شده است.'], 409);
+        }
+
+        $result = execute_query(
+            "INSERT INTO {$lookup['table']} ({$lookup['column']}, is_active, sort_order) VALUES (?, ?, ?)",
+            [$name, $isActive, $sortOrder],
+            true
+        );
+        if (!$result || empty($result['success'])) {
+            json_response(['success' => false, 'message' => 'خطا در ثبت ' . $lookup['label'] . '.'], 500);
+        }
+
+        LogService::create($lookup['table'], (int)$result['last_id'], 'ایجاد ' . $lookup['label'], [
+            'name' => $name, 'is_active' => $isActive, 'sort_order' => $sortOrder,
+        ]);
+        json_response(['success' => true, 'message' => $lookup['label'] . ' ثبت شد.']);
+    }
+
+    private function updateVisitLookup(): void
+    {
+        $lookup = $this->visitLookup();
+        $id = $this->postInt('id');
+        $name = $this->visitLookupName();
+        $isActive = $this->postStatus('is_active');
+        $sortOrder = $this->postInt('sort_order') ?: 100;
+
+        $old = fetch_one("SELECT * FROM {$lookup['table']} WHERE id = ? LIMIT 1", [$id]);
+        if (!$old) {
+            json_response(['success' => false, 'message' => 'مورد موردنظر یافت نشد.'], 404);
+        }
+        if (fetch_one("SELECT id FROM {$lookup['table']} WHERE {$lookup['column']} = ? AND id <> ? LIMIT 1", [$name, $id])) {
+            json_response(['success' => false, 'message' => $lookup['label'] . ' با این عنوان قبلاً ثبت شده است.'], 409);
+        }
+
+        $result = execute_query(
+            "UPDATE {$lookup['table']} SET {$lookup['column']} = ?, is_active = ?, sort_order = ? WHERE id = ?",
+            [$name, $isActive, $sortOrder, $id]
+        );
+        if (!$result) {
+            json_response(['success' => false, 'message' => 'خطا در ویرایش ' . $lookup['label'] . '.'], 500);
+        }
+
+        LogService::update($lookup['table'], $id, 'ویرایش ' . $lookup['label'], $old, [
+            $lookup['column'] => $name, 'is_active' => $isActive, 'sort_order' => $sortOrder,
+        ]);
+        json_response(['success' => true, 'message' => $lookup['label'] . ' ویرایش شد.']);
+    }
+
+    private function deleteVisitLookup(): void
+    {
+        $lookup = $this->visitLookup();
+        $id = $this->postInt('id');
+
+        $old = fetch_one("SELECT * FROM {$lookup['table']} WHERE id = ? LIMIT 1", [$id]);
+        if (!$old) {
+            json_response(['success' => false, 'message' => 'مورد موردنظر یافت نشد.'], 404);
+        }
+
+        $used = fetch_one("SELECT COUNT(*) AS n FROM customers_tb WHERE {$lookup['fk']} = ?", [$id]);
+        if ((int)($used['n'] ?? 0) > 0) {
+            json_response([
+                'success' => false,
+                'message' => 'این مورد برای ' . (int)$used['n'] . ' مشتری ثبت شده است؛ به‌جای حذف، آن را غیرفعال کنید.',
+            ], 409);
+        }
+
+        $result = execute_query("DELETE FROM {$lookup['table']} WHERE id = ?", [$id]);
+        if (!$result) {
+            json_response(['success' => false, 'message' => 'خطا در حذف ' . $lookup['label'] . '.'], 500);
+        }
+
+        LogService::delete($lookup['table'], $id, 'حذف ' . $lookup['label'], $old);
+        json_response(['success' => true, 'message' => $lookup['label'] . ' حذف شد.']);
     }
 }
