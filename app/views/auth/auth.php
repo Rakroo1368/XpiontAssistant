@@ -7,16 +7,7 @@ if (!defined('APP_INIT')) {
 function require_login()
 {
     if (!isset($_SESSION['user_id'])) {
-        http_response_code(403);
-
-        // اگر فایل ویو برای خطا دارید نمایش دهید، در غیر این صورت یک پیام ساده
-        echo "<div style='direction:rtl; font-family:tahoma; text-align:center; padding:50px;'>";
-        echo "<h2>خطای دسترسی!</h2>";
-        echo "<p>شما اجازه مشاهده این بخش را ندارید.</p>";
-        echo "<a href='/login'>بازگشت به ورود</a>";
-        echo "</div>";
-        exit;
-        exit;
+        render_error_page(401);
     }
 }
 
@@ -244,15 +235,6 @@ function can($permission_slugs): bool
 function abort_if_cannot(string|array $permissions): void
 {
     if (!can($permissions)) {
-        // تنظیم کد وضعیت ۴۰۳ (Forbidden)
-        http_response_code(403);
-
-        // اگر فایل ویو برای خطا دارید نمایش دهید، در غیر این صورت یک پیام ساده
-        echo "<div style='direction:rtl; font-family:tahoma; text-align:center; padding:50px;'>";
-        echo "<h2>خطای دسترسی!</h2>";
-        echo "<p>شما اجازه مشاهده این بخش را ندارید.</p>";
-        echo "<a href='/dashboard'>بازگشت به داشبورد</a>";
-        echo "</div>";
-        exit;
+        render_error_page(403, null);
     }
 }

@@ -124,6 +124,8 @@
         if (data.pending) return note(target, data.note, 'fa-plug');
         if (!data.rows.length) return note(target, 'موردی برای نمایش وجود ندارد.', 'fa-inbox');
 
+        if (data.meta) target.appendChild(el('div', 'dash-list-meta', data.meta));
+
         var scroller = el('div', 'dash-table-wrap');
         var table = el('table', 'table table-sm table-hover align-middle mb-0 dash-table');
         var head = el('tr');

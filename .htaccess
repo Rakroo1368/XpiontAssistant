@@ -1,3 +1,10 @@
+# صفحه‌های خطای اختصاصی (PHP: /errors/{کد}؛ فایل ثابت برای وقتی خود PHP اجرا نمی‌شود)
+ErrorDocument 403 /errors/403
+ErrorDocument 404 /errors/404
+ErrorDocument 500 /errors/server-error.html
+ErrorDocument 502 /errors/server-error.html
+ErrorDocument 503 /errors/server-error.html
+
 RewriteEngine On
 
 

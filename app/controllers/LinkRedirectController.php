@@ -993,9 +993,7 @@ class LinkRedirectController
         string $message = 'لینک مورد نظر یافت نشد.'
     ): never {
 
-        http_response_code(404);
-
-        echo $message;
+        render_error_page(404, $message);
 
         exit;
     }

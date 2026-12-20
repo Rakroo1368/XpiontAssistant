@@ -5,6 +5,9 @@
 date_default_timezone_set('Asia/Tehran');
 
 define('APP_INIT', true);
+// صفحه‌ی خطا قبل از هر چیز ثبت می‌شود تا قطع دیتابیس یا خطای تنظیمات هم صفحه‌ی ۵۰۰ تمیز نشان دهد
+require_once __DIR__ . '/helpers/errors.php';
+register_error_handlers();
 require_once __DIR__ . '/../config/config.php';
 require_once BASE_PATH . '/app/helpers/functions.php';
 require_once BASE_PATH . '/app/helpers/jdf.php';

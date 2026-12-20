@@ -29,6 +29,7 @@ $query = static fn(array $extra): string => '/dashboard?' . http_build_query(arr
     .dash-actions { display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 64px }
     .dash-chart { position: relative; height: 280px }
     .dash-note { color: #6b7280; font-size: 13px; padding: 24px 8px; text-align: center }
+    .dash-list-meta { font-size: 12px; color: #4b5563; background: #f3f4f6; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px }
     .dash-table-wrap { max-height: 360px; overflow: auto }
     .dash-table th { position: sticky; top: 0; background: #f9fafb; font-size: 12px; white-space: nowrap }
     .dash-table td { font-size: 13px }

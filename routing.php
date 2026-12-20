@@ -244,6 +244,19 @@ switch ($uri) {
         break;
 
 
+    case 'errors/400':
+    case 'errors/401':
+    case 'errors/403':
+    case 'errors/404':
+    case 'errors/405':
+    case 'errors/419':
+    case 'errors/429':
+    case 'errors/500':
+    case 'errors/502':
+    case 'errors/503':
+        // نمایش مستقیم صفحه‌ی خطا (برای ErrorDocument سرور و پیش‌نمایش طراحی)
+        render_error_page((int)substr($uri, 7));
+        break;
     case 'dashboards':
     case 'dashboards/data':
     case 'dashboards/manage':
@@ -459,7 +472,7 @@ switch ($uri) {
         break;
     default:
         http_response_code(404);
-        echo '404 - صفحه پیدا نشد';
+        render_error_page(404);
         break;
 }
 
