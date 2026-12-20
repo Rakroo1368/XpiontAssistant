@@ -195,27 +195,43 @@ final class DashboardService
     /* ------------------------------------------------------------------ کارت‌ها */
 
     /**
-     * همه‌ی اعداد از جدول call_journeys می‌آیند (ژورنی = تماس‌های یک شماره در یک بازه‌ی ۷۲ ساعته):
-     * تماس ورودی/پاسخ‌داده/بی‌پاسخ = جمع شمارنده‌های incoming/answered/unanswered (تعداد تماس)،
-     * «بدون پیگیری» = تعداد ژورنی‌هایی که آخرین رکوردشان تماس بی‌پاسخ است (تعداد شماره).
+     * منبع همه‌ی اعداد: جدول‌های call_journeys و call_journey_items (هر ژورنی = تماس‌های یک شماره با یک شعبه
+     * تا وقتی بین دو تماس بیش از ۷۲ ساعت فاصله نیفتاده؛ هر آیتم = یک تماس). شمارش «تک‌تک تماس‌ها» بر اساس
+     * زمان واقعی هر تماس است، نه زمان شروع ژورنی.
      */
     private function widget_card_calls(array $c): array
     {
         $ids = $this->ph($c['branch_ids']);
         $r = $this->one(
-            "SELECT COALESCE(SUM(incoming_count),0) AS inc, COALESCE(SUM(answered_count),0) AS ans,
-                    COALESCE(SUM(unanswered_count),0) AS missed,
-                    COALESCE(SUM(" . self::JOURNEY_LAST_MISSED_SQL . "),0) AS pending
-             FROM call_journeys cj
-             WHERE cj.journey_type = 'INBOUND' AND cj.branch_id IN ({$ids})
-               AND cj.started_at >= ? AND cj.started_at < ?",
+            "SELECT COALESCE(SUM(i.relation_type IN ('ANSWERED_INBOUND','UNANSWERED_INBOUND')),0) AS inc,
+                    COALESCE(SUM(i.relation_type = 'ANSWERED_INBOUND'),0) AS ans,
+                    COALESCE(SUM(i.relation_type = 'UNANSWERED_INBOUND'),0) AS missed,
+                    COALESCE(SUM(i.relation_type = 'OUTBOUND'),0) AS outbound
+             FROM call_journey_items i
+             INNER JOIN call_journeys cj ON cj.id = i.journey_id
+             INNER JOIN central_calls cc ON cc.id = i.central_call_id
+             WHERE cj.branch_id IN ({$ids}) AND cc.calldate >= ? AND cc.calldate < ?",
             [...$c['branch_ids'], $c['start'], $c['end']]
         );
-        return ['kind' => 'card', 'value' => (int)$r['inc'], 'caption' => 'تماس ورودی در ماه', 'tone' => 'primary', 'parts' => [
-            ['label' => 'تماس پاسخ‌داده‌شده', 'value' => (int)$r['ans'], 'tone' => 'success'],
-            ['label' => 'تماس بی‌پاسخ', 'value' => (int)$r['missed'], 'tone' => 'danger'],
-            ['label' => 'شماره‌ی بدون پیگیری', 'value' => (int)$r['pending'], 'tone' => 'warning'],
-        ]];
+        $pending = $this->one(
+            "SELECT COUNT(DISTINCT cj.id) AS n
+             FROM call_journeys cj
+             INNER JOIN call_journey_items i ON i.journey_id = cj.id AND i.relation_type = 'UNANSWERED_INBOUND'
+             INNER JOIN central_calls cc ON cc.id = i.central_call_id
+             WHERE cj.branch_id IN ({$ids}) AND cc.calldate >= ? AND cc.calldate < ?
+               AND " . self::JOURNEY_LAST_MISSED_SQL,
+            [...$c['branch_ids'], $c['start'], $c['end']]
+        );
+        return [
+            'kind' => 'card', 'value' => (int)$r['inc'], 'caption' => 'تماس ورودی در ماه', 'tone' => 'primary',
+            'hint' => 'تعداد تک‌تک تماس‌های ورودی به شعبه در این ماه؛ مثلاً ۱۰ بار تماس یک مشتری در یک روز ۱۰ تماس حساب می‌شود.',
+            'parts' => [
+                ['label' => 'پاسخ داده‌شده', 'value' => (int)$r['ans'], 'tone' => 'success', 'hint' => 'تماس‌های ورودی که شعبه پاسخ داده است (تماس خروجی شعبه جزو این عدد نیست).'],
+                ['label' => 'بی‌پاسخ', 'value' => (int)$r['missed'], 'tone' => 'danger', 'hint' => 'تماس‌های ورودی که پاسخ داده نشد؛ حتی اگر بعداً با مشتری تماس گرفته شده باشد.'],
+                ['label' => 'شماره بدون پیگیری', 'value' => (int)$pending['n'], 'tone' => 'warning', 'hint' => 'تعداد مشتری‌ها (ژورنی‌ها) که آخرین رکوردشان تماس ورودی بی‌پاسخ است؛ یعنی بعد از آن نه پاسخی بوده و نه تماس خروجی از شعبه.'],
+                ['label' => 'تماس خروجی شعبه', 'value' => (int)$r['outbound'], 'tone' => 'muted', 'hint' => 'تماس‌هایی که شعبه با مشتری گرفته است (پیگیری یا تماس اولیه).'],
+            ],
+        ];
     }
 
     private function widget_card_sales(array $c): array
@@ -294,10 +310,15 @@ final class DashboardService
     private function widget_chart_inbound_calls(array $c): array
     {
         $rows = $this->all(
-            "SELECT DATE(started_at) AS d, COALESCE(SUM(answered_count),0) AS ans, COALESCE(SUM(unanswered_count),0) AS missed
-             FROM call_journeys
-             WHERE journey_type = 'INBOUND' AND branch_id IN ({$this->ph($c['branch_ids'])})
-               AND started_at >= ? AND started_at < ? GROUP BY d",
+            "SELECT DATE(cc.calldate) AS d,
+                    COALESCE(SUM(i.relation_type = 'ANSWERED_INBOUND'),0) AS ans,
+                    COALESCE(SUM(i.relation_type = 'UNANSWERED_INBOUND'),0) AS missed
+             FROM call_journey_items i
+             INNER JOIN call_journeys cj ON cj.id = i.journey_id
+             INNER JOIN central_calls cc ON cc.id = i.central_call_id
+             WHERE cj.branch_id IN ({$this->ph($c['branch_ids'])}) AND cc.calldate >= ? AND cc.calldate < ?
+               AND i.relation_type IN ('ANSWERED_INBOUND','UNANSWERED_INBOUND')
+             GROUP BY d",
             [...$c['branch_ids'], $c['start'], $c['end']]
         );
         return $this->chart('bar', $c, [
@@ -413,41 +434,43 @@ final class DashboardService
     }
 
     /**
-     * هر ردیف یک ژورنی (یک شماره) از call_journeys است که حداقل یک تماس بی‌پاسخ داشته؛
-     * ستون «تماس بی‌پاسخ» = unanswered_count همان ژورنی (تعداد تماس، نه تعداد ردیف).
+     * هر ردیف یک ژورنی (یک شماره) است که در این ماه حداقل یک تماس ورودی بی‌پاسخ داشته؛
+     * ستون «تماس بی‌پاسخ» = تعداد همان تماس‌های بی‌پاسخ در ماه (نه تعداد ردیف).
      */
     private function widget_list_missed_calls(array $c): array
     {
         $ids = $this->ph($c['branch_ids']);
-        $where = "cj.journey_type = 'INBOUND' AND cj.unanswered_count > 0 AND cj.branch_id IN ({$ids})
-                  AND cj.started_at >= ? AND cj.started_at < ?";
+        $from = "FROM call_journey_items i
+                 INNER JOIN call_journeys cj ON cj.id = i.journey_id
+                 INNER JOIN central_calls cc ON cc.id = i.central_call_id
+                 INNER JOIN branches b ON b.id = cj.branch_id
+                 WHERE i.relation_type = 'UNANSWERED_INBOUND' AND cj.branch_id IN ({$ids})
+                   AND cc.calldate >= ? AND cc.calldate < ?";
         $params = [...$c['branch_ids'], $c['start'], $c['end']];
 
-        $total = $this->one(
-            "SELECT COUNT(*) AS journeys, COALESCE(SUM(cj.unanswered_count),0) AS calls,
-                    COALESCE(SUM(" . self::JOURNEY_LAST_MISSED_SQL . "),0) AS unresolved
-             FROM call_journeys cj WHERE {$where}",
+        $rows = $this->all(
+            "SELECT cj.id, cj.customer_number, b.branch_name, MIN(cc.calldate) AS first_missed, MAX(cc.calldate) AS last_missed_at,
+                    COUNT(*) AS missed_calls, cj.status, (cj.expires_at IS NOT NULL AND cj.expires_at <= NOW()) AS is_expired,
+                    " . self::JOURNEY_LAST_MISSED_SQL . " AS last_missed
+             {$from}
+             GROUP BY cj.id, cj.customer_number, b.branch_name, cj.status, cj.expires_at
+             ORDER BY last_missed DESC, last_missed_at DESC",
             $params
         );
 
-        $rows = $this->all(
-            "SELECT cj.customer_number, b.branch_name, cj.started_at, cj.last_activity_at, cj.unanswered_count,
-                    cj.status, (cj.expires_at IS NOT NULL AND cj.expires_at <= NOW()) AS is_expired,
-                    " . self::JOURNEY_LAST_MISSED_SQL . " AS last_missed
-             FROM call_journeys cj INNER JOIN branches b ON b.id = cj.branch_id
-             WHERE {$where}
-             ORDER BY last_missed DESC, cj.started_at DESC LIMIT 50",
-            $params
-        );
+        $journeys = count($rows);
+        $calls = array_sum(array_map(static fn(array $r): int => (int)$r['missed_calls'], $rows));
+        $unresolved = count(array_filter($rows, static fn(array $r): bool => (int)$r['last_missed'] === 1));
+        $shown = array_slice($rows, 0, 50);
 
         return [
             'kind' => 'list',
             'meta' => sprintf(
                 '%s شماره با تماس بی‌پاسخ · %s تماس بی‌پاسخ · %s شماره بدون پیگیری%s',
-                number_format((int)$total['journeys']), number_format((int)$total['calls']), number_format((int)$total['unresolved']),
-                (int)$total['journeys'] > count($rows) ? ' · ۵۰ مورد اول نمایش داده می‌شود' : ''
+                number_format($journeys), number_format($calls), number_format($unresolved),
+                $journeys > count($shown) ? ' · ۵۰ مورد اول نمایش داده می‌شود' : ''
             ),
-            'columns' => ['شماره', 'شعبه', 'اولین تماس', 'آخرین فعالیت', 'تماس بی‌پاسخ', 'وضعیت'],
+            'columns' => ['شماره', 'شعبه', 'اولین بی‌پاسخ', 'آخرین بی‌پاسخ', 'تماس بی‌پاسخ', 'وضعیت'],
             'align' => ['ltr', '', '', '', 'num', ''],
             'rows' => array_map(function (array $r): array {
                 if (!(int)$r['last_missed']) {
@@ -457,8 +480,8 @@ final class DashboardService
                 } else {
                     $state = 'بدون پیگیری (منقضی)';
                 }
-                return [$r['customer_number'], $r['branch_name'], $this->fa($r['started_at']), $this->fa($r['last_activity_at']), (int)$r['unanswered_count'], $state];
-            }, $rows),
+                return [$r['customer_number'], $r['branch_name'], $this->fa($r['first_missed']), $this->fa($r['last_missed_at']), (int)$r['missed_calls'], $state];
+            }, $shown),
         ];
     }
 
@@ -509,8 +532,10 @@ final class DashboardService
                 (SELECT COUNT(*) FROM customers_tb cu WHERE cu.customer_branch_id = b.id AND cu.deleted_at IS NULL AND cu.created_at >= ? AND cu.created_at < ?) AS customers,
                 (SELECT COUNT(*) FROM orders_tb o LEFT JOIN customers_tb cu2 ON cu2.id = o.customer_id
                    WHERE COALESCE(o.created_branch_id, cu2.customer_branch_id) = b.id AND o.deleted_at IS NULL AND o.created_at >= ? AND o.created_at < ?) AS orders,
-                (SELECT COALESCE(SUM(j.incoming_count),0) FROM call_journeys j WHERE j.branch_id = b.id AND j.journey_type = 'INBOUND' AND j.started_at >= ? AND j.started_at < ?) AS inbound,
-                (SELECT COALESCE(SUM(j2.unanswered_count),0) FROM call_journeys j2 WHERE j2.branch_id = b.id AND j2.journey_type = 'INBOUND' AND j2.started_at >= ? AND j2.started_at < ?) AS missed
+                (SELECT COUNT(*) FROM call_journey_items i1 INNER JOIN call_journeys j ON j.id = i1.journey_id INNER JOIN central_calls c1 ON c1.id = i1.central_call_id
+                   WHERE j.branch_id = b.id AND i1.relation_type IN ('ANSWERED_INBOUND','UNANSWERED_INBOUND') AND c1.calldate >= ? AND c1.calldate < ?) AS inbound,
+                (SELECT COUNT(*) FROM call_journey_items i2 INNER JOIN call_journeys j2 ON j2.id = i2.journey_id INNER JOIN central_calls c2 ON c2.id = i2.central_call_id
+                   WHERE j2.branch_id = b.id AND i2.relation_type = 'UNANSWERED_INBOUND' AND c2.calldate >= ? AND c2.calldate < ?) AS missed
              FROM branches b WHERE b.id IN ({$this->ph($ids)}) ORDER BY customers DESC, b.branch_name",
             [$c['start'], $c['end'], $c['start'], $c['end'], $c['start'], $c['end'], $c['start'], $c['end'], ...$ids]
         );

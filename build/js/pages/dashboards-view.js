@@ -39,7 +39,9 @@
     function renderCard(target, data) {
         target.textContent = '';
         var box = el('div', 'dash-stat dash-' + (data.tone || 'muted'));
-        box.appendChild(el('div', 'dash-stat-caption', data.caption || ''));
+        var caption = el('div', 'dash-stat-caption', data.caption || '');
+        if (data.hint) { caption.title = data.hint; caption.appendChild(el('i', 'fa fa-info-circle dash-hint')); }
+        box.appendChild(caption);
         if (data.pending) {
             box.appendChild(el('div', 'dash-stat-value dash-stat-empty', '—'));
             box.appendChild(el('div', 'dash-stat-note', data.note || ''));
@@ -50,6 +52,7 @@
             var parts = el('div', 'dash-stat-parts');
             (data.parts || []).forEach(function (part) {
                 var chip = el('span', 'dash-chip dash-chip-' + (part.tone || 'muted'));
+                if (part.hint) chip.title = part.hint;
                 chip.appendChild(document.createTextNode(part.label + ': '));
                 chip.appendChild(el('b', '', num(part.value)));
                 parts.appendChild(chip);

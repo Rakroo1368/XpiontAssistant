@@ -15,6 +15,7 @@ $query = static fn(array $extra): string => '/dashboard?' . http_build_query(arr
 <style>
     .dash-stat { padding: 4px 2px }
     .dash-stat-caption { color: #6b7280; font-size: 13px; margin-bottom: 4px }
+    .dash-hint { margin-right: 5px; color: #9ca3af; cursor: help }
     .dash-stat-value { font-size: 30px; font-weight: 700; line-height: 1.2 }
     .dash-stat-unit { font-size: 13px; font-weight: 400; color: #6b7280 }
     .dash-stat-empty { color: #9ca3af }
