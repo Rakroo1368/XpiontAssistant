@@ -338,8 +338,8 @@ LIMIT 1
     //     LEFT JOIN customers_tb
     //         ON customers_tb.id = orders_tb.customer_id
 
-    //     LEFT JOIN organizations
-    //         ON customers_tb.organization_id = organizations.id
+    //     LEFT JOIN contracts
+    //         ON customers_tb.contract_id = contracts.id
 
     //     LEFT JOIN products
     //         ON products.id = orders_tb.product_id
@@ -2193,8 +2193,8 @@ LIMIT ? OFFSET ?
     // LEFT JOIN customers_tb
     //     ON customers_tb.id = orders_tb.customer_id
 
-    // LEFT JOIN organizations
-    //     ON customers_tb.organization_id = organizations.id
+    // LEFT JOIN contracts
+    //     ON customers_tb.contract_id = contracts.id
 
     // LEFT JOIN products
     //     ON products.id = orders_tb.product_id
@@ -2711,8 +2711,8 @@ LIMIT ? OFFSET ?
     //         LEFT JOIN customers_tb
     //             ON customers_tb.id = orders_tb.customer_id
 
-    //         LEFT JOIN organizations
-    //             ON customers_tb.organization_id = organizations.id
+    //         LEFT JOIN contracts
+    //             ON customers_tb.contract_id = contracts.id
 
     //         LEFT JOIN products
     //             ON products.id = orders_tb.product_id
