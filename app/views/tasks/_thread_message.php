@@ -43,11 +43,14 @@
                                 <input type="hidden" name="response_id" value="<?= (int)$response['id'] ?>">
                                 <div class="row g-2 mb-2">
                                     <div class="col-md-4">
-                                        <label class="form-label small mb-1" for="responseEventUnit<?= (int)$response['id'] ?>">واحد</label>
-                                        <select class="form-select form-select-sm" id="responseEventUnit<?= (int)$response['id'] ?>" name="unit_id">
-                                            <option value="">انتخاب واحد</option>
-                                            <?php foreach (($eventLocationOptions['units'] ?? []) as $eventUnit): ?>
-                                                <option value="<?= (int)$eventUnit['id'] ?>"><?= task_thread_h($eventUnit['name']) ?></option>
+                                        <label class="form-label small mb-1" for="responseEventContract<?= (int)$response['id'] ?>">قرارداد مرتبط (اختیاری)</label>
+                                        <select class="form-select form-select-sm" id="responseEventContract<?= (int)$response['id'] ?>" name="contract_id">
+                                            <option value="">بدون اتصال به قرارداد</option>
+                                            <?php foreach (($eventContracts ?? []) as $eventContract): ?>
+                                                <option value="<?= (int)$eventContract['id'] ?>">
+                                                    <?= task_thread_h($eventContract['organization_name']) ?>
+                                                    (<?= $eventContract['contract_type'] === 'national' ? 'سراسری' : task_thread_h($eventContract['region_name'] ?? '') ?>)
+                                                </option>
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
@@ -75,6 +78,15 @@
                                 <input type="hidden" id="responseEventDateGregorian<?= (int)$response['id'] ?>" name="occurred_at">
                                 <input class="form-control mb-2" name="location_text" maxlength="255" placeholder="محل فعالیت">
                                 <textarea class="form-control mb-2" name="event_description" rows="2" placeholder="شرح فعالیت"></textarea>
+                                <label class="form-label small mb-1" for="responseEventParticipants<?= (int)$response['id'] ?>">افراد مرتبط (اختیاری)</label>
+                                <select class="form-select form-select-sm mb-2" id="responseEventParticipants<?= (int)$response['id'] ?>" name="participant_user_ids[]" multiple size="4">
+                                    <?php foreach (($eventParticipants ?? []) as $eventPerson): ?>
+                                        <option value="<?= (int)$eventPerson['id'] ?>">
+                                            <?= task_thread_h($eventPerson['full_name']) ?> — <?= task_thread_h($eventPerson['role_name']) ?> — <?= task_thread_h($eventPerson['branch_name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="text-muted d-block mb-2">افراد انتخاب‌شده به‌عنوان مرتبط با این ایونت ثبت می‌شوند؛ ثبت‌کننده نیز به‌صورت خودکار اضافه می‌شود.</small>
                                 <label class="form-label small mb-1">پیوست فایل ایونت (اختیاری)</label>
                                 <input class="form-control form-control-sm mb-2" type="file" name="attachments[]" multiple>
                                 <button class="btn btn-sm btn-outline-success" type="submit">ثبت ایونت و اتصال به پاسخ</button>
