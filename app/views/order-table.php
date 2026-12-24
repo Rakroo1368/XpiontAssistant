@@ -170,7 +170,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                                     همه سازمان‌ها
                                                 </option>
 
-                                                <?php foreach ($all_data["organizations"] as $org): ?>
+                                                <?php foreach ($all_data["contracts"] as $org): ?>
 
                                                 <option value="<?= htmlspecialchars($org['id']) ?>">
                                                     <?= htmlspecialchars($org['organization_name']) ?>
