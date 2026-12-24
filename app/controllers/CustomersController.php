@@ -1591,7 +1591,12 @@ UNION ALL
             ], 422);
         }
 
-        $data['organization_name_snapshot'] = $name;
+        $sameExistingContract = $existing !== null
+            && (int)($existing['contract_id'] ?? 0) === $contractId;
+
+        $data['organization_name_snapshot'] = $sameExistingContract
+            ? ($existing['organization_name_snapshot'] ?? $name)
+            : $name;
     }
 
     private function getCustomerFormData(): array
