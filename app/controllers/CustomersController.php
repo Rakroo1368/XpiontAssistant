@@ -801,7 +801,7 @@ class CustomersController
             created_by
         )
 
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ",
 
             [
@@ -877,7 +877,6 @@ class CustomersController
     {
 
         $data = $this->getCustomerFormData();
-        $this->validateSelectableCustomerContract($data);
 
         $this->validateVisitLookups($data);
 
@@ -899,6 +898,7 @@ class CustomersController
             ], 404);
         }
 
+        $this->validateSelectableCustomerContract($data, false, $existingCustomer);
 
         $customerId =
             $existingCustomer['id'];
@@ -1564,10 +1564,16 @@ UNION ALL
     }
 
 
-    private function validateSelectableCustomerContract(array &$data): void
+    private function validateSelectableCustomerContract(array &$data, bool $required = true, ?array $existing = null): void
     {
         $contractId = (int)($data['contract_id'] ?? 0);
         $userId = (int)($_SESSION['user_id'] ?? 0);
+
+        if ($contractId <= 0 && !$required) {
+            $data['contract_id'] = !empty($existing['contract_id']) ? (int)$existing['contract_id'] : null;
+            $data['organization_name_snapshot'] = $existing['organization_name_snapshot'] ?? null;
+            return;
+        }
 
         if (!ContractAccessService::canSelectContract($userId, $contractId)) {
             json_response([
