@@ -157,7 +157,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                                 class="form-select form-select-sm filter-select"
                                                 data-col="organizationId">
 
-                                                <option value="">همه سازمان‌ها</option>
+                                                <option value="">همه قراردادها</option>
 
                                                 <?php foreach ($all_data["contracts"] as $org): ?>
 
@@ -209,7 +209,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         <th>جنسیت</th>
                                         <th>شماره تلفن</th>
                                         <th>سن</th>
-                                        <th>سازمان</th>
+                                        <th>قرارداد مرتبط</th>
                                         <th>نحوه آشنایی</th>
                                         <th>تاریخ ثبت</th>
                                         <th>عملیات</th>
@@ -389,7 +389,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                     <div class="col-12 col-md-6">
 
                                         <label class="form-label">
-                                            انتخاب سازمان
+                                            انتخاب قرارداد مرتبط
                                         </label>
 
                                         <div id="organization" class="search-select-placeholder"></div>
