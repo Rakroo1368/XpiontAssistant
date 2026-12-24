@@ -164,7 +164,12 @@ $statusLabels = [
                             <select class="form-select" id="contactMasterOrganization" name="contract_id" required>
                                 <option value="">انتخاب قرارداد</option>
                                 <?php foreach ($contracts as $contract): ?>
-                                    <option value="<?= (int)$contract['id'] ?>" data-region-id="<?= (int)$contract['region_id'] ?>"><?= htmlspecialchars($contract['organization_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($contract['region_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>)</option>
+                                    <option value="<?= (int)$contract['id'] ?>"
+                                        data-region-id="<?= $contract['region_id'] !== null ? (int)$contract['region_id'] : '' ?>"
+                                        data-contract-type="<?= htmlspecialchars($contract['contract_type'], ENT_QUOTES, 'UTF-8') ?>">
+                                        <?= htmlspecialchars($contract['organization_name'], ENT_QUOTES, 'UTF-8') ?>
+                                        (<?= $contract['contract_type'] === 'national' ? 'سراسری' : htmlspecialchars($contract['region_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>)
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
