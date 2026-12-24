@@ -128,7 +128,7 @@ final class ContactBankController
                            COALESCE(cu.region_id,n.region_id) AS display_region_id,
                            COALESCE(cu.city_id,n.city_id) AS display_city_id,
                            COALESCE(cu.contract_id,n.contract_id,o.contract_id) AS contract_id,
-                           ct.organization_name AS related_contract_name,
+                           COALESCE(cu.organization_name_snapshot,ct.organization_name) AS related_contract_name,
                            COALESCE(cu.customer_name,n.fullname) AS display_name,
                            COALESCE(cu.gender,n.gender) AS display_gender,
                            COALESCE(cu.age_group,n.age_group) AS display_age_group,
