@@ -1075,6 +1075,7 @@ CREATE TABLE `events` (
   `region_id` int(11) DEFAULT NULL,
   `branch_id` int(11) DEFAULT NULL,
   `unit_id` int(11) DEFAULT NULL,
+  `contract_id` bigint(20) unsigned DEFAULT NULL,
   `deleted_by` int(11) DEFAULT NULL,
   `deleted_at` datetime DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
@@ -1084,8 +1085,10 @@ CREATE TABLE `events` (
   KEY `idx_events_branch_date` (`branch_id`,`occurred_at`),
   KEY `idx_events_region_date` (`region_id`,`occurred_at`),
   KEY `idx_events_unit_date` (`unit_id`,`occurred_at`),
+  KEY `idx_events_contract_date` (`contract_id`,`occurred_at`),
   KEY `fk_events_deleted_by` (`deleted_by`),
   CONSTRAINT `fk_events_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_events_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_creator` FOREIGN KEY (`creator_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_events_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -1103,6 +1106,7 @@ CREATE TABLE `events` (
 -- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- branch_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- unit_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- deleted_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- deleted_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
@@ -1118,10 +1122,13 @@ CREATE TABLE `events` (
 -- idx_events_region_date | occurred_at | Unique=NO | Sequence=2
 -- idx_events_unit_date | unit_id | Unique=NO | Sequence=1
 -- idx_events_unit_date | occurred_at | Unique=NO | Sequence=2
+-- idx_events_contract_date | contract_id | Unique=NO | Sequence=1
+-- idx_events_contract_date | occurred_at | Unique=NO | Sequence=2
 -- PRIMARY | id | Unique=YES | Sequence=1
 
 -- Foreign Keys:
 -- branch_id -> branches -> id | Constraint=fk_events_branch
+-- contract_id -> contracts -> id | Constraint=fk_events_contract
 -- creator_user_id -> users -> id | Constraint=fk_events_creator
 -- deleted_by -> users -> id | Constraint=fk_events_deleted_by
 -- region_id -> regions -> id | Constraint=fk_events_region
