@@ -170,7 +170,7 @@ SELECT
 
     branches.branch_name AS customer_branch_name,
 
-    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    contracts.organization_name AS organization_name,
 
     categories.category_name AS category_name,
 
@@ -603,7 +603,7 @@ LIMIT 1
 
     //         branches.branch_name AS customer_branch_name,
 
-    //         COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    //         contracts.organization_name AS organization_name,
 
     //         products.product_name AS product_name,
     //         products.product_description AS product_description,
@@ -1264,7 +1264,7 @@ SELECT
 
     customer_branch.branch_name            AS customer_branch_name,
 
-    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    contracts.organization_name AS organization_name,
 
     products.product_name                  AS product_name,
     products.product_description           AS product_description,
@@ -1955,7 +1955,7 @@ SELECT
 
     customer_branch.branch_name            AS customer_branch_name,
 
-    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    contracts.organization_name AS organization_name,
 
     products.product_name                  AS product_name,
     products.product_description           AS product_description,
@@ -2464,7 +2464,7 @@ LIMIT ? OFFSET ?
 
     //         //         branches.branch_name AS customer_branch_name,
 
-    //         //         COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    //         //         contracts.organization_name AS organization_name,
 
     //         //         products.product_name AS product_name,
     //         //         products.product_description AS product_description,
@@ -2498,7 +2498,7 @@ LIMIT ? OFFSET ?
     // users.username AS creator_username,
 
     // creator_branch.branch_name AS creator_branch_name,
-    // COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    // contracts.organization_name AS organization_name,
 
     // products.product_name AS product_name,
 
@@ -3027,7 +3027,7 @@ LIMIT ? OFFSET ?
 
     //             branches.branch_name AS customer_branch_name,
 
-    //             COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+    //             contracts.organization_name AS organization_name,
 
     //             products.product_name AS product_name,
 
@@ -4237,7 +4237,7 @@ customer_branch.branch_name AS customer_branch_name,
 
 creator_branch.branch_name AS creator_branch_name,
 
-COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+contracts.organization_name AS organization_name,
 
 categories.category_name,
 order_statuses.status_name
