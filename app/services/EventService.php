@@ -263,7 +263,7 @@ final class EventService
                 $creatorId = (int)$row['creator_user_id'];
                 if (
                     !isset($seen[$eventId]) &&
-                    $this->canSeeAsSameScopeSuperior($creatorId)
+                    $this->canSeeAsRegionalSuperior($creatorId)
                 ) {
                     $rows[] = $row;
                     $seen[$eventId] = true;
@@ -304,11 +304,11 @@ final class EventService
         );
 
         $isSuperior = !$isCreator
-            && $this->canSeeAsSameScopeSuperior((int)$event['creator_user_id']);
+            && $this->canSeeAsRegionalSuperior((int)$event['creator_user_id']);
 
         // Task access does not independently grant access to the event itself.
         // Event visibility is limited to its creator, related people and
-        // qualifying same-unit/same-province superiors.
+        // qualifying regional superiors.
         if (!$isCreator && !$isParticipant && !$isSuperior) {
             throw new RuntimeException('شما به این ایونت دسترسی ندارید.');
         }
@@ -427,11 +427,13 @@ final class EventService
     }
 
     /**
-     * A superior may view a subordinate's event only inside the same
-     * organizational unit and at least one shared province.
-     * Being higher in the role tree alone does not grant global event access.
+     * A superior may view a subordinate's event when the creator belongs to
+     * a province within the superior's assigned regional scope. Organizational
+     * unit equality is intentionally not required: regional managers may
+     * supervise multiple units. Role hierarchy and province access are both
+     * mandatory; hierarchy alone never grants global event access.
      */
-    private function canSeeAsSameScopeSuperior(int $creatorUserId): bool
+    private function canSeeAsRegionalSuperior(int $creatorUserId): bool
     {
         if (
             $creatorUserId <= 0 ||
@@ -441,18 +443,13 @@ final class EventService
             return false;
         }
 
-        $actor = $this->scope->userRow($this->actorId);
         $creator = $this->scope->userRow($creatorUserId);
-        if (!$actor || !$creator) {
+        if (!$creator) {
             return false;
         }
 
-        $actorUnitId = (int)($actor['unit_id'] ?? 0);
-        $creatorUnitId = (int)($creator['unit_id'] ?? 0);
-        if ($actorUnitId <= 0 || $creatorUnitId !== $actorUnitId) {
-            return false;
-        }
-
+        // Check the creator's province against the actor's explicit/derived
+        // regional scope. The two users do not need to share an organizational unit.
         return $this->scope->shareRegion($this->actorId, $creatorUserId);
     }
 
