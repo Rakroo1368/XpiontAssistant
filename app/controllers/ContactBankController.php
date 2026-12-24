@@ -161,8 +161,10 @@ final class ContactBankController
         ) ?: []) : [];
         $accessibleContracts = ContractAccessService::selectableContracts($userId);
         $contracts = array_values(array_filter($accessibleContracts, static function (array $contract) use ($regionIds): bool {
-            return ($contract['contract_type'] ?? '') === 'provincial'
-                && in_array((int)($contract['region_id'] ?? 0), $regionIds, true);
+            $type = $contract['contract_type'] ?? '';
+            return $type === 'national'
+                || ($type === 'provincial'
+                    && in_array((int)($contract['region_id'] ?? 0), $regionIds, true));
         }));
 
         $canManage = can('manage_contact_bank');
@@ -602,8 +604,13 @@ final class ContactBankController
             "SELECT id, organization_name, region_id, contract_type FROM contracts WHERE id=? LIMIT 1",
             [$contractId]
         );
-        if (!$contract || $contract['contract_type'] !== 'provincial' || (int)$contract['region_id'] !== $regionId) {
-            throw new InvalidArgumentException('قرارداد باید متعلق به استان انتخاب‌شده باشد.');
+        if (
+            !$contract ||
+            !in_array($contract['contract_type'], ['national', 'provincial'], true) ||
+            ($contract['contract_type'] === 'provincial' && (int)$contract['region_id'] !== $regionId) ||
+            ($contract['contract_type'] === 'national' && $contract['region_id'] !== null)
+        ) {
+            throw new InvalidArgumentException('قرارداد انتخاب‌شده باید سراسری یا متعلق به استان انتخاب‌شده باشد.');
         }
         $contractName = (string)$contract['organization_name'];
 
