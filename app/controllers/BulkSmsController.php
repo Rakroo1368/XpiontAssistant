@@ -109,8 +109,11 @@ final class BulkSmsController
             throw new InvalidArgumentException('قرارداد انتخاب‌شده معتبر نیست یا به آن دسترسی ندارید.');
         }
 
+        // A national contract may have a signing/administrative region
+        // (for example Tehran), but it can be linked to local groups in any
+        // region the user is authorized to manage. Only provincial contracts
+        // must match the group's collection region.
         if (
-            ($contract['contract_type'] === 'national' && $contract['region_id'] !== null) ||
             ($contract['contract_type'] === 'provincial' && (int)$contract['region_id'] !== $regionId) ||
             !in_array($contract['contract_type'], ['national', 'provincial'], true)
         ) {
