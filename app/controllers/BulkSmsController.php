@@ -446,9 +446,9 @@ final class BulkSmsController
         $name = trim((string)($_POST['organization_name'] ?? ''));
         $description = trim((string)($_POST['description'] ?? ''));
         $cityId = (int)($_POST['city_id'] ?? 0);
-        $masterOrganizationId = (int)($_POST['master_organization_id'] ?? 0);
+        $contractId = (int)($_POST['contract_id'] ?? 0);
         $cityId = $cityId > 0 ? $cityId : null;
-        $masterOrganizationId = $masterOrganizationId > 0 ? $masterOrganizationId : null;
+        $contractId = $contractId > 0 ? $contractId : null;
 
         if ($id < 1 || $name === '') $this->flashAndGo('error', 'گروه و نام معتبر را انتخاب کنید.');
 
@@ -463,18 +463,22 @@ final class BulkSmsController
             $validCity = $this->one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", 'ii', [$cityId, $regionId]);
             if (!$validCity) $this->flashAndGo('error', 'شهر انتخاب‌شده متعلق به استان گروه نیست.');
         }
-        if ($masterOrganizationId !== null) {
-            $validMaster = $this->one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", 'i', [$masterOrganizationId]);
-            if (!$validMaster) $this->flashAndGo('error', 'سازمان مادر انتخاب‌شده معتبر نیست.');
+        if ($contractId !== null) {
+            $validContract = $this->one("SELECT c.id FROM contracts c
+                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
+                WHERE c.id=? AND c.region_id=? AND c.contract_type='provincial'
+                  AND c.status IN ('active','renewing','inactive') LIMIT 1",
+                'iii', [$this->userId(), $contractId, $regionId]);
+            if (!$validContract) $this->flashAndGo('error', 'قرارداد انتخاب‌شده در استان گروه قابل دسترس نیست.');
         }
 
         if (!$this->db->begin_transaction()) $this->flashAndGo('error', 'شروع تراکنش ویرایش گروه ناموفق بود.');
         try {
             $stmt = $this->db->prepare("UPDATE sms_bulk_organizations
-                SET organization_name=?, city_id=?, master_organization_id=?, description=?
+                SET organization_name=?, city_id=?, contract_id=?, description=?
                 WHERE id=?");
             if (!$stmt) throw new RuntimeException('آماده‌سازی ویرایش گروه ناموفق بود: ' . $this->db->error);
-            $stmt->bind_param('siisi', $name, $cityId, $masterOrganizationId, $description, $id);
+            $stmt->bind_param('siisi', $name, $cityId, $contractId, $description, $id);
             if (!$stmt->execute()) throw new RuntimeException('ویرایش گروه انجام نشد: ' . $stmt->error);
             $stmt->close();
 
@@ -487,16 +491,7 @@ final class BulkSmsController
             if (!$stmt->execute()) throw new RuntimeException('همگام‌سازی شهر مخاطبان انجام نشد: ' . $stmt->error);
             $stmt->close();
 
-            $oldMasterId = $old['master_organization_id'] !== null ? (int)$old['master_organization_id'] : null;
-            $stmt = $this->db->prepare("UPDATE sms_bulk_numbers
-                SET master_organization_id=?
-                WHERE organization_id=? AND (master_organization_id IS NULL OR master_organization_id=?)");
-            if (!$stmt) throw new RuntimeException('آماده‌سازی همگام‌سازی سازمان مخاطبان ناموفق بود.');
-            $stmt->bind_param('iii', $masterOrganizationId, $id, $oldMasterId);
-            if (!$stmt->execute()) throw new RuntimeException('همگام‌سازی سازمان مخاطبان انجام نشد: ' . $stmt->error);
-            $stmt->close();
-
-            $this->db->commit();
+            if (!$this->db->commit()) throw new RuntimeException('ثبت نهایی ویرایش گروه ناموفق بود.');
         } catch (Throwable $e) {
             $this->db->rollback();
             error_log('[BulkSmsController::organizationUpdate] ' . $e->getMessage());
@@ -507,7 +502,7 @@ final class BulkSmsController
             'organization_name' => $name,
             'region_id' => $regionId,
             'city_id' => $cityId,
-            'master_organization_id' => $masterOrganizationId,
+            'contract_id' => $contractId,
             'description' => $description,
         ]);
         $this->flashAndGo('success', 'گروه مخاطبان با موفقیت بروزرسانی شد.');
