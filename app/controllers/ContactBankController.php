@@ -127,7 +127,7 @@ final class ContactBankController
                            n.contact_status,n.description,n.customer_id,
                            COALESCE(cu.region_id,n.region_id) AS display_region_id,
                            COALESCE(cu.city_id,n.city_id) AS display_city_id,
-                           COALESCE(cu.contract_id,o.contract_id) AS contract_id,
+                           COALESCE(cu.contract_id,n.contract_id,o.contract_id) AS contract_id,
                            ct.organization_name AS related_contract_name,
                            COALESCE(cu.customer_name,n.fullname) AS display_name,
                            COALESCE(cu.gender,n.gender) AS display_gender,
@@ -138,7 +138,7 @@ final class ContactBankController
                     LEFT JOIN customers_tb cu ON cu.id=n.customer_id
                     INNER JOIN regions r ON r.id=COALESCE(cu.region_id,n.region_id)
                     LEFT JOIN cities ci ON ci.id=COALESCE(cu.city_id,n.city_id)
-                    LEFT JOIN contracts ct ON ct.id=COALESCE(cu.contract_id,o.contract_id)
+                    LEFT JOIN contracts ct ON ct.id=COALESCE(cu.contract_id,n.contract_id,o.contract_id)
                     WHERE o.id=? AND o.is_active=1 AND n.is_active=1
                       AND {$scopeSql}{$filterSql}";
             $params = array_merge([$groupId], $scopeParams, $filterParams);
@@ -382,14 +382,15 @@ final class ContactBankController
         $customer=$this->findCustomerByPhone((string)$number['normalized_phone']);
         if($customer){
             $stmt=$this->db->prepare("UPDATE sms_bulk_numbers
-                SET customer_id=?,fullname=?,gender=?,age_group=?,
+                SET customer_id=?,fullname=?,gender=?,age_group=?,contract_id=?,
                     contact_status='in_club',contact_checked_at=NOW() WHERE id=?");
             if(!$stmt) throw new RuntimeException('آماده‌سازی بررسی شماره ناموفق بود.');
             $customerId=(int)$customer['id'];
             $name=(string)$customer['customer_name'];
             $gender=(string)($customer['gender'] ?? 'نامشخص');
             $age=(string)($customer['age_group'] ?? 'نامشخص');
-            $stmt->bind_param('isssi',$customerId,$name,$gender,$age,$numberId);
+            $contractId=!empty($customer['contract_id'])?(int)$customer['contract_id']:null;
+            $stmt->bind_param('isssii',$customerId,$name,$gender,$age,$contractId,$numberId);
             if(!$stmt->execute()){ $err=$stmt->error; $stmt->close(); throw new RuntimeException($err); }
             $stmt->close();
             json_response(['success'=>true,'found'=>true,'message'=>'این شماره در باشگاه مشتریان وجود دارد.']);
@@ -706,7 +707,7 @@ final class ContactBankController
 
             $stmt = $this->db->prepare(
                 "UPDATE sms_bulk_numbers
-                 SET customer_id=?, fullname=?, gender=?, age_group=?, region_id=?, city_id=?,
+                 SET customer_id=?, fullname=?, gender=?, age_group=?, region_id=?, city_id=?, contract_id=?,
                      contact_status='in_club', contact_checked_at=NOW()
                  WHERE id=?"
             );
@@ -714,13 +715,14 @@ final class ContactBankController
                 throw new RuntimeException('آماده‌سازی اتصال مخاطب ناموفق بود.');
             }
             $stmt->bind_param(
-                'isssiii',
+                'isssiiii',
                 $customerId,
                 $name,
                 $gender,
                 $age,
                 $regionId,
                 $cityId,
+                $contractId,
                 $numberId
             );
             if (!$stmt->execute()) {
