@@ -763,7 +763,7 @@ function setCustomerFormState(editMode, customer = null) {
             if (UI.customer.visitResult) UI.customer.visitResult.value = customer.visit_result_id ?? '';
 
             setOrganizationField(
-                customer.organization_id,
+                customer.contract_id,
                 customer.organization_name
             );
 
