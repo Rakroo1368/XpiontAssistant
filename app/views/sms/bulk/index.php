@@ -324,9 +324,9 @@ $statusLabels = [
                             <?php foreach ($cities as $city): ?><option value="<?= (int)$city['id'] ?>" data-region-id="<?= (int)$city['region_id'] ?>"><?= bulk_h($city['name']) ?></option><?php endforeach; ?>
                         </select>
                     </label>
-                    <label>سازمان مادر<select name="master_organization_id" id="bulkGroupMasterOrganization">
-                        <option value="">بدون اتصال به سازمان مادر</option>
-                        <?php foreach ($masterOrganizations as $master): ?><option value="<?= (int)$master['id'] ?>"><?= bulk_h($master['organization_name']) ?></option><?php endforeach; ?>
+                    <label>سازمان مرتبط<select name="contract_id" id="bulkGroupContract">
+                        <option value="">بدون اتصال به قرارداد</option>
+                        <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>" data-region-id="<?= (int)$contract['region_id'] ?>"><?= bulk_h($contract['organization_name']) ?> (<?= bulk_h($contract['region_name']) ?>)</option><?php endforeach; ?>
                     </select></label>
                     <label>نام گروه مخاطبان<input name="organization_name" maxlength="190" required placeholder="مثلاً بازنشستگان آموزش‌وپرورش"></label>
                     <label>توضیحات<input name="description" maxlength="500" placeholder="توضیحات اختیاری"></label>
@@ -371,14 +371,14 @@ $statusLabels = [
         <div class="bulk-card">
             <h2>گروه‌های ثبت‌شده</h2>
             <form method="get" action="/bulk-sms/groups" class="bulk-table-search d-flex gap-2 flex-wrap mb-3">
-                <input type="search" class="form-control" name="groups_q" value="<?= bulk_h($groupsSearch) ?>" placeholder="جستجو در نام گروه، سازمان مادر، استان یا شهر" aria-label="جستجوی گروه‌ها">
+                <input type="search" class="form-control" name="groups_q" value="<?= bulk_h($groupsSearch) ?>" placeholder="جستجو در نام گروه، سازمان مرتبط، استان یا شهر" aria-label="جستجوی گروه‌ها">
                 <button class="btn btn-outline-primary" type="submit">جستجو</button>
                 <?php if ($groupsSearch !== ''): ?><a class="btn btn-outline-secondary" href="/bulk-sms/groups">پاک‌کردن</a><?php endif; ?>
             </form>
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead><tr>
-                        <th>گروه مخاطبان</th><th>سازمان مادر</th><th>استان / شهر</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th>
+                        <th>گروه مخاطبان</th><th>سازمان مرتبط</th><th>استان / شهر</th><th>تعداد شماره</th><th>فعال</th><th>توضیحات</th>
                         <?php if ($canManageOrganizations): ?><th>عملیات</th><?php endif; ?>
                     </tr></thead>
                     <tbody>
@@ -388,7 +388,7 @@ $statusLabels = [
                                 'organization_name' => $org['organization_name'],
                                 'region_id' => (int)$org['region_id'],
                                 'city_id' => $org['city_id'] !== null ? (int)$org['city_id'] : '',
-                                'master_organization_id' => $org['master_organization_id'] !== null ? (int)$org['master_organization_id'] : '',
+                                'contract_id' => $org['contract_id'] !== null ? (int)$org['contract_id'] : '',
                                 'description' => $org['description'] ?? '',
                             ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>
                             <tr>
@@ -432,12 +432,12 @@ $statusLabels = [
                                     <?php foreach ($cities as $city): ?><option value="<?= (int)$city['id'] ?>" data-region-id="<?= (int)$city['region_id'] ?>"><?= bulk_h($city['name']) ?></option><?php endforeach; ?>
                                 </select>
                             </label>
-                            <label>سازمان مادر<select name="master_organization_id" id="bulkGroupEditMaster">
-                                <option value="">بدون اتصال به سازمان مادر</option>
-                                <?php foreach ($masterOrganizations as $master): ?><option value="<?= (int)$master['id'] ?>"><?= bulk_h($master['organization_name']) ?></option><?php endforeach; ?>
+                            <label>سازمان مرتبط<select name="contract_id" id="bulkGroupEditContract">
+                                <option value="">بدون اتصال به قرارداد</option>
+                                <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>" data-region-id="<?= (int)$contract['region_id'] ?>"><?= bulk_h($contract['organization_name']) ?> (<?= bulk_h($contract['region_name']) ?>)</option><?php endforeach; ?>
                             </select></label>
                             <label>توضیحات<input name="description" id="bulkGroupEditDescription" maxlength="500"></label>
-                            <small>استان گروه ثابت است. در صورت تغییر شهر یا سازمان مادر، شماره‌هایی که هنوز مقدار اختصاصی ندارند با گروه هماهنگ می‌شوند.</small>
+                            <small>استان گروه ثابت است. در صورت تغییر شهر یا سازمان مرتبط، شماره‌هایی که هنوز مقدار اختصاصی ندارند با گروه هماهنگ می‌شوند.</small>
                         </div>
                         <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">انصراف</button><button class="btn btn-primary">ذخیره تغییرات</button></div>
                     </form>
