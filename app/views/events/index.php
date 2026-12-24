@@ -66,11 +66,14 @@ function event_h($value): string
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label" for="eventUnit">واحد</label>
-                        <select class="form-select" id="eventUnit" name="unit_id">
-                            <option value="">انتخاب نشده</option>
-                            <?php foreach ($locations['units'] as $unit): ?>
-                                <option value="<?= (int)$unit['id'] ?>"><?= event_h($unit['name']) ?></option>
+                        <label class="form-label" for="eventContract">قرارداد مرتبط (اختیاری)</label>
+                        <select class="form-select" id="eventContract" name="contract_id">
+                            <option value="">بدون اتصال به قرارداد</option>
+                            <?php foreach ($contracts as $contract): ?>
+                                <option value="<?= (int)$contract['id'] ?>">
+                                    <?= event_h($contract['organization_name']) ?>
+                                    (<?= $contract['contract_type'] === 'national' ? 'سراسری' : event_h($contract['region_name'] ?? '') ?>)
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -121,17 +124,18 @@ function event_h($value): string
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>عنوان</th><th>نوع</th><th>تاریخ وقوع</th><th>محل</th><th>ثبت‌کننده</th></tr></thead>
+                <thead><tr><th>عنوان</th><th>نوع</th><th>تاریخ وقوع</th><th>قرارداد مرتبط</th><th>محل</th><th>ثبت‌کننده</th></tr></thead>
                 <tbody>
                 <?php if (!$events): ?>
-                    <tr><td colspan="5" class="text-center text-muted py-4">ایونتی برای نمایش وجود ندارد.</td></tr>
+                    <tr><td colspan="6" class="text-center text-muted py-4">ایونتی برای نمایش وجود ندارد.</td></tr>
                 <?php else: ?>
                     <?php foreach ($events as $event): ?>
-                    <?php $eventSearch = mb_strtolower(($event['title'] ?? '') . ' ' . ($event['event_type'] ?? '') . ' ' . ($event['branch_name'] ?? '') . ' ' . ($event['region_name'] ?? '') . ' ' . ($event['location_text'] ?? '') . ' ' . ($event['creator_name'] ?? ''), 'UTF-8'); ?>
+                    <?php $eventSearch = mb_strtolower(($event['title'] ?? '') . ' ' . ($event['event_type'] ?? '') . ' ' . ($event['branch_name'] ?? '') . ' ' . ($event['region_name'] ?? '') . ' ' . ($event['location_text'] ?? '') . ' ' . ($event['creator_name'] ?? '') . ' ' . ($event['contract_name'] ?? ''), 'UTF-8'); ?>
                     <tr class="eventListRow" data-search="<?= event_h($eventSearch) ?>" data-type="<?= event_h($event['event_type']) ?>" data-unit="<?= event_h($event['unit_name'] ?? '') ?>">
                         <td><a href="<?= BASE_URL ?>events/detail?id=<?= (int)$event['id'] ?>"><?= event_h($event['title']) ?></a></td>
                         <td><?= event_h($event['event_type'] ?: '—') ?></td>
                         <td><?= event_h(function_exists('jdate') ? jdate('Y/m/d H:i', strtotime($event['occurred_at'])) : $event['occurred_at']) ?></td>
+                        <td><?= event_h($event['contract_name'] ?: '—') ?></td>
                         <td><?= event_h($event['branch_name'] ?: ($event['region_name'] ?: ($event['location_text'] ?: '—'))) ?></td>
                         <td><?= event_h($event['creator_name']) ?></td>
                     </tr>
