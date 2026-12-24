@@ -39,6 +39,9 @@ class OrdersController
         }
 
         // استفاده از تابع کمکی
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
+        $all_data['contracts'] = ContractAccessService::selectableContracts((int)$userId);
+
         $smsData = get_active_sms_panel();
 
         // مقداردهی متغیرها برای ویو
