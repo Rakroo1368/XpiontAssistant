@@ -1848,7 +1848,7 @@ UNION ALL
     /** آیا اطلاعات ارسالی با اطلاعات ذخیره‌شده‌ی مشتری تفاوت دارد؟ */
     private function customerHasChanges(array $existing, array $data): bool
     {
-        $stringFields = ['customer_name', 'gender', 'age_group', 'nationalCode', 'customer_description', 'customer_address', 'customer_official_position'];
+        $stringFields = ['customer_name', 'gender', 'age_group', 'organization_name_snapshot', 'nationalCode', 'customer_description', 'customer_address', 'customer_official_position'];
         foreach ($stringFields as $field) {
             if (trim((string)($existing[$field] ?? '')) !== trim((string)($data[$field] ?? ''))) {
                 return true;
