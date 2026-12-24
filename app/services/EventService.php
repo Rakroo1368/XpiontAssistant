@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/TaskScopeService.php';
 require_once __DIR__ . '/TaskWorkflowService.php';
 require_once __DIR__ . '/TaskObserverService.php';
+require_once __DIR__ . '/ContractAccessService.php';
 
 final class EventService
 {
@@ -29,9 +30,9 @@ final class EventService
             $this->execute(
                 "INSERT INTO events
                     (creator_user_id, title, event_type, occurred_at, description,
-                     location_text, region_id, branch_id, unit_id)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                'isssssiii',
+                     location_text, region_id, branch_id, unit_id, contract_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                'isssssiiis',
                 [
                     $this->actorId,
                     $data['title'],
@@ -42,6 +43,7 @@ final class EventService
                     $data['region_id'],
                     $data['branch_id'],
                     $data['unit_id'],
+                    $data['contract_id'],
                 ]
             );
             $eventId = (int)$this->db->insert_id;
@@ -88,9 +90,9 @@ final class EventService
             $this->execute(
                 "UPDATE events
                  SET title = ?, event_type = ?, occurred_at = ?, description = ?,
-                     location_text = ?, region_id = ?, branch_id = ?, unit_id = ?
+                     location_text = ?, region_id = ?, branch_id = ?, unit_id = ?, contract_id = ?
                  WHERE id = ?",
-                'sssssiiii',
+                'sssssiiisi',
                 [
                     $data['title'],
                     $data['event_type'],
@@ -100,6 +102,7 @@ final class EventService
                     $data['region_id'],
                     $data['branch_id'],
                     $data['unit_id'],
+                    $data['contract_id'],
                     $eventId,
                 ]
             );
@@ -216,12 +219,14 @@ final class EventService
     {
         $rows = $this->fetchAll(
             "SELECT DISTINCT e.*, creator.full_name AS creator_name,
-                    r.name AS region_name, b.branch_name, un.name AS unit_name
+                    r.name AS region_name, b.branch_name, un.name AS unit_name,
+                    ct.organization_name AS contract_name
              FROM events e
              INNER JOIN users creator ON creator.id = e.creator_user_id
              LEFT JOIN regions r ON r.id = e.region_id
              LEFT JOIN branches b ON b.id = e.branch_id
              LEFT JOIN units un ON un.id = e.unit_id
+             LEFT JOIN contracts ct ON ct.id = e.contract_id
              LEFT JOIN event_participants ep ON ep.event_id = e.id
              LEFT JOIN event_tasks et ON et.event_id = e.id
              LEFT JOIN tasks t ON t.id = et.task_id AND t.deleted_at IS NULL
@@ -241,12 +246,14 @@ final class EventService
             $placeholders = implode(',', array_fill(0, count($subordinateRoleIds), '?'));
             $subordinateEvents = $this->fetchAll(
                 "SELECT e.*, creator.full_name AS creator_name,
-                        r.name AS region_name, b.branch_name, un.name AS unit_name
+                        r.name AS region_name, b.branch_name, un.name AS unit_name,
+                    ct.organization_name AS contract_name
                  FROM events e
                  INNER JOIN users creator ON creator.id = e.creator_user_id
                  LEFT JOIN regions r ON r.id = e.region_id
                  LEFT JOIN branches b ON b.id = e.branch_id
                  LEFT JOIN units un ON un.id = e.unit_id
+             LEFT JOIN contracts ct ON ct.id = e.contract_id
                  WHERE e.deleted_at IS NULL
                    AND creator.role_id IN ({$placeholders})
                  ORDER BY e.occurred_at DESC, e.id DESC
@@ -264,6 +271,7 @@ final class EventService
         $linked = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT DISTINCT e.*, creator.full_name AS creator_name,
                     r.name AS region_name, b.branch_name, un.name AS unit_name,
+                    ct.organization_name AS contract_name,
                     t.id AS linked_task_id, t.creator_user_id AS linked_task_creator_id,
                     t.hierarchy_visibility, t.task_kind, t.delivery_type, t.title AS linked_task_title,
                     t.status AS linked_task_status, t.deleted_at AS linked_task_deleted_at
@@ -274,6 +282,7 @@ final class EventService
              LEFT JOIN regions r ON r.id = e.region_id
              LEFT JOIN branches b ON b.id = e.branch_id
              LEFT JOIN units un ON un.id = e.unit_id
+             LEFT JOIN contracts ct ON ct.id = e.contract_id
              WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
                ORDER BY e.occurred_at DESC LIMIT 500",
             []
@@ -307,12 +316,14 @@ final class EventService
     {
         $event = $this->fetchOne(
             "SELECT e.*, creator.full_name AS creator_name,
-                    r.name AS region_name, b.branch_name, un.name AS unit_name
+                    r.name AS region_name, b.branch_name, un.name AS unit_name,
+                    ct.organization_name AS contract_name
              FROM events e
              INNER JOIN users creator ON creator.id = e.creator_user_id
              LEFT JOIN regions r ON r.id = e.region_id
              LEFT JOIN branches b ON b.id = e.branch_id
              LEFT JOIN units un ON un.id = e.unit_id
+             LEFT JOIN contracts ct ON ct.id = e.contract_id
              WHERE e.id = ? AND e.deleted_at IS NULL LIMIT 1",
             [$eventId]
         );
@@ -492,6 +503,11 @@ final class EventService
         return $eligible;
     }
 
+    public function eligibleContracts(): array
+    {
+        return ContractAccessService::selectableContracts($this->actorId);
+    }
+
     public function eligibleTasks(): array
     {
         if (!function_exists('can') || !can('view_tasks')) return [];
@@ -524,7 +540,8 @@ final class EventService
         $occurredAt = $this->normalizeDateTime($input['occurred_at'] ?? null);
         $regionId = $this->positiveIntOrNull($input['region_id'] ?? null);
         $branchId = $this->positiveIntOrNull($input['branch_id'] ?? null);
-        $unitId = $this->positiveIntOrNull($input['unit_id'] ?? null);
+        $unitId = null; // Always derived from the signed-in user's unit.
+        $contractId = $this->positiveIntOrNull($input['contract_id'] ?? null);
         $participantIds = $this->normalizeIds($input['participant_user_ids'] ?? []);
         $taskIds = $this->normalizeIds($input['task_ids'] ?? []);
 
@@ -544,6 +561,14 @@ final class EventService
         $actor = $this->scope->userRow($this->actorId);
         if (!$actor) {
             throw new RuntimeException('کاربر فعال برای ثبت ایونت پیدا نشد.');
+        }
+
+        $unitId = $this->positiveIntOrNull($actor['unit_id'] ?? null);
+        if ($unitId !== null && !$this->fetchOne(
+            "SELECT id FROM units WHERE id = ? AND is_active = 1 AND deleted_at IS NULL",
+            [$unitId]
+        )) {
+            $unitId = null;
         }
 
         $actorBranches = $this->scope->branchIdsForUser($this->actorId);
@@ -588,14 +613,23 @@ final class EventService
             }
         }
 
-        if ($unitId !== null) {
-            $actorUnitId = (int)($actor['unit_id'] ?? 0);
-            if ($unitId !== $actorUnitId && !$fullScope) {
-                throw new InvalidArgumentException('ثبت ایونت برای واحد انتخاب‌شده مجاز نیست.');
+        if ($contractId !== null) {
+            if (!ContractAccessService::canSelectContract($this->actorId, $contractId)) {
+                throw new InvalidArgumentException('قرارداد انتخاب‌شده معتبر نیست یا به آن دسترسی ندارید.');
             }
-            $unit = $this->fetchOne("SELECT id FROM units WHERE id = ? LIMIT 1", [$unitId]);
-            if (!$unit) {
-                throw new InvalidArgumentException('واحد انتخاب‌شده معتبر نیست.');
+            $contract = $this->fetchOne(
+                "SELECT id, contract_type, region_id
+                 FROM contracts
+                 WHERE id = ? AND status IN ('active', 'renewing', 'inactive')
+                 LIMIT 1",
+                [$contractId]
+            );
+            if (!$contract ||
+                !in_array($contract['contract_type'], ['national', 'provincial'], true) ||
+                ($contract['contract_type'] === 'national' && $contract['region_id'] !== null) ||
+                ($contract['contract_type'] === 'provincial' && $regionId !== null && (int)$contract['region_id'] !== $regionId)
+            ) {
+                throw new InvalidArgumentException('قرارداد باید سراسری یا متعلق به منطقه انتخاب‌شده باشد.');
             }
         }
 
@@ -635,6 +669,7 @@ final class EventService
             'region_id' => $regionId,
             'branch_id' => $branchId,
             'unit_id' => $unitId,
+            'contract_id' => $contractId,
             'participant_user_ids' => $allowedParticipants,
             'task_ids' => $taskIds,
         ];
@@ -717,7 +752,7 @@ final class EventService
         if ($value === null || $value === '') return null;
         $id = filter_var($value, FILTER_VALIDATE_INT);
         if ($id === false || (int)$id <= 0) {
-            throw new InvalidArgumentException('شناسه منطقه، شعبه یا واحد معتبر نیست.');
+            throw new InvalidArgumentException('شناسه انتخاب‌شده معتبر نیست.');
         }
         return (int)$id;
     }
