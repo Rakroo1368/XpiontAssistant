@@ -451,7 +451,7 @@ LIMIT 1
 
     //         if ($organizationId > 0) {
 
-    //             $where .= " AND organizations.id = ? ";
+    //             $where .= " AND customers_tb.contract_id = ? ";
     //             $params[] = $organizationId;
     //         }
 
@@ -1037,7 +1037,7 @@ WHERE orders_tb.deleted_at IS NULL
 
 
             $where .= "
-        AND organizations.id = ?
+        AND customers_tb.contract_id = ?
     ";
 
 
@@ -1729,7 +1729,7 @@ WHERE orders_tb.deleted_at IS NOT NULL
 
 
             $where .= "
-        AND organizations.id = ?
+        AND customers_tb.contract_id = ?
     ";
 
 
@@ -2312,7 +2312,7 @@ LIMIT ? OFFSET ?
 
     //         if ($organizationId > 0) {
 
-    //             $where .= " AND organizations.id = ? ";
+    //             $where .= " AND customers_tb.contract_id = ? ";
     //             $params[] = $organizationId;
     //         }
 
@@ -2844,7 +2844,7 @@ LIMIT ? OFFSET ?
     //         if ($organizationId > 0) {
 
     //             $where .= "
-    //             AND organizations.id = ?
+    //             AND customers_tb.contract_id = ?
     //         ";
 
     //             $params[] = $organizationId;
