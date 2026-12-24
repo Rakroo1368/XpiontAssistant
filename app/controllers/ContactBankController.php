@@ -656,7 +656,7 @@ final class ContactBankController
                     throw new RuntimeException('آماده‌سازی ویرایش مشتری ناموفق بود.');
                 }
                 $stmt->bind_param(
-                    'sssissiiii',
+                    'sssisiiiii',
                     $name,
                     $gender,
                     $age,
@@ -679,7 +679,7 @@ final class ContactBankController
                     throw new RuntimeException('آماده‌سازی ثبت مشتری ناموفق بود.');
                 }
                 $stmt->bind_param(
-                    'ssssissiiiii',
+                    'ssssisiiiii',
                     $name,
                     $phone,
                     $gender,
