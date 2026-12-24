@@ -2,6 +2,7 @@
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsPhoneNormalizer.php';
 require_once BASE_PATH . '/app/sms/SmsFactory.php';
+require_once BASE_PATH . '/app/services/ContractAccessService.php';
 
 final class ContactBankController
 {
@@ -126,8 +127,8 @@ final class ContactBankController
                            n.contact_status,n.description,n.customer_id,
                            COALESCE(cu.region_id,n.region_id) AS display_region_id,
                            COALESCE(cu.city_id,n.city_id) AS display_city_id,
-                           COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id) AS master_organization_id,
-                           m.organization_name AS master_organization_name,
+                           COALESCE(cu.contract_id,o.contract_id) AS contract_id,
+                           ct.organization_name AS related_contract_name,
                            COALESCE(cu.customer_name,n.fullname) AS display_name,
                            COALESCE(cu.gender,n.gender) AS display_gender,
                            COALESCE(cu.age_group,n.age_group) AS display_age_group,
@@ -137,7 +138,7 @@ final class ContactBankController
                     LEFT JOIN customers_tb cu ON cu.id=n.customer_id
                     INNER JOIN regions r ON r.id=COALESCE(cu.region_id,n.region_id)
                     LEFT JOIN cities ci ON ci.id=COALESCE(cu.city_id,n.city_id)
-                    LEFT JOIN organizations m ON m.id=COALESCE(cu.organization_id,n.master_organization_id,o.master_organization_id)
+                    LEFT JOIN contracts ct ON ct.id=COALESCE(cu.contract_id,o.contract_id)
                     WHERE o.id=? AND o.is_active=1 AND n.is_active=1
                       AND {$scopeSql}{$filterSql}";
             $params = array_merge([$groupId], $scopeParams, $filterParams);
@@ -158,9 +159,11 @@ final class ContactBankController
             "SELECT id,name,region_id FROM cities WHERE is_active=1 AND id IN ({$cityPlaceholders}) ORDER BY name",
             $cityIds
         ) ?: []) : [];
-        $masterOrganizations = fetch_all(
-            "SELECT id,organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name"
-        ) ?: [];
+        $accessibleContracts = ContractAccessService::selectableContracts($userId);
+        $contracts = array_values(array_filter($accessibleContracts, static function (array $contract) use ($regionIds): bool {
+            return ($contract['contract_type'] ?? '') === 'provincial'
+                && in_array((int)($contract['region_id'] ?? 0), $regionIds, true);
+        }));
 
         $canManage = can('manage_contact_bank');
         $csrf = csrf_token();
@@ -300,12 +303,12 @@ final class ContactBankController
     {
         [$scopeSql, $params] = $this->organizationScopeWhere($scope, 'o');
         $sql = "SELECT o.id,o.organization_name,o.region_id,o.city_id,r.name AS region_name,
-                       ci.name AS city_name,o.master_organization_id,m.organization_name AS master_organization_name,
+                       ci.name AS city_name,o.contract_id,ct.organization_name AS related_contract_name,
                        COUNT(n.id) AS number_count
                 FROM sms_bulk_organizations o
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 LEFT JOIN cities ci ON ci.id=o.city_id
-                LEFT JOIN organizations m ON m.id=o.master_organization_id
+                LEFT JOIN contracts ct ON ct.id=o.contract_id
                 LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id AND n.is_active=1
                 WHERE o.is_active=1 AND {$scopeSql}";
         if ($regionId > 0) {
@@ -317,7 +320,7 @@ final class ContactBankController
             $params[] = $cityId;
         }
         $sql .= " GROUP BY o.id,o.organization_name,o.region_id,o.city_id,r.name,ci.name,
-                          o.master_organization_id,m.organization_name
+                          o.contract_id,ct.organization_name
                   ORDER BY r.name,o.organization_name";
         return fetch_all($sql, $params) ?: [];
     }
@@ -327,7 +330,7 @@ final class ContactBankController
         $scope = $this->contactBankScope($userId);
         [$scopeSql, $params] = $this->organizationScopeWhere($scope, 'o');
         return fetch_one(
-            "SELECT n.*,o.master_organization_id AS group_master_organization_id
+            "SELECT n.*,o.contract_id AS group_contract_id
              FROM sms_bulk_numbers n
              INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id AND o.is_active=1
              WHERE n.id=? AND n.is_active=1 AND {$scopeSql} LIMIT 1",
@@ -379,15 +382,14 @@ final class ContactBankController
         $customer=$this->findCustomerByPhone((string)$number['normalized_phone']);
         if($customer){
             $stmt=$this->db->prepare("UPDATE sms_bulk_numbers
-                SET customer_id=?,fullname=?,gender=?,age_group=?,master_organization_id=?,
+                SET customer_id=?,fullname=?,gender=?,age_group=?,
                     contact_status='in_club',contact_checked_at=NOW() WHERE id=?");
             if(!$stmt) throw new RuntimeException('آماده‌سازی بررسی شماره ناموفق بود.');
             $customerId=(int)$customer['id'];
             $name=(string)$customer['customer_name'];
             $gender=(string)($customer['gender'] ?? 'نامشخص');
             $age=(string)($customer['age_group'] ?? 'نامشخص');
-            $orgId=$customer['organization_id']!==null?(int)$customer['organization_id']:null;
-            $stmt->bind_param('isssii',$customerId,$name,$gender,$age,$orgId,$numberId);
+            $stmt->bind_param('isssi',$customerId,$name,$gender,$age,$numberId);
             if(!$stmt->execute()){ $err=$stmt->error; $stmt->close(); throw new RuntimeException($err); }
             $stmt->close();
             json_response(['success'=>true,'found'=>true,'message'=>'این شماره در باشگاه مشتریان وجود دارد.']);
@@ -552,7 +554,7 @@ final class ContactBankController
         $age = (string)($_POST['age_group'] ?? '');
         $regionId = (int)($_POST['region_id'] ?? 0);
         $cityId = (int)($_POST['city_id'] ?? 0);
-        $orgId = (int)($_POST['master_organization_id'] ?? 0);
+        $contractId = (int)($_POST['contract_id'] ?? 0);
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $informationSourceId = 8;
 
@@ -568,8 +570,8 @@ final class ContactBankController
         if ($regionId <= 0) {
             throw new InvalidArgumentException('انتخاب استان الزامی است.');
         }
-        if ($orgId <= 0) {
-            throw new InvalidArgumentException('انتخاب سازمان الزامی است.');
+        if ($contractId <= 0) {
+            throw new InvalidArgumentException('انتخاب قرارداد مرتبط الزامی است.');
         }
 
         $scope = $this->contactBankScope($userId);
@@ -589,9 +591,17 @@ final class ContactBankController
             throw new InvalidArgumentException('شهر انتخاب‌شده در محدوده دسترسی شما نیست یا متعلق به استان انتخابی نیست.');
         }
 
-        if (!fetch_one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", [$orgId])) {
-            throw new InvalidArgumentException('سازمان انتخاب‌شده معتبر نیست.');
+        if (!ContractAccessService::canSelectContract($userId, $contractId)) {
+            throw new InvalidArgumentException('قرارداد انتخاب‌شده معتبر نیست یا به آن دسترسی ندارید.');
         }
+        $contract = fetch_one(
+            "SELECT id, organization_name, region_id, contract_type FROM contracts WHERE id=? LIMIT 1",
+            [$contractId]
+        );
+        if (!$contract || $contract['contract_type'] !== 'provincial' || (int)$contract['region_id'] !== $regionId) {
+            throw new InvalidArgumentException('قرارداد باید متعلق به استان انتخاب‌شده باشد.');
+        }
+        $contractName = (string)$contract['organization_name'];
 
         if (!fetch_one(
             "SELECT id FROM information_sources WHERE id=? AND is_active=1 LIMIT 1",
@@ -638,7 +648,7 @@ final class ContactBankController
                 $customerId = (int)$customer['id'];
                 $stmt = $this->db->prepare(
                     "UPDATE customers_tb
-                     SET customer_name=?, gender=?, age_group=?, organization_id=?,
+                     SET customer_name=?, gender=?, age_group=?, contract_id=?, organization_name_snapshot=?,
                          information_source_id=?, region_id=?, city_id=?, customer_branch_id=?, deleted_at=NULL
                      WHERE id=?"
                 );
@@ -646,11 +656,12 @@ final class ContactBankController
                     throw new RuntimeException('آماده‌سازی ویرایش مشتری ناموفق بود.');
                 }
                 $stmt->bind_param(
-                    'sssiiiiii',
+                    'sssissiiii',
                     $name,
                     $gender,
                     $age,
-                    $orgId,
+                    $contractId,
+                    $contractName,
                     $informationSourceId,
                     $regionId,
                     $cityId,
@@ -660,20 +671,21 @@ final class ContactBankController
             } else {
                 $stmt = $this->db->prepare(
                     "INSERT INTO customers_tb
-                     (customer_name, customer_phone_number, gender, age_group, organization_id,
+                     (customer_name, customer_phone_number, gender, age_group, contract_id, organization_name_snapshot,
                       information_source_id, customer_branch_id, region_id, city_id, created_by, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
                 );
                 if (!$stmt) {
                     throw new RuntimeException('آماده‌سازی ثبت مشتری ناموفق بود.');
                 }
                 $stmt->bind_param(
-                    'ssssiiiiii',
+                    'ssssissiiiii',
                     $name,
                     $phone,
                     $gender,
                     $age,
-                    $orgId,
+                    $contractId,
+                    $contractName,
                     $informationSourceId,
                     $customerBranchId,
                     $regionId,
@@ -695,21 +707,20 @@ final class ContactBankController
             $stmt = $this->db->prepare(
                 "UPDATE sms_bulk_numbers
                  SET customer_id=?, fullname=?, gender=?, age_group=?, region_id=?, city_id=?,
-                     master_organization_id=?, contact_status='in_club', contact_checked_at=NOW()
+                     contact_status='in_club', contact_checked_at=NOW()
                  WHERE id=?"
             );
             if (!$stmt) {
                 throw new RuntimeException('آماده‌سازی اتصال مخاطب ناموفق بود.');
             }
             $stmt->bind_param(
-                'isssiiii',
+                'issiii',
                 $customerId,
                 $name,
                 $gender,
                 $age,
                 $regionId,
                 $cityId,
-                $orgId,
                 $numberId
             );
             if (!$stmt->execute()) {
