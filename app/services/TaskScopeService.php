@@ -287,6 +287,71 @@ final class TaskScopeService
     }
 
     /**
+     * Role levels are measured by depth in the role-parent tree.
+     * Returns roles at the same depth as the user or any deeper level.
+     */
+    public function roleIdsAtSameOrLowerLevelForUser(int $userId): array
+    {
+        $user = $this->userRow($userId);
+        if (!$user || empty($user['role_id'])) {
+            return [];
+        }
+
+        if ($this->roleParentCache === null) {
+            $roles = fetch_all("SELECT id, parent_role_id FROM roles WHERE is_active = 1") ?: [];
+            $this->roleParentCache = [];
+            foreach ($roles as $role) {
+                $this->roleParentCache[(int)$role['id']] = $role['parent_role_id'] === null
+                    ? null
+                    : (int)$role['parent_role_id'];
+            }
+        }
+
+        $parentById = $this->roleParentCache;
+        $depthCache = [];
+        $depthOf = static function (int $roleId) use (&$depthCache, $parentById): ?int {
+            if (array_key_exists($roleId, $depthCache)) {
+                return $depthCache[$roleId];
+            }
+            if (!array_key_exists($roleId, $parentById)) {
+                return null;
+            }
+
+            $depth = 0;
+            $currentId = $roleId;
+            $visited = [$currentId => true];
+            while (true) {
+                $parentId = $parentById[$currentId] ?? null;
+                if ($parentId === null || $parentId <= 0 ||
+                    !array_key_exists($parentId, $parentById) ||
+                    isset($visited[$parentId])) {
+                    break;
+                }
+                $depth++;
+                $currentId = $parentId;
+                $visited[$currentId] = true;
+            }
+
+            return $depthCache[$roleId] = $depth;
+        };
+
+        $actorDepth = $depthOf((int)$user['role_id']);
+        if ($actorDepth === null) {
+            return [];
+        }
+
+        $eligibleRoleIds = [];
+        foreach (array_keys($parentById) as $roleId) {
+            $candidateDepth = $depthOf((int)$roleId);
+            if ($candidateDepth !== null && $candidateDepth >= $actorDepth) {
+                $eligibleRoleIds[] = (int)$roleId;
+            }
+        }
+
+        return $eligibleRoleIds;
+    }
+
+    /**
      * A cross-unit grant is directional: A -> B does not imply B -> A.
      * This check only authorizes task creation for the target unit; it does
      * not grant access to that unit's unrelated records.
