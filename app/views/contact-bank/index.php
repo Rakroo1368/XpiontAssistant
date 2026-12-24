@@ -96,7 +96,7 @@ $statusLabels = [
                         'age_group' => $number['display_age_group'] ?? 'نامشخص',
                         'region_id' => (int)$number['display_region_id'],
                         'city_id' => $number['display_city_id'] !== null ? (int)$number['display_city_id'] : '',
-                        'master_organization_id' => $number['master_organization_id'] !== null ? (int)$number['master_organization_id'] : '',
+                        'contract_id' => $number['contract_id'] !== null ? (int)$number['contract_id'] : '',
                     ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                     $contactStatus = $number['contact_status'] ?? 'unchecked';
                     ?>
@@ -104,7 +104,7 @@ $statusLabels = [
                         <td><?= (($page - 1) * $perPage) + $index + 1 ?></td>
                         <td class="contact-bank-phone" dir="ltr"><?= htmlspecialchars($number['normalized_phone'], ENT_QUOTES, 'UTF-8') ?></td>
                         <td><?= htmlspecialchars($number['display_name'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
-                        <td><?= htmlspecialchars($number['master_organization_name'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($number['related_contract_name'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
                         <td><?= htmlspecialchars($number['display_gender'] ?? 'نامشخص', ENT_QUOTES, 'UTF-8') ?></td>
                         <td><?= htmlspecialchars($number['display_age_group'] ?? 'نامشخص', ENT_QUOTES, 'UTF-8') ?></td>
                         <td><?= htmlspecialchars($number['region_name'] ?? '—', ENT_QUOTES, 'UTF-8') ?><?= !empty($number['city_name']) ? ' / ' . htmlspecialchars($number['city_name'], ENT_QUOTES, 'UTF-8') : '' ?></td>
@@ -160,11 +160,11 @@ $statusLabels = [
                             <input class="form-control" id="contactCustomerName" name="customer_name" maxlength="100" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="contactMasterOrganization">سازمان</label>
-                            <select class="form-select" id="contactMasterOrganization" name="master_organization_id" required>
-                                <option value="">انتخاب سازمان</option>
-                                <?php foreach ($masterOrganizations as $org): ?>
-                                    <option value="<?= (int)$org['id'] ?>"><?= htmlspecialchars($org['organization_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <label class="form-label" for="contactMasterOrganization">قرارداد مرتبط</label>
+                            <select class="form-select" id="contactMasterOrganization" name="contract_id" required>
+                                <option value="">انتخاب قرارداد</option>
+                                <?php foreach ($contracts as $contract): ?>
+                                    <option value="<?= (int)$contract['id'] ?>"><?= htmlspecialchars($contract['organization_name'], ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($contract['region_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>)</option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
