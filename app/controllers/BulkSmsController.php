@@ -97,7 +97,7 @@ final class BulkSmsController
             INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
             LEFT JOIN cities c ON c.id=o.city_id
-            LEFT JOIN organizations m ON m.id=o.master_organization_id
+            LEFT JOIN contracts ct ON ct.id=o.contract_id
             WHERE o.id=? LIMIT 1", 'ii', [$this->userId(), $organizationId]);
         if (!$organization) {
             throw new InvalidArgumentException('گروه پیدا نشد یا به استان آن دسترسی ندارید.');
