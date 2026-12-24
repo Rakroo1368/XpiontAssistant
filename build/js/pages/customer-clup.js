@@ -484,7 +484,7 @@ function validateCustomerForm() {
 
     // سازمان
 
-    if (!UI.hidden.organizationId?.value) {
+    if (!UI.hidden.organizationId?.value && !isEditingCustomer) {
 
 
         UI.search.organizationName
