@@ -466,11 +466,19 @@ final class EventService
 
     public function eligibleParticipants(): array
     {
+        $actor = $this->scope->userRow($this->actorId);
+        $actorUnitId = (int)($actor['unit_id'] ?? 0);
+        $eligibleRoleIds = $this->scope->roleIdsAtSameOrLowerLevelForUser($this->actorId);
+        if (!$actor || $actorUnitId <= 0 || !$eligibleRoleIds) {
+            return [];
+        }
+
+        $rolePlaceholders = implode(',', array_fill(0, count($eligibleRoleIds), '?'));
         $rows = $this->fetchAll(
             "SELECT u.id, u.full_name, COALESCE(r.role_name, 'بدون سمت') AS role_name,
                     COALESCE(bl.branch_names, 'بدون شعبه') AS branch_name
              FROM users u
-             LEFT JOIN roles r ON r.id = u.role_id AND r.is_active = 1
+             INNER JOIN roles r ON r.id = u.role_id AND r.is_active = 1
              LEFT JOIN (
                 SELECT assigned.user_id,
                        GROUP_CONCAT(DISTINCT b.branch_name ORDER BY b.branch_name SEPARATOR '، ') AS branch_names
@@ -484,21 +492,18 @@ final class EventService
                 GROUP BY assigned.user_id
              ) bl ON bl.user_id = u.id
              WHERE u.status = 1 AND u.deleted_at IS NULL
+               AND r.unit_id = ?
+               AND u.role_id IN ({$rolePlaceholders})
              ORDER BY u.full_name LIMIT 1500",
-            []
+            array_merge([$actorUnitId], $eligibleRoleIds)
         );
 
         $eligible = [];
         foreach ($rows as $row) {
             $userId = (int)$row['id'];
-            if ($userId === $this->actorId || $this->scope->hasFullSystemScope()) {
+            if ($userId === $this->actorId || $this->scope->shareRegion($this->actorId, $userId)) {
                 $eligible[] = $row;
-                continue;
             }
-            $allowed = $this->scope->isBranchScopedUser($this->actorId)
-                ? $this->scope->shareBranch($this->actorId, $userId)
-                : $this->scope->shareRegion($this->actorId, $userId);
-            if ($allowed) $eligible[] = $row;
         }
         return $eligible;
     }
@@ -529,6 +534,32 @@ final class EventService
             }
         }
         return $eligible;
+    }
+
+    private function isEligibleRelatedPerson(int $candidateUserId): bool
+    {
+        if ($candidateUserId === $this->actorId) {
+            return true;
+        }
+
+        $actor = $this->scope->userRow($this->actorId);
+        $candidate = $this->scope->userRow($candidateUserId);
+        if (!$actor || !$candidate) {
+            return false;
+        }
+
+        $actorUnitId = (int)($actor['unit_id'] ?? 0);
+        $candidateUnitId = (int)($candidate['unit_id'] ?? 0);
+        if ($actorUnitId <= 0 || $candidateUnitId !== $actorUnitId) {
+            return false;
+        }
+
+        $eligibleRoleIds = $this->scope->roleIdsAtSameOrLowerLevelForUser($this->actorId);
+        if (!in_array((int)($candidate['role_id'] ?? 0), $eligibleRoleIds, true)) {
+            return false;
+        }
+
+        return $this->scope->shareRegion($this->actorId, $candidateUserId);
     }
 
     private function validateEventInput(array $input): array
@@ -642,12 +673,8 @@ final class EventService
             if (!$candidate) {
                 throw new InvalidArgumentException('یکی از افراد انتخاب‌شده فعال نیست.');
             }
-            $allowed = $fullScope
-                || ($this->scope->isBranchScopedUser($this->actorId)
-                    ? $this->scope->shareBranch($this->actorId, $participantId)
-                    : $this->scope->shareRegion($this->actorId, $participantId));
-            if (!$allowed) {
-                throw new InvalidArgumentException('یکی از افراد انتخاب‌شده خارج از محدوده مجاز شماست.');
+            if (!$this->isEligibleRelatedPerson($participantId)) {
+                throw new InvalidArgumentException('افراد مرتبط باید هم‌استانی، هم‌واحد و هم‌سطح یا پایین‌تر از ثبت‌کننده باشند.');
             }
             $allowedParticipants[] = $participantId;
         }
