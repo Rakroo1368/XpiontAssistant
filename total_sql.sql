@@ -2106,6 +2106,7 @@ CREATE TABLE `sms_bulk_numbers` (
   `region_id` int(11) NOT NULL,
   `city_id` int(11) DEFAULT NULL,
   `master_organization_id` int(11) DEFAULT NULL,
+  `contract_id` bigint(20) unsigned DEFAULT NULL,
   `customer_id` int(11) DEFAULT NULL,
   `contact_status` enum('unchecked','in_club','no_data') NOT NULL DEFAULT 'unchecked',
   `contact_checked_at` datetime DEFAULT NULL,
@@ -2127,10 +2128,12 @@ CREATE TABLE `sms_bulk_numbers` (
   KEY `idx_sms_bulk_numbers_region_city` (`region_id`,`city_id`),
   KEY `idx_sms_bulk_numbers_customer` (`customer_id`),
   KEY `idx_sms_bulk_numbers_master_org` (`master_organization_id`),
+  KEY `idx_sms_bulk_numbers_contract` (`contract_id`),
   KEY `idx_sms_bulk_numbers_contact_status` (`contact_status`),
   KEY `fk_sms_bulk_numbers_city` (`city_id`),
   CONSTRAINT `fk_sms_bulk_numbers_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers_tb` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_sms_bulk_numbers_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_master_org` FOREIGN KEY (`master_organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_organization` FOREIGN KEY (`organization_id`) REFERENCES `sms_bulk_organizations` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
@@ -2142,6 +2145,7 @@ CREATE TABLE `sms_bulk_numbers` (
 -- region_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- city_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- master_organization_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- customer_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- contact_status | enum('unchecked','in_club','no_data') | Nullable=NO | Key=MUL | Default='\'unchecked\'' | Extra= | Comment=
 -- contact_checked_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
@@ -2161,6 +2165,7 @@ CREATE TABLE `sms_bulk_numbers` (
 -- fk_sms_bulk_numbers_city | city_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_contact_status | contact_status | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_customer | customer_id | Unique=NO | Sequence=1
+-- idx_sms_bulk_numbers_contract | contract_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_master_org | master_organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_org_active | organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_org_active | is_active | Unique=NO | Sequence=2
@@ -2174,6 +2179,7 @@ CREATE TABLE `sms_bulk_numbers` (
 -- Foreign Keys:
 -- city_id -> cities -> id | Constraint=fk_sms_bulk_numbers_city
 -- customer_id -> customers_tb -> id | Constraint=fk_sms_bulk_numbers_customer
+-- contract_id -> contracts -> id | Constraint=fk_sms_bulk_numbers_contract
 -- master_organization_id -> organizations -> id | Constraint=fk_sms_bulk_numbers_master_org
 -- organization_id -> sms_bulk_organizations -> id | Constraint=fk_sms_bulk_numbers_organization
 -- region_id -> regions -> id | Constraint=fk_sms_bulk_numbers_region
@@ -2189,6 +2195,7 @@ CREATE TABLE `sms_bulk_organizations` (
   `region_id` int(11) NOT NULL,
   `city_id` int(11) DEFAULT NULL,
   `master_organization_id` int(11) DEFAULT NULL,
+  `contract_id` bigint(20) unsigned DEFAULT NULL,
   `description` varchar(500) DEFAULT NULL,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_by` int(11) DEFAULT NULL,
@@ -2199,6 +2206,8 @@ CREATE TABLE `sms_bulk_organizations` (
   KEY `idx_sms_bulk_organizations_region` (`region_id`),
   KEY `idx_sms_bulk_organizations_city` (`city_id`),
   KEY `idx_sms_bulk_organizations_master_org` (`master_organization_id`),
+  KEY `idx_sms_bulk_organizations_contract` (`contract_id`),
+  CONSTRAINT `fk_sms_bulk_organizations_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_master_org` FOREIGN KEY (`master_organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
@@ -2210,6 +2219,7 @@ CREATE TABLE `sms_bulk_organizations` (
 -- region_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- city_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- master_organization_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- description | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
 -- created_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
@@ -2217,6 +2227,7 @@ CREATE TABLE `sms_bulk_organizations` (
 -- updated_at | timestamp | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
 
 -- Indexes:
+-- idx_sms_bulk_organizations_contract | contract_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_city | city_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_created_by | created_by | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_master_org | master_organization_id | Unique=NO | Sequence=1
@@ -2225,6 +2236,7 @@ CREATE TABLE `sms_bulk_organizations` (
 
 -- Foreign Keys:
 -- city_id -> cities -> id | Constraint=fk_sms_bulk_organizations_city
+-- contract_id -> contracts -> id | Constraint=fk_sms_bulk_organizations_contract
 -- master_organization_id -> organizations -> id | Constraint=fk_sms_bulk_organizations_master_org
 -- region_id -> regions -> id | Constraint=fk_sms_bulk_organizations_region
 
