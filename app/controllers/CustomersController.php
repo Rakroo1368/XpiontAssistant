@@ -1133,7 +1133,7 @@ class CustomersController
             CONCAT(
                 'ثبت مشتری: ', IFNULL(c.customer_name,'-'),
                 ' | تلفن: ', IFNULL(c.customer_phone_number,'-'),
-                ' | سازمان: ', IFNULL(c.organization_name_snapshot, org.organization_name, '-')
+                ' | سازمان: ', IFNULL(org.organization_name, '-')
             ) AS description,
             c.created_at AS event_time,
             NULL AS log_json
