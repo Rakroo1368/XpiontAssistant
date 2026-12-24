@@ -499,7 +499,7 @@ function validateCustomerForm() {
 
         showFormError(
             UI.forms.customer,
-            'سازمان را انتخاب کنید.'
+            'قرارداد مرتبط را انتخاب کنید.'
         );
 
 
@@ -3099,7 +3099,7 @@ const categoryFilter =
     makeSearchableSelect(
         document.getElementById('organizationId_Filter'),
         {
-            searchPlaceholder: 'جستجوی سازمان ...'
+            searchPlaceholder: 'جستجوی قرارداد ...'
         }
     );
     const branch_id =
@@ -3121,6 +3121,6 @@ const categoryFilter =
     makeSearchableSelect(
         document.getElementById('organization_Filter'),
         {
-            searchPlaceholder: 'جستجوی سازمان ...'
+            searchPlaceholder: 'جستجوی قرارداد ...'
         }
     );
