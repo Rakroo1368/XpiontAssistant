@@ -21,6 +21,7 @@ final class EventController
         $events = $service->visibleEvents();
         $canCreate = can('create_events');
         $participants = $canCreate ? $service->eligibleParticipants() : [];
+        $contracts = $canCreate ? $service->eligibleContracts() : [];
         $eligibleTasks = $canCreate ? $service->eligibleTasks() : [];
         $locations = $canCreate ? $service->eligibleLocations() : ['regions' => [], 'branches' => [], 'units' => []];
         $csrf = csrf_token();
@@ -50,6 +51,7 @@ final class EventController
                 ? $attachmentService->listForOwner('event', (int)$eventId)
                 : [];
             $participants = $detail['is_creator'] ? $service->eligibleParticipants() : [];
+            $contracts = $detail['is_creator'] ? $service->eligibleContracts() : [];
             $eligibleTasks = $detail['is_creator'] ? $service->eligibleTasks() : [];
             $locations = $detail['is_creator'] ? $service->eligibleLocations() : ['regions' => [], 'branches' => [], 'units' => []];
             $csrf = csrf_token();
@@ -123,7 +125,7 @@ final class EventController
             'location_text' => $_POST['location_text'] ?? '',
             'region_id' => $_POST['region_id'] ?? null,
             'branch_id' => $_POST['branch_id'] ?? null,
-            'unit_id' => $_POST['unit_id'] ?? null,
+            'contract_id' => $_POST['contract_id'] ?? null,
             'participant_user_ids' => $_POST['participant_user_ids'] ?? [],
             'task_ids' => $_POST['task_ids'] ?? [],
         ];
