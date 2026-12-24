@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-11-30 13:29:36
+-- Generated: 2026-12-24 16:36:11
 -- No data rows are exported.
 
 
@@ -51,6 +51,46 @@ CREATE TABLE `branches` (
 -- city_id -> cities -> id | Constraint=fk_branches_city
 -- region_id -> regions -> id | Constraint=fk_branches_region
 -- source_server_id -> source_servers -> id | Constraint=fk_branches_source_server
+
+
+-- ========================================
+-- Object: branch_sales
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `branch_sales` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `branch_id` int(11) NOT NULL,
+  `sale_date` date NOT NULL,
+  `organization_name` varchar(190) NOT NULL DEFAULT '',
+  `amount` decimal(18,0) NOT NULL DEFAULT 0,
+  `invoice_count` int(10) unsigned NOT NULL DEFAULT 0,
+  `external_ref` varchar(100) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_branch_sales` (`branch_id`,`sale_date`,`organization_name`),
+  KEY `idx_branch_sales_date` (`sale_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- branch_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- sale_date | date | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- organization_name | varchar(190) | Nullable=NO | Key= | Default='\'\'' | Extra= | Comment=
+-- amount | decimal(18,0) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- invoice_count | int(10) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- external_ref | varchar(100) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+-- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+
+-- Indexes:
+-- idx_branch_sales_date | sale_date | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_branch_sales | branch_id | Unique=YES | Sequence=1
+-- uq_branch_sales | sale_date | Unique=YES | Sequence=2
+-- uq_branch_sales | organization_name | Unique=YES | Sequence=3
+
+-- Foreign Keys:
 
 
 -- ========================================
@@ -307,7 +347,7 @@ CREATE TABLE `cdr` (
   KEY `link` (`linkedid`),
   KEY `ceq` (`sequence`),
   KEY `linkseq` (`linkedid`,`sequence`)
-) ENGINE=InnoDB AUTO_INCREMENT=1138099 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1020439 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- calldate | datetime | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
@@ -567,7 +607,7 @@ CREATE TABLE `contracts` (
   CONSTRAINT `fk_contracts_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_contracts_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_contracts_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -653,7 +693,7 @@ CREATE TABLE `contract_contacts` (
   PRIMARY KEY (`id`),
   KEY `idx_contract_contacts_contract` (`contract_id`),
   CONSTRAINT `fk_contract_contacts_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -670,6 +710,46 @@ CREATE TABLE `contract_contacts` (
 
 -- Foreign Keys:
 -- contract_id -> contracts -> id | Constraint=fk_contract_contacts_contract
+
+
+-- ========================================
+-- Object: contract_documents
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `contract_documents` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `contract_id` bigint(20) unsigned NOT NULL,
+  `file_name` varchar(100) NOT NULL,
+  `original_name` varchar(255) NOT NULL,
+  `mime_type` varchar(120) NOT NULL,
+  `file_size` int(10) unsigned NOT NULL DEFAULT 0,
+  `uploaded_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_contract_documents_contract` (`contract_id`),
+  KEY `fk_contract_documents_user` (`uploaded_by`),
+  CONSTRAINT `fk_contract_documents_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_contract_documents_user` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- file_name | varchar(100) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- original_name | varchar(255) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- mime_type | varchar(120) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- file_size | int(10) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- uploaded_by | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- fk_contract_documents_user | uploaded_by | Unique=NO | Sequence=1
+-- idx_contract_documents_contract | contract_id | Unique=NO | Sequence=1
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+-- contract_id -> contracts -> id | Constraint=fk_contract_documents_contract
+-- uploaded_by -> users -> id | Constraint=fk_contract_documents_user
 
 
 -- ========================================
@@ -726,7 +806,7 @@ CREATE TABLE `contract_photos` (
   KEY `fk_contract_photos_user` (`uploaded_by`),
   CONSTRAINT `fk_contract_photos_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_contract_photos_user` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -819,6 +899,8 @@ CREATE TABLE `customers_tb` (
   `customer_address` varchar(250) DEFAULT NULL,
   `customer_official_position` varchar(100) DEFAULT NULL,
   `customer_description` varchar(250) DEFAULT NULL,
+  `visit_reason_id` int(11) DEFAULT NULL,
+  `visit_result_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `phone_number` (`customer_phone_number`),
   KEY `fk_customer_organization` (`organization_id`),
@@ -827,13 +909,17 @@ CREATE TABLE `customers_tb` (
   KEY `fk_customer_created_by` (`created_by`),
   KEY `idx_customers_region` (`region_id`),
   KEY `idx_customers_city` (`city_id`),
+  KEY `idx_customers_visit_reason` (`visit_reason_id`),
+  KEY `idx_customers_visit_result` (`visit_result_id`),
   CONSTRAINT `fk_customer_branch` FOREIGN KEY (`customer_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customer_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_customer_info_source` FOREIGN KEY (`information_source_id`) REFERENCES `information_sources` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customer_organization` FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customers_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_customers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=344 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+  CONSTRAINT `fk_customers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_customers_visit_reason` FOREIGN KEY (`visit_reason_id`) REFERENCES `visit_reasons` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_customers_visit_result` FOREIGN KEY (`visit_result_id`) REFERENCES `visit_results` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=345 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -853,6 +939,8 @@ CREATE TABLE `customers_tb` (
 -- customer_address | varchar(250) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- customer_official_position | varchar(100) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- customer_description | varchar(250) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- visit_reason_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- visit_result_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 
 -- Indexes:
 -- fk_customer_branch | customer_branch_id | Unique=NO | Sequence=1
@@ -861,16 +949,115 @@ CREATE TABLE `customers_tb` (
 -- fk_customer_organization | organization_id | Unique=NO | Sequence=1
 -- idx_customers_city | city_id | Unique=NO | Sequence=1
 -- idx_customers_region | region_id | Unique=NO | Sequence=1
+-- idx_customers_visit_reason | visit_reason_id | Unique=NO | Sequence=1
+-- idx_customers_visit_result | visit_result_id | Unique=NO | Sequence=1
 -- phone_number | customer_phone_number | Unique=YES | Sequence=1
 -- PRIMARY | id | Unique=YES | Sequence=1
 
 -- Foreign Keys:
 -- city_id -> cities -> id | Constraint=fk_customers_city
 -- region_id -> regions -> id | Constraint=fk_customers_region
+-- visit_reason_id -> visit_reasons -> id | Constraint=fk_customers_visit_reason
+-- visit_result_id -> visit_results -> id | Constraint=fk_customers_visit_result
 -- customer_branch_id -> branches -> id | Constraint=fk_customer_branch
 -- created_by -> users -> id | Constraint=fk_customer_created_by
 -- information_source_id -> information_sources -> id | Constraint=fk_customer_info_source
 -- organization_id -> organizations -> id | Constraint=fk_customer_organization
+
+
+-- ========================================
+-- Object: customer_form_fields
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `customer_form_fields` (
+  `field_key` varchar(40) NOT NULL,
+  `is_enabled` tinyint(1) NOT NULL DEFAULT 1,
+  `is_required` tinyint(1) NOT NULL DEFAULT 0,
+  `updated_by` int(11) DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`field_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- field_key | varchar(40) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- is_enabled | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
+-- is_required | tinyint(1) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- updated_by | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+
+-- Indexes:
+-- PRIMARY | field_key | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
+-- Object: dashboards
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `dashboards` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `slug` varchar(80) NOT NULL,
+  `title` varchar(150) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `widgets_json` longtext NOT NULL,
+  `sort_order` int(11) NOT NULL DEFAULT 100,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_by` int(11) DEFAULT NULL,
+  `updated_by` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_dashboards_slug` (`slug`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | int(10) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- slug | varchar(80) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
+-- title | varchar(150) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- description | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- widgets_json | longtext | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- sort_order | int(11) | Nullable=NO | Key= | Default='100' | Extra= | Comment=
+-- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
+-- created_by | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- updated_by | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+-- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+
+-- Indexes:
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_dashboards_slug | slug | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
+-- Object: dashboard_roles
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `dashboard_roles` (
+  `dashboard_id` int(10) unsigned NOT NULL,
+  `role_id` int(11) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`dashboard_id`,`role_id`),
+  KEY `idx_dashboard_roles_role` (`role_id`),
+  CONSTRAINT `fk_dashboard_roles_dashboard` FOREIGN KEY (`dashboard_id`) REFERENCES `dashboards` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_dashboard_roles_role` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- dashboard_id | int(10) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- role_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_dashboard_roles_role | role_id | Unique=NO | Sequence=1
+-- PRIMARY | dashboard_id | Unique=YES | Sequence=1
+-- PRIMARY | role_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+-- dashboard_id -> dashboards -> id | Constraint=fk_dashboard_roles_dashboard
+-- role_id -> roles -> id | Constraint=fk_dashboard_roles_role
 
 
 -- ========================================
@@ -903,7 +1090,7 @@ CREATE TABLE `events` (
   CONSTRAINT `fk_events_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_unit` FOREIGN KEY (`unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -959,7 +1146,7 @@ CREATE TABLE `event_history` (
   KEY `idx_event_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_event_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_event_history_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1055,6 +1242,82 @@ CREATE TABLE `event_tasks` (
 
 
 -- ========================================
+-- Object: inbound_call_sms_log
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `inbound_call_sms_log` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `central_call_id` bigint(20) unsigned NOT NULL,
+  `source_server_id` int(10) unsigned NOT NULL,
+  `branch_id` int(11) NOT NULL,
+  `template_id` int(11) NOT NULL,
+  `customer_id` int(11) DEFAULT NULL,
+  `phone` varchar(15) NOT NULL,
+  `status` enum('pending','processing','sent','failed') NOT NULL DEFAULT 'pending',
+  `attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `sms_message_id` int(11) DEFAULT NULL,
+  `error` varchar(255) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `claimed_at` datetime DEFAULT NULL,
+  `processed_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_inbound_sms_template_phone` (`template_id`,`phone`),
+  KEY `idx_inbound_sms_status` (`status`,`id`),
+  KEY `idx_inbound_sms_call` (`central_call_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- central_call_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- source_server_id | int(10) unsigned | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- branch_id | int(11) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- template_id | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- customer_id | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- phone | varchar(15) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- status | enum('pending','processing','sent','failed') | Nullable=NO | Key=MUL | Default='\'pending\'' | Extra= | Comment=
+-- attempts | tinyint(3) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
+-- sms_message_id | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- error | varchar(255) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+-- claimed_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- processed_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+
+-- Indexes:
+-- idx_inbound_sms_call | central_call_id | Unique=NO | Sequence=1
+-- idx_inbound_sms_status | status | Unique=NO | Sequence=1
+-- idx_inbound_sms_status | id | Unique=NO | Sequence=2
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_inbound_sms_template_phone | template_id | Unique=YES | Sequence=1
+-- uq_inbound_sms_template_phone | phone | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+
+
+-- ========================================
+-- Object: inbound_call_sms_settings
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `inbound_call_sms_settings` (
+  `id` tinyint(3) unsigned NOT NULL,
+  `default_sms_account_id` int(11) DEFAULT NULL,
+  `updated_by` int(11) DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- id | tinyint(3) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- default_sms_account_id | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- updated_by | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+
+-- Indexes:
+-- PRIMARY | id | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
 -- Object: information_sources
 -- Type: BASE TABLE
 -- ========================================
@@ -1130,7 +1393,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1441 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1504 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1176,7 +1439,7 @@ CREATE TABLE `normalized_calls` (
   KEY `idx_src` (`src`),
   KEY `idx_dst` (`dst`),
   KEY `idx_did` (`did`)
-) ENGINE=InnoDB AUTO_INCREMENT=1013 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1072 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1321,7 +1584,7 @@ CREATE TABLE `permissions` (
   `permissions_module` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `permissions_slug` (`permissions_slug`)
-) ENGINE=InnoDB AUTO_INCREMENT=76 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=78 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2067,7 +2330,7 @@ CREATE TABLE `sms_messages` (
   CONSTRAINT `fk_sms_order` FOREIGN KEY (`order_id`) REFERENCES `orders_tb` (`id`) ON DELETE SET NULL,
   CONSTRAINT `sms_messages_ibfk_1` FOREIGN KEY (`panel_id`) REFERENCES `sms_panels` (`id`) ON DELETE CASCADE,
   CONSTRAINT `sms_messages_ibfk_2` FOREIGN KEY (`template_id`) REFERENCES `sms_templates` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=145 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=147 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2267,18 +2530,20 @@ CREATE TABLE `sms_templates` (
   `template_name` varchar(100) NOT NULL,
   `template_text` text NOT NULL,
   `category_id` int(10) unsigned NOT NULL,
+  `call_variant` enum('any','known_customer','unknown_customer') NOT NULL DEFAULT 'any',
   `is_active` tinyint(1) DEFAULT 1,
   `created_by` int(11) DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `fk_sms_templates_category` (`category_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- template_name | varchar(100) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
 -- template_text | text | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
 -- category_id | int(10) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- call_variant | enum('any','known_customer','unknown_customer') | Nullable=NO | Key= | Default='\'any\'' | Extra= | Comment=
 -- is_active | tinyint(1) | Nullable=YES | Key= | Default='1' | Extra= | Comment=
 -- created_by | int(11) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- created_at | datetime | Nullable=YES | Key= | Default='current_timestamp()' | Extra= | Comment=
@@ -2363,6 +2628,7 @@ CREATE TABLE `source_servers` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `inbound_sms_enabled` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_source_servers_code` (`code`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -2376,6 +2642,7 @@ CREATE TABLE `source_servers` (
 -- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
 -- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
 -- updated_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
+-- inbound_sms_enabled | tinyint(1) | Nullable=NO | Key= | Default='0' | Extra= | Comment=
 
 -- Indexes:
 -- PRIMARY | id | Unique=YES | Sequence=1
@@ -2423,7 +2690,7 @@ CREATE TABLE `tasks` (
   CONSTRAINT `fk_tasks_creator_unit` FOREIGN KEY (`creator_unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tasks_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_tasks_target_unit` FOREIGN KEY (`target_unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2480,6 +2747,7 @@ CREATE TABLE `task_followups` (
   `original_task_id` bigint(20) unsigned NOT NULL,
   `followup_task_id` bigint(20) unsigned NOT NULL,
   `snapshot_id` bigint(20) unsigned NOT NULL,
+  `purpose` enum('followup','next_stage') NOT NULL DEFAULT 'followup',
   `created_by` int(11) NOT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
@@ -2498,6 +2766,7 @@ CREATE TABLE `task_followups` (
 -- original_task_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- followup_task_id | bigint(20) unsigned | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
 -- snapshot_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- purpose | enum('followup','next_stage') | Nullable=NO | Key= | Default='\'followup\'' | Extra= | Comment=
 -- created_by | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
 
@@ -2534,7 +2803,7 @@ CREATE TABLE `task_history` (
   KEY `idx_task_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_task_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_history_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2573,6 +2842,7 @@ CREATE TABLE `task_notifications` (
   `scheduled_at` datetime NOT NULL DEFAULT current_timestamp(),
   `sent_at` datetime DEFAULT NULL,
   `read_at` datetime DEFAULT NULL,
+  `popup_dismissed_at` datetime DEFAULT NULL,
   `status` enum('pending','sent','failed','cancelled') NOT NULL DEFAULT 'pending',
   `attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `last_error` varchar(500) DEFAULT NULL,
@@ -2586,7 +2856,7 @@ CREATE TABLE `task_notifications` (
   CONSTRAINT `fk_task_notifications_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_notifications_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_notification_parent` CHECK (`task_id` is not null or `event_id` is not null)
-) ENGINE=InnoDB AUTO_INCREMENT=382 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=460 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2599,6 +2869,7 @@ CREATE TABLE `task_notifications` (
 -- scheduled_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
 -- sent_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- read_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- popup_dismissed_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- status | enum('pending','sent','failed','cancelled') | Nullable=NO | Key=MUL | Default='\'pending\'' | Extra= | Comment=
 -- attempts | tinyint(3) unsigned | Nullable=NO | Key= | Default='0' | Extra= | Comment=
 -- last_error | varchar(500) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
@@ -2638,7 +2909,7 @@ CREATE TABLE `task_observers` (
   KEY `idx_task_observers_task_type` (`task_id`,`observer_type`),
   CONSTRAINT `fk_task_observers_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_observers_user` FOREIGN KEY (`observer_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2703,7 +2974,7 @@ CREATE TABLE `task_recipients` (
   CONSTRAINT `fk_task_recipients_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_recipients_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_recipient_target` CHECK (`recipient_type` = 'individual' and `recipient_user_id` is not null and `recipient_branch_id` is null or `recipient_type` = 'branch' and `recipient_branch_id` is not null and `recipient_user_id` is null)
-) ENGINE=InnoDB AUTO_INCREMENT=309 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=347 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2774,7 +3045,7 @@ CREATE TABLE `task_recipient_history` (
   KEY `idx_task_recipient_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_task_recipient_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_recipient_history_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=177 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=181 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2799,6 +3070,29 @@ CREATE TABLE `task_recipient_history` (
 
 
 -- ========================================
+-- Object: task_recipient_roles
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `task_recipient_roles` (
+  `task_recipient_id` bigint(20) unsigned NOT NULL,
+  `role_id` int(11) NOT NULL,
+  PRIMARY KEY (`task_recipient_id`,`role_id`),
+  KEY `idx_task_recipient_roles_role` (`role_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Columns:
+-- task_recipient_id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- role_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+
+-- Indexes:
+-- idx_task_recipient_roles_role | role_id | Unique=NO | Sequence=1
+-- PRIMARY | task_recipient_id | Unique=YES | Sequence=1
+-- PRIMARY | role_id | Unique=YES | Sequence=2
+
+-- Foreign Keys:
+
+
+-- ========================================
 -- Object: task_responses
 -- Type: BASE TABLE
 -- ========================================
@@ -2806,6 +3100,7 @@ CREATE TABLE `task_responses` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `task_recipient_id` bigint(20) unsigned NOT NULL,
   `submitted_by` int(11) NOT NULL,
+  `author_side` enum('recipient','creator') NOT NULL DEFAULT 'recipient',
   `response_type` enum('text','event','mixed') NOT NULL DEFAULT 'text',
   `response_kind` enum('report','question') NOT NULL DEFAULT 'report',
   `response_text` mediumtext DEFAULT NULL,
@@ -2818,12 +3113,13 @@ CREATE TABLE `task_responses` (
   CONSTRAINT `fk_task_responses_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_submitter` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_supersedes` FOREIGN KEY (`supersedes_response_id`) REFERENCES `task_responses` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
 -- task_recipient_id | bigint(20) unsigned | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
 -- submitted_by | int(11) | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- author_side | enum('recipient','creator') | Nullable=NO | Key= | Default='\'recipient\'' | Extra= | Comment=
 -- response_type | enum('text','event','mixed') | Nullable=NO | Key= | Default='\'text\'' | Extra= | Comment=
 -- response_kind | enum('report','question') | Nullable=NO | Key= | Default='\'report\'' | Extra= | Comment=
 -- response_text | mediumtext | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
@@ -2859,7 +3155,7 @@ CREATE TABLE `task_response_comments` (
   KEY `fk_task_response_comments_author` (`author_user_id`),
   CONSTRAINT `fk_task_response_comments_author` FOREIGN KEY (`author_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_response_comments_response` FOREIGN KEY (`response_id`) REFERENCES `task_responses` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2924,7 +3220,7 @@ CREATE TABLE `task_unanswered_snapshots` (
   KEY `fk_task_unanswered_generator` (`generated_by`),
   CONSTRAINT `fk_task_unanswered_generator` FOREIGN KEY (`generated_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_unanswered_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2958,6 +3254,10 @@ CREATE TABLE `task_unanswered_snapshot_items` (
   `recipient_role_snapshot` varchar(100) DEFAULT NULL,
   `recipient_branch_snapshot` varchar(100) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `response_status` enum('not_required','pending','responded') DEFAULT NULL,
+  `execution_status` enum('new','tracking','in_progress','done') DEFAULT NULL,
+  `status_captured_at` datetime DEFAULT NULL,
+  `in_unanswered_list` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_task_unanswered_item_user` (`snapshot_id`,`recipient_user_id`),
   UNIQUE KEY `uq_task_unanswered_item_branch` (`snapshot_id`,`recipient_branch_id`),
@@ -2968,7 +3268,7 @@ CREATE TABLE `task_unanswered_snapshot_items` (
   CONSTRAINT `fk_task_unanswered_items_snapshot` FOREIGN KEY (`snapshot_id`) REFERENCES `task_unanswered_snapshots` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_unanswered_items_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_unanswered_item_target` CHECK (`recipient_type` = 'individual' and `recipient_user_id` is not null and `recipient_branch_id` is null or `recipient_type` = 'branch' and `recipient_branch_id` is not null and `recipient_user_id` is null)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2980,6 +3280,10 @@ CREATE TABLE `task_unanswered_snapshot_items` (
 -- recipient_role_snapshot | varchar(100) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- recipient_branch_snapshot | varchar(100) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+-- response_status | enum('not_required','pending','responded') | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- execution_status | enum('new','tracking','in_progress','done') | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- status_captured_at | datetime | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
+-- in_unanswered_list | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
 
 -- Indexes:
 -- fk_task_unanswered_items_branch | recipient_branch_id | Unique=NO | Sequence=1
@@ -3094,7 +3398,7 @@ CREATE TABLE `template_categories` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_template_categories_name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(10) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3121,7 +3425,7 @@ CREATE TABLE `template_category_branches` (
   `branch_id` int(11) NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `category_id` (`category_id`,`branch_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=70 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=71 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3347,6 +3651,62 @@ CREATE TABLE `user_regions` (
 
 
 -- ========================================
+-- Object: visit_reasons
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `visit_reasons` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `reason_name` varchar(150) NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 100,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_visit_reasons_name` (`reason_name`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- reason_name | varchar(150) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
+-- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
+-- sort_order | int(11) | Nullable=NO | Key= | Default='100' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_visit_reasons_name | reason_name | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
+-- Object: visit_results
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `visit_results` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `result_name` varchar(150) NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 100,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_visit_results_name` (`result_name`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
+-- result_name | varchar(150) | Nullable=NO | Key=UNI | Default=NULL | Extra= | Comment=
+-- is_active | tinyint(1) | Nullable=NO | Key= | Default='1' | Extra= | Comment=
+-- sort_order | int(11) | Nullable=NO | Key= | Default='100' | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- PRIMARY | id | Unique=YES | Sequence=1
+-- uq_visit_results_name | result_name | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
 -- Object: work_attachments
 -- Type: BASE TABLE
 -- ========================================
@@ -3370,7 +3730,7 @@ CREATE TABLE `work_attachments` (
   KEY `fk_work_attachments_deleted_by` (`deleted_by`),
   CONSTRAINT `fk_work_attachments_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_work_attachments_uploader` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
