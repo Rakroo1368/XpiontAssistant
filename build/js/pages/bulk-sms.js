@@ -137,12 +137,15 @@
         function filterGroupContracts() {
             const regionId = String(groupRegion.value || '');
             options.forEach(option => {
-                const visible = regionId !== '' && option.dataset.regionId === regionId;
+                const isNational = option.dataset.contractType === 'national';
+                const visible = isNational || (regionId !== '' && option.dataset.regionId === regionId);
                 option.hidden = !visible;
                 option.disabled = !visible;
             });
-            if (groupContract.selectedOptions[0] && groupContract.selectedOptions[0].value &&
-                groupContract.selectedOptions[0].dataset.regionId !== regionId) {
+            const selectedOption = groupContract.selectedOptions[0];
+            if (selectedOption && selectedOption.value &&
+                selectedOption.dataset.contractType !== 'national' &&
+                selectedOption.dataset.regionId !== regionId) {
                 groupContract.value = '';
             }
             if (groupContract._searchableInstance) groupContract._searchableInstance.setValue(groupContract.value);
@@ -164,13 +167,14 @@
         if (!groupEditContract || !groupEditRegionId) return;
         const regionId = String(groupEditRegionId.value || '');
         groupEditContractOptions.forEach(option => {
-            const visible = regionId !== '' && option.dataset.regionId === regionId;
+            const isNational = option.dataset.contractType === 'national';
+            const visible = isNational || (regionId !== '' && option.dataset.regionId === regionId);
             option.hidden = !visible;
             option.disabled = !visible;
         });
         const selected = groupEditContractOptions.find(option =>
             option.value === String(selectedId || groupEditContract.value) &&
-            option.dataset.regionId === regionId
+            (option.dataset.contractType === 'national' || option.dataset.regionId === regionId)
         );
         groupEditContract.value = selected ? selected.value : '';
         if (groupEditContract._searchableInstance) groupEditContract._searchableInstance.setValue(groupEditContract.value);
