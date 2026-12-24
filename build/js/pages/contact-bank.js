@@ -100,12 +100,16 @@
         if (!regionSelect || !contractSelect) return;
         const regionId = String(regionSelect.value || '');
         contractOptions.forEach(option => {
-            const visible = regionId !== '' && option.dataset.regionId === regionId;
+            const isNational = option.dataset.contractType === 'national';
+            const visible = isNational || (regionId !== '' && option.dataset.regionId === regionId);
             option.hidden = !visible;
             option.disabled = !visible;
         });
         const wanted = String(selectedId || contractSelect.value || '');
-        const selected = contractOptions.find(option => option.value === wanted && option.dataset.regionId === regionId);
+        const selected = contractOptions.find(option =>
+            option.value === wanted &&
+            (option.dataset.contractType === 'national' || option.dataset.regionId === regionId)
+        );
         contractSelect.value = selected ? selected.value : '';
         if (contractSelect._searchableInstance) contractSelect._searchableInstance.setValue(contractSelect.value);
     }
