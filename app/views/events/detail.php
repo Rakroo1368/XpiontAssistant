@@ -29,8 +29,9 @@ if (!empty($event['occurred_at'])) {
                 <div class="col-md-4"><strong>نوع:</strong> <?= event_detail_h($event['event_type'] ?: '—') ?></div>
                 <div class="col-md-4"><strong>منطقه:</strong> <?= event_detail_h($event['region_name'] ?: '—') ?></div>
                 <div class="col-md-4"><strong>شعبه:</strong> <?= event_detail_h($event['branch_name'] ?: '—') ?></div>
-                <div class="col-md-6"><strong>واحد:</strong> <?= event_detail_h($event['unit_name'] ?: '—') ?></div>
-                <div class="col-md-6"><strong>محل:</strong> <?= event_detail_h($event['location_text'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>واحد ثبت‌کننده:</strong> <?= event_detail_h($event['unit_name'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>قرارداد مرتبط:</strong> <?= event_detail_h($event['contract_name'] ?: '—') ?></div>
+                <div class="col-md-4"><strong>محل:</strong> <?= event_detail_h($event['location_text'] ?: '—') ?></div>
                 <div class="col-12"><strong>شرح و نتیجه:</strong><div class="mt-2" style="white-space:pre-wrap"><?= event_detail_h($event['description'] ?? '') ?></div></div>
             </div>
         </div>
@@ -135,11 +136,14 @@ if (!empty($event['occurred_at'])) {
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label" for="editEventUnit">واحد</label>
-                        <select class="form-select" id="editEventUnit" name="unit_id">
-                            <option value="">انتخاب نشده</option>
-                            <?php foreach ($locations['units'] as $unit): ?>
-                                <option value="<?= (int)$unit['id'] ?>" <?= (int)$event['unit_id'] === (int)$unit['id'] ? 'selected' : '' ?>><?= event_detail_h($unit['name']) ?></option>
+                        <label class="form-label" for="editEventContract">قرارداد مرتبط (اختیاری)</label>
+                        <select class="form-select" id="editEventContract" name="contract_id">
+                            <option value="">بدون اتصال به قرارداد</option>
+                            <?php foreach ($contracts as $contract): ?>
+                                <option value="<?= (int)$contract['id'] ?>" <?= (int)($event['contract_id'] ?? 0) === (int)$contract['id'] ? 'selected' : '' ?>>
+                                    <?= event_detail_h($contract['organization_name']) ?>
+                                    (<?= $contract['contract_type'] === 'national' ? 'سراسری' : event_detail_h($contract['region_name'] ?? '') ?>)
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
