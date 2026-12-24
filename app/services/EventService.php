@@ -273,43 +273,6 @@ final class EventService
             }
         }
 
-        $linked = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
-            "SELECT DISTINCT e.*, creator.full_name AS creator_name,
-                    r.name AS region_name, b.branch_name, un.name AS unit_name,
-                    ct.organization_name AS contract_name,
-                    t.id AS linked_task_id, t.creator_user_id AS linked_task_creator_id,
-                    t.hierarchy_visibility, t.task_kind, t.delivery_type, t.title AS linked_task_title,
-                    t.status AS linked_task_status, t.deleted_at AS linked_task_deleted_at
-             FROM events e
-             INNER JOIN event_tasks et ON et.event_id = e.id
-             INNER JOIN tasks t ON t.id = et.task_id
-             INNER JOIN users creator ON creator.id = e.creator_user_id
-             LEFT JOIN regions r ON r.id = e.region_id
-             LEFT JOIN branches b ON b.id = e.branch_id
-             LEFT JOIN units un ON un.id = e.unit_id
-             LEFT JOIN contracts ct ON ct.id = e.contract_id
-             WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL
-               ORDER BY e.occurred_at DESC LIMIT 500",
-            []
-        );
-        foreach ($linked as $row) {
-            $task = [
-                'id' => $row['linked_task_id'],
-                'creator_user_id' => $row['linked_task_creator_id'],
-                'hierarchy_visibility' => $row['hierarchy_visibility'],
-            ];
-            if (!isset($seen[(int)$row['id']]) && $this->taskWorkflow->canAccessTask($task)) {
-                unset(
-                    $row['linked_task_id'], $row['linked_task_creator_id'],
-                    $row['hierarchy_visibility'], $row['task_kind'],
-                    $row['delivery_type'], $row['linked_task_title'],
-                    $row['linked_task_status'], $row['linked_task_deleted_at']
-                );
-                $rows[] = $row;
-                $seen[(int)$row['id']] = true;
-            }
-        }
-
         usort($rows, static function ($a, $b) {
             return [$b['occurred_at'], (int)$b['id']] <=> [$a['occurred_at'], (int)$a['id']];
         });
@@ -345,6 +308,13 @@ final class EventService
         $isSuperior = !$isCreator
             && $this->canSeeAsSameScopeSuperior((int)$event['creator_user_id']);
 
+        // Task access does not independently grant access to the event itself.
+        // Event visibility is limited to its creator, related people and
+        // qualifying same-unit/same-province superiors.
+        if (!$isCreator && !$isParticipant && !$isSuperior) {
+            throw new RuntimeException('شما به این ایونت دسترسی ندارید.');
+        }
+
         $linkedTasks = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT t.id, t.title, t.status, t.creator_user_id, t.hierarchy_visibility
              FROM event_tasks et
@@ -352,17 +322,6 @@ final class EventService
              WHERE et.event_id = ? AND t.deleted_at IS NULL",
             [$eventId]
         );
-
-        $canSeeThroughTask = false;
-        foreach ($linkedTasks as $task) {
-            if ($this->taskWorkflow->canAccessTask($task)) {
-                $canSeeThroughTask = true;
-                break;
-            }
-        }
-        if (!$isCreator && !$isParticipant && !$isSuperior && !$canSeeThroughTask) {
-            throw new RuntimeException('شما به این ایونت دسترسی ندارید.');
-        }
 
         $participants = [];
         $tasks = [];
