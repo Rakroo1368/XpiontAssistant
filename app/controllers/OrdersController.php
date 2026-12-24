@@ -167,7 +167,7 @@ SELECT
 
     branches.branch_name AS customer_branch_name,
 
-    organizations.organization_name AS organization_name,
+    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     categories.category_name AS category_name,
 
@@ -182,8 +182,7 @@ LEFT JOIN customers_tb
     ON customers_tb.id = orders_tb.customer_id
 
 
-LEFT JOIN organizations
-    ON customers_tb.organization_id = organizations.id
+LEFT JOIN contracts ON contracts.id = customers_tb.contract_id
 
 
 LEFT JOIN order_statuses
@@ -601,7 +600,7 @@ LIMIT 1
 
     //         branches.branch_name AS customer_branch_name,
 
-    //         organizations.organization_name AS organization_name,
+    //         COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     //         products.product_name AS product_name,
     //         products.product_description AS product_description,
@@ -1262,7 +1261,7 @@ SELECT
 
     customer_branch.branch_name            AS customer_branch_name,
 
-    organizations.organization_name        AS organization_name,
+    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     products.product_name                  AS product_name,
     products.product_description           AS product_description,
@@ -1953,7 +1952,7 @@ SELECT
 
     customer_branch.branch_name            AS customer_branch_name,
 
-    organizations.organization_name        AS organization_name,
+    COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     products.product_name                  AS product_name,
     products.product_description           AS product_description,
@@ -2462,7 +2461,7 @@ LIMIT ? OFFSET ?
 
     //         //         branches.branch_name AS customer_branch_name,
 
-    //         //         organizations.organization_name AS organization_name,
+    //         //         COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     //         //         products.product_name AS product_name,
     //         //         products.product_description AS product_description,
@@ -2496,7 +2495,7 @@ LIMIT ? OFFSET ?
     // users.username AS creator_username,
 
     // creator_branch.branch_name AS creator_branch_name,
-    // organizations.organization_name AS organization_name,
+    // COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     // products.product_name AS product_name,
 
@@ -3025,7 +3024,7 @@ LIMIT ? OFFSET ?
 
     //             branches.branch_name AS customer_branch_name,
 
-    //             organizations.organization_name AS organization_name,
+    //             COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
     //             products.product_name AS product_name,
 
@@ -4013,7 +4012,7 @@ WHERE {$whereDeleted}
 
 
             $where .= "
-            AND customers_tb.organization_id = ?
+            AND customers_tb.contract_id = ?
         ";
 
             $params[] = $organizationId;
@@ -4235,7 +4234,7 @@ customer_branch.branch_name AS customer_branch_name,
 
 creator_branch.branch_name AS creator_branch_name,
 
-organizations.organization_name,
+COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
 
 categories.category_name,
 order_statuses.status_name
