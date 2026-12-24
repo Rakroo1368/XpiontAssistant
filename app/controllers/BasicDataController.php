@@ -71,6 +71,11 @@ class BasicDataController
             'permission' => 'view_customers'
         ],
 
+        'get_customer_contracts' => [
+            'method' => 'getCustomerContracts',
+            'permission' => 'view_customers'
+        ],
+
         'get_information_sources' => [
             'method' => 'getInformationSources',
             'permission' => 'view_customers'
@@ -260,6 +265,19 @@ class BasicDataController
             'items' => $products
         ]);
     }
+    private function getCustomerContracts(): void
+    {
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
+
+        $search = $this->postString('search');
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+
+        json_response([
+            'success' => true,
+            'items' => ContractAccessService::selectableContracts($userId, $search)
+        ]);
+    }
+
     private function getOrganizations(): void
     {
 
