@@ -228,8 +228,6 @@ final class EventService
              LEFT JOIN units un ON un.id = e.unit_id
              LEFT JOIN contracts ct ON ct.id = e.contract_id
              LEFT JOIN event_participants ep ON ep.event_id = e.id
-             LEFT JOIN event_tasks et ON et.event_id = e.id
-             LEFT JOIN tasks t ON t.id = et.task_id AND t.deleted_at IS NULL
              WHERE e.deleted_at IS NULL
                AND (e.creator_user_id = ? OR ep.user_id = ?)
              ORDER BY e.occurred_at DESC, e.id DESC
