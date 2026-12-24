@@ -555,6 +555,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
             <div class="contract-photos"><?php foreach ($contract['photos'] as $photo): ?><a
                         href="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" target="_blank" rel="noopener"><img
                             src="<?= contract_h(contract_photo_url($contractId, $photo)) ?>" alt="تصویر فضای سازمان"></a><?php endforeach; ?></div>
+            <?php if ($canManageCurrent): ?>
             <h4 id="contract-documents" style="margin-top:18px">مدارک قرارداد</h4>
             <?php if (empty($contract['documents'])): ?><p style="color:#6b7280">هنوز مدرکی برای این قرارداد ثبت نشده است.</p>
             <?php else: foreach ($contract['documents'] as $doc):
@@ -588,6 +589,7 @@ $csrf = $_SESSION['_csrf_token'] ?? '';
                 <form id="contractDocDeleteForm" method="post" action="/contracts/document-delete" style="display:none"><input
                         type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
                         name="contract_id" value="<?= $contractId ?>"></form>
+            <?php endif; ?>
             <?php endif; ?>
             <?php if ($canManageCurrent): ?><form method="post" action="/contracts/status" class="contract-actions"><input
                         type="hidden" name="_csrf_token" value="<?= contract_h($csrf) ?>"><input type="hidden"
