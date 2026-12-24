@@ -626,8 +626,7 @@ final class EventService
             );
             if (!$contract ||
                 !in_array($contract['contract_type'], ['national', 'provincial'], true) ||
-                ($contract['contract_type'] === 'national' && $contract['region_id'] !== null) ||
-                ($contract['contract_type'] === 'provincial' && $regionId !== null && (int)$contract['region_id'] !== $regionId)
+                ($contract['contract_type'] === 'national' && $contract['region_id'] !== null)
             ) {
                 throw new InvalidArgumentException('قرارداد باید سراسری یا متعلق به منطقه انتخاب‌شده باشد.');
             }
