@@ -151,10 +151,15 @@ final class TaskController
             $detail = $workflow->taskDetail((int)$taskId);
             if (empty($detail['is_creator'])) { http_response_code(403); echo 'فقط ثبت‌کننده تسک می‌تواند وضعیت همه مخاطبان را مشاهده کند.'; return; }
             $eventLocationOptions = ['regions' => [], 'branches' => [], 'units' => []];
+            $eventParticipants = [];
+            $eventContracts = [];
             $eventBranchScoped = false;
             if (can('create_events')) {
                 require_once BASE_PATH . '/app/services/EventService.php';
-                $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
+                $eventService = new EventService($this->db);
+                $eventLocationOptions = $eventService->eligibleLocations();
+                $eventParticipants = $eventService->eligibleParticipants();
+                $eventContracts = $eventService->eligibleContracts();
                 $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
             }
             require_once BASE_PATH . '/app/services/WorkAttachmentService.php';
@@ -202,10 +207,15 @@ final class TaskController
             $workflow = new TaskWorkflowService($this->db);
             $detail = $workflow->taskDetail((int)$taskId);
             $eventLocationOptions = ['regions' => [], 'branches' => [], 'units' => []];
+            $eventParticipants = [];
+            $eventContracts = [];
             $eventBranchScoped = false;
             if (can('create_events')) {
                 require_once BASE_PATH . '/app/services/EventService.php';
-                $eventLocationOptions = (new EventService($this->db))->eligibleLocations();
+                $eventService = new EventService($this->db);
+                $eventLocationOptions = $eventService->eligibleLocations();
+                $eventParticipants = $eventService->eligibleParticipants();
+                $eventContracts = $eventService->eligibleContracts();
                 $eventBranchScoped = (new TaskScopeService($this->db))->isBranchScopedUser((int)($_SESSION['user_id'] ?? 0));
             }
             $ownUnitId = (new TaskScopeService($this->db))->organizationalUnitId((int)($_SESSION['user_id'] ?? 0));
@@ -470,8 +480,11 @@ final class TaskController
                     'location_text' => $_POST['location_text'] ?? '',
                     'region_id' => $_POST['region_id'] ?? null,
                     'branch_id' => $_POST['branch_id'] ?? null,
-                    'unit_id' => $_POST['unit_id'] ?? null,
-                    'participant_user_ids' => [(int)($_SESSION['user_id'] ?? 0)],
+                    'contract_id' => $_POST['contract_id'] ?? null,
+                    'participant_user_ids' => array_values(array_unique(array_merge(
+                        is_array($_POST['participant_user_ids'] ?? null) ? $_POST['participant_user_ids'] : [],
+                        [(int)($_SESSION['user_id'] ?? 0)]
+                    ))),
                     'task_ids' => [(int)$taskId],
                 ]);
                 $workflow->linkEventToResponse((int)$taskId, (int)$responseId, $eventId);
