@@ -8,10 +8,6 @@ final class ContractAccessService
 {
     private static function hasFullSystemAccess(int $userId): bool
     {
-        if ($userId !== 1) {
-            return false;
-        }
-
         return fetch_one(
             "SELECT 1 AS allowed
              FROM user_permissions up
