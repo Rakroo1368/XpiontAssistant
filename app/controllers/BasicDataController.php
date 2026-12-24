@@ -280,43 +280,17 @@ class BasicDataController
 
     private function getOrganizations(): void
     {
-
+        // سازگاری نام اکشن قدیمی حفظ شده، اما داده‌ها از منبع اصلی قراردادها می‌آیند.
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
         $search = $this->postString('search');
-
-
-        if ($search !== '') {
-
-            $organizations = fetch_all(
-                "
-        SELECT *
-        FROM organizations
-        WHERE is_active = 1
-          AND organization_name LIKE ?
-        ORDER BY organization_name
-        ",
-                [
-                    "%{$search}%"
-                ]
-            );
-        } else {
-
-            $organizations = fetch_all(
-                "
-        SELECT *
-        FROM organizations
-        WHERE is_active = 1
-        ORDER BY organization_name
-        "
-            );
-        }
-
-
+        $userId = (int)($_SESSION['user_id'] ?? 0);
 
         json_response([
             'success' => true,
-            'items' => $organizations
+            'items' => ContractAccessService::selectableContracts($userId, $search)
         ]);
     }
+
     private function buildProductSearchQuery(string $text, array &$params): string
     {
         $words = preg_split('/\s+/', trim($text));
