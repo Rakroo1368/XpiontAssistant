@@ -167,7 +167,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                                 id="organizationId_Filter" data-col="organizationId">
 
                                                 <option value="">
-                                                    همه سازمان‌ها
+                                                    همه قراردادها
                                                 </option>
 
                                                 <?php foreach ($all_data["contracts"] as $org): ?>
@@ -298,7 +298,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                         <th>سن</th>
 
-                                        <th>سازمان</th>
+                                        <th>قرارداد مرتبط</th>
 
                                         <th>گروه محصولی</th>
 
@@ -496,7 +496,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                     <div class="col-12 col-md-6">
 
                                         <label class="form-label">
-                                            انتخاب سازمان
+                                            انتخاب قرارداد مرتبط
                                         </label>
 
                                         <div id="organization" class="search-select-placeholder"></div>
