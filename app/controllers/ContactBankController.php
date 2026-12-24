@@ -364,8 +364,7 @@ final class ContactBankController
     private function findCustomerByPhone(string $phone): ?array
     {
         return fetch_one(
-            "SELECT * FROM customers_tb
-             WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone_number,' ',''),'-',''),'+',''),'(',''),')',''),'.','')
+            "SELECT id, customer_name, customer_phone_number, gender, age_group, contract_id, deleted_at\n             FROM customers_tb\n             WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone_number,' ',''),'-',''),'+',''),'(',''),')',''),'.','')
                    IN (?,?,?,?)
              ORDER BY deleted_at IS NULL DESC,id DESC LIMIT 1",
             $this->phoneVariants($phone)
