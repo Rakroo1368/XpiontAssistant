@@ -506,10 +506,10 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
             c.customer_phone_number,
             c.gender,
             c.age_group,
-            c.organization_id,
+            c.contract_id,
             COALESCE(NULLIF(?, 0), c.customer_branch_id) AS customer_branch_id,
             c.region_id,
-            o.organization_name,
+            COALESCE(c.organization_name_snapshot, ct.organization_name) AS organization_name,
             r.name AS region_name,
             b.id AS branch_id,
             branch_number,
@@ -518,7 +518,7 @@ function buildSmsTemplateVariables($customerId, $branchOverrideId = null)
             b.location,
             b.Full_Name
         FROM customers_tb c
-        LEFT JOIN organizations o ON c.organization_id = o.id
+        LEFT JOIN contracts ct ON c.contract_id = ct.id
         LEFT JOIN regions r ON c.region_id = r.id
         LEFT JOIN branches b ON b.id = COALESCE(NULLIF(?, 0), c.customer_branch_id)
         WHERE c.id = ?
