@@ -1452,7 +1452,7 @@ UNION ALL
                     'customer_phone_number' => $customer_phone_number,
                     'gender'                => $gender,
                     'age_group'             => $age_group,
-                    'organization_id'       => $organizationId,
+                    'contract_id'           => $organizationId,
                     'information_source'    => $information_source,
                     'branch_id'             => $branch_id_filter,
                     'start_date'            => $_POST['start_date'] ?? null,
