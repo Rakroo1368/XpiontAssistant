@@ -714,7 +714,7 @@ final class ContactBankController
                 throw new RuntimeException('آماده‌سازی اتصال مخاطب ناموفق بود.');
             }
             $stmt->bind_param(
-                'issiii',
+                'isssiii',
                 $customerId,
                 $name,
                 $gender,
