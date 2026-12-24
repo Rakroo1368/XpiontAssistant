@@ -7,11 +7,11 @@
             ['bulkManualRegion', 'انتخاب استان کمپین', 'جستجوی نام استان...'],
             ['bulkGroupRegion', 'انتخاب استان گروه', 'جستجوی نام استان...'],
             ['bulkGroupCity', 'کل استان', 'جستجوی نام شهر...'],
-            ['bulkGroupContract', 'بدون اتصال به سازمان مرتبط', 'جستجوی نام قرارداد...'],
+            ['bulkGroupContract', 'بدون اتصال به قرارداد', 'جستجوی نام قرارداد...'],
             ['bulkImportOrganization', 'انتخاب گروه مقصد', 'جستجوی نام گروه، استان یا شهر...'],
             ['bulkManualOrganization', 'انتخاب گروه', 'جستجوی نام گروه، استان یا شهر...'],
             ['bulkGroupEditCity', 'کل استان', 'جستجوی نام شهر...'],
-            ['bulkGroupEditContract', 'بدون اتصال به سازمان مرتبط', 'جستجوی نام قرارداد...']
+            ['bulkGroupEditContract', 'بدون اتصال به قرارداد', 'جستجوی نام قرارداد...']
         ];
         searchableSelects.forEach(([id, placeholder, searchPlaceholder]) => {
             const select = document.getElementById(id);
@@ -130,12 +130,51 @@
         filterGroupCities();
     }
 
-    // ویرایش گروه‌های موجود و اتصال آن‌ها به سازمان مرتبط / شهر
+    // قراردادهای مرتبط فقط برای استان انتخاب‌شده نمایش داده شوند.
+    const groupContract = document.getElementById('bulkGroupContract');
+    if (groupRegion && groupContract) {
+        const options = [...groupContract.options].slice(1);
+        function filterGroupContracts() {
+            const regionId = String(groupRegion.value || '');
+            options.forEach(option => {
+                const visible = regionId !== '' && option.dataset.regionId === regionId;
+                option.hidden = !visible;
+                option.disabled = !visible;
+            });
+            if (groupContract.selectedOptions[0] && groupContract.selectedOptions[0].value &&
+                groupContract.selectedOptions[0].dataset.regionId !== regionId) {
+                groupContract.value = '';
+            }
+            if (groupContract._searchableInstance) groupContract._searchableInstance.setValue(groupContract.value);
+        }
+        groupRegion.addEventListener('change', filterGroupContracts);
+        filterGroupContracts();
+    }
+
+    // ویرایش گروه‌های موجود و اتصال آن‌ها به قرارداد مرتبط / شهر
     const groupEditModalElement = document.getElementById('bulkGroupEditModal');
     const groupEditModal = groupEditModalElement ? new bootstrap.Modal(groupEditModalElement) : null;
     const groupEditCity = document.getElementById('bulkGroupEditCity');
     const groupEditRegionId = document.getElementById('bulkGroupEditRegionId');
     const groupEditCityOptions = groupEditCity ? [...groupEditCity.options].slice(1) : [];
+    const groupEditContract = document.getElementById('bulkGroupEditContract');
+    const groupEditContractOptions = groupEditContract ? [...groupEditContract.options].slice(1) : [];
+
+    function filterEditedGroupContracts(selectedId = '') {
+        if (!groupEditContract || !groupEditRegionId) return;
+        const regionId = String(groupEditRegionId.value || '');
+        groupEditContractOptions.forEach(option => {
+            const visible = regionId !== '' && option.dataset.regionId === regionId;
+            option.hidden = !visible;
+            option.disabled = !visible;
+        });
+        const selected = groupEditContractOptions.find(option =>
+            option.value === String(selectedId || groupEditContract.value) &&
+            option.dataset.regionId === regionId
+        );
+        groupEditContract.value = selected ? selected.value : '';
+        if (groupEditContract._searchableInstance) groupEditContract._searchableInstance.setValue(groupEditContract.value);
+    }
 
     function filterEditedGroupCities(selectedId = '') {
         if (!groupEditCity || !groupEditRegionId) return;
@@ -168,6 +207,7 @@
         if (editMaster._searchableInstance) editMaster._searchableInstance.setValue(editMaster.value);
         document.getElementById('bulkGroupEditDescription').value = group.description || '';
         filterEditedGroupCities(String(group.city_id || ''));
+        filterEditedGroupContracts(String(group.contract_id || ''));
         groupEditModal.show();
     });
 
