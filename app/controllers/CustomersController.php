@@ -364,7 +364,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+            contracts.organization_name AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         {$baseSql}
@@ -606,7 +606,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+            contracts.organization_name AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         {$baseSql}
@@ -664,7 +664,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+            contracts.organization_name AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         FROM customers_tb
@@ -711,7 +711,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+            contracts.organization_name AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         FROM customers_tb
@@ -1416,7 +1416,7 @@ UNION ALL
             customers_tb.created_at,
 
             branches.branch_name AS branch_name,
-            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
+            contracts.organization_name AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name,
             information_sources.source_name AS information_source_name
