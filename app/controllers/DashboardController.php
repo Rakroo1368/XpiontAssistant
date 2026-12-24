@@ -386,13 +386,13 @@ class DashboardController
                 SELECT
                     DATE(c.created_at) AS record_date,
                     COALESCE(
-                        o.organization_name,
+                        COALESCE(c.organization_name_snapshot, ct.organization_name),
                         'بدون سازمان'
                     ) AS label,
                     COUNT(c.id) AS total
                 FROM customers_tb c
-                LEFT JOIN organizations o
-                    ON c.organization_id = o.id
+                LEFT JOIN contracts ct
+                    ON c.contract_id = ct.id
                 WHERE c.customer_branch_id IN ($branchPlaceholders)
                 AND c.deleted_at IS NULL
                 AND c.created_at >= DATE_SUB(
@@ -402,7 +402,7 @@ class DashboardController
                 GROUP BY
                     record_date,
                     o.id,
-                    o.organization_name
+                    COALESCE(c.organization_name_snapshot, ct.organization_name)
                 ORDER BY
                     record_date ASC
             ", $branchIds);
@@ -489,18 +489,18 @@ class DashboardController
             $customersByOrganization = fetch_all("
                 SELECT
                     COALESCE(
-                        o.organization_name,
+                        COALESCE(c.organization_name_snapshot, ct.organization_name),
                         'بدون سازمان'
                     ) AS organization_name,
                     COUNT(c.id) AS total
                 FROM customers_tb c
-                LEFT JOIN organizations o
-                    ON c.organization_id = o.id
+                LEFT JOIN contracts ct
+                    ON c.contract_id = ct.id
                 WHERE c.customer_branch_id IN ($branchPlaceholders)
                 AND c.deleted_at IS NULL
                 GROUP BY
                     o.id,
-                    o.organization_name
+                    COALESCE(c.organization_name_snapshot, ct.organization_name)
                 ORDER BY total DESC
             ", $branchIds);
         }
