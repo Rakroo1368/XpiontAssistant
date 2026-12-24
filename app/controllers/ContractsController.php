@@ -932,14 +932,17 @@ final class ContractsController
             [$id]
         );
 
-        if (!$contract || !$this->canViewContract($contract)) return null;
+        if (!$contract || !$this->canManageContract($contract)) return null;
 
         $contract['purchase_process'] = $this->sanitizePurchaseProcess((string)($contract['purchase_process'] ?? ''));
 
         $contract['contacts'] = $this->rows('SELECT * FROM contract_contacts WHERE contract_id=? ORDER BY sort_order, id', 'i', [$id]);
 
         $contract['photos'] = $this->rows('SELECT * FROM contract_photos WHERE contract_id=? ORDER BY id DESC', 'i', [$id]);
-        $contract['documents'] = $this->rows('SELECT d.*, u.full_name AS uploader_name FROM contract_documents d LEFT JOIN users u ON u.id=d.uploaded_by WHERE d.contract_id=? ORDER BY d.id DESC', 'i', [$id]);
+        // مدارک فقط برای مدیران مجاز همین قرارداد بارگذاری می‌شوند؛ همان شرط گزارش پیگیری و نظرات.
+        $contract['documents'] = $this->canManageContract($contract)
+            ? $this->rows('SELECT d.*, u.full_name AS uploader_name FROM contract_documents d LEFT JOIN users u ON u.id=d.uploaded_by WHERE d.contract_id=? ORDER BY d.id DESC', 'i', [$id])
+            : [];
 
         $contract['followups'] = $this->rows('SELECT f.*, u.full_name, r.role_name, r.role_slug FROM contract_followups f LEFT JOIN users u ON u.id=f.user_id LEFT JOIN roles r ON r.id=u.role_id WHERE f.contract_id=? ORDER BY f.id DESC', 'i', [$id]);
 
@@ -1657,7 +1660,7 @@ final class ContractsController
         }
     }
 
-    /** مشاهده یا دانلود مدرک با همان سطح دسترسی مشاهده‌ی قرارداد. */
+    /** مشاهده یا دانلود مدرک فقط برای مدیران مجاز همان قرارداد. */
     public function document(): void
     {
         require_login();
