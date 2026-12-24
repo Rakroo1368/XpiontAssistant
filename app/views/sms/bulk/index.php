@@ -326,7 +326,10 @@ $statusLabels = [
                     </label>
                     <label>سازمان مرتبط<select name="contract_id" id="bulkGroupContract">
                         <option value="">بدون اتصال به قرارداد</option>
-                        <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>" data-region-id="<?= (int)$contract['region_id'] ?>"><?= bulk_h($contract['organization_name']) ?> (<?= bulk_h($contract['region_name']) ?>)</option><?php endforeach; ?>
+                        <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>"
+                                    data-region-id="<?= $contract['region_id'] !== null ? (int)$contract['region_id'] : '' ?>"
+                                    data-contract-type="<?= bulk_h($contract['contract_type']) ?>"><?= bulk_h($contract['organization_name']) ?>
+                                    (<?= $contract['contract_type'] === 'national' ? 'سراسری' : bulk_h($contract['region_name'] ?? '') ?>)</option><?php endforeach; ?>
                     </select></label>
                     <label>نام گروه مخاطبان<input name="organization_name" maxlength="190" required placeholder="مثلاً بازنشستگان آموزش‌وپرورش"></label>
                     <label>توضیحات<input name="description" maxlength="500" placeholder="توضیحات اختیاری"></label>
