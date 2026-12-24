@@ -24,7 +24,7 @@ class BasicDataController
             'categories',
             'information_sources',
             'order_statuses',
-            'organizations',
+            'contracts',
             'products',
             'order_statuses'
         ];
