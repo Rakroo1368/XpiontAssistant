@@ -45,8 +45,8 @@ class Customers_orders_inactive_Controller
         $sql = "SELECT * From products";
         $products = fetch_all($sql);
 
-        $sql = "SELECT id, organization_name FROM contracts WHERE status IN ('active', 'renewing', 'inactive') ORDER BY organization_name";
-        $organizations = fetch_all($sql);
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
+        $organizations = ContractAccessService::selectableContracts((int)$userId);
 
 
         $sql = "SELECT * From information_sources";
