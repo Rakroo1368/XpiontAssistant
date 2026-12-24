@@ -7,11 +7,11 @@
             ['bulkManualRegion', 'انتخاب استان کمپین', 'جستجوی نام استان...'],
             ['bulkGroupRegion', 'انتخاب استان گروه', 'جستجوی نام استان...'],
             ['bulkGroupCity', 'کل استان', 'جستجوی نام شهر...'],
-            ['bulkGroupMasterOrganization', 'بدون اتصال به سازمان مادر', 'جستجوی نام سازمان مادر...'],
+            ['bulkGroupContract', 'بدون اتصال به سازمان مرتبط', 'جستجوی نام قرارداد...'],
             ['bulkImportOrganization', 'انتخاب گروه مقصد', 'جستجوی نام گروه، استان یا شهر...'],
             ['bulkManualOrganization', 'انتخاب گروه', 'جستجوی نام گروه، استان یا شهر...'],
             ['bulkGroupEditCity', 'کل استان', 'جستجوی نام شهر...'],
-            ['bulkGroupEditMaster', 'بدون اتصال به سازمان مادر', 'جستجوی نام سازمان مادر...']
+            ['bulkGroupEditContract', 'بدون اتصال به سازمان مرتبط', 'جستجوی نام قرارداد...']
         ];
         searchableSelects.forEach(([id, placeholder, searchPlaceholder]) => {
             const select = document.getElementById(id);
@@ -130,7 +130,7 @@
         filterGroupCities();
     }
 
-    // ویرایش گروه‌های موجود و اتصال آن‌ها به سازمان مادر / شهر
+    // ویرایش گروه‌های موجود و اتصال آن‌ها به سازمان مرتبط / شهر
     const groupEditModalElement = document.getElementById('bulkGroupEditModal');
     const groupEditModal = groupEditModalElement ? new bootstrap.Modal(groupEditModalElement) : null;
     const groupEditCity = document.getElementById('bulkGroupEditCity');
@@ -163,8 +163,8 @@
         const regionOption = [...document.getElementById('bulkGroupRegion').options]
             .find(option => option.value === String(group.region_id));
         document.getElementById('bulkGroupEditRegionName').value = regionOption ? regionOption.textContent.trim() : '';
-        document.getElementById('bulkGroupEditMaster').value = group.master_organization_id || '';
-        const editMaster = document.getElementById('bulkGroupEditMaster');
+        document.getElementById('bulkGroupEditContract').value = group.contract_id || '';
+        const editMaster = document.getElementById('bulkGroupEditContract');
         if (editMaster._searchableInstance) editMaster._searchableInstance.setValue(editMaster.value);
         document.getElementById('bulkGroupEditDescription').value = group.description || '';
         filterEditedGroupCities(String(group.city_id || ''));
