@@ -128,7 +128,7 @@ final class ContactBankController
                            COALESCE(cu.region_id,n.region_id) AS display_region_id,
                            COALESCE(cu.city_id,n.city_id) AS display_city_id,
                            COALESCE(cu.contract_id,n.contract_id,o.contract_id) AS contract_id,
-                           COALESCE(cu.organization_name_snapshot,ct.organization_name) AS related_contract_name,
+                           ct.organization_name AS related_contract_name,
                            COALESCE(cu.customer_name,n.fullname) AS display_name,
                            COALESCE(cu.gender,n.gender) AS display_gender,
                            COALESCE(cu.age_group,n.age_group) AS display_age_group,
@@ -389,7 +389,11 @@ final class ContactBankController
             $name=(string)$customer['customer_name'];
             $gender=(string)($customer['gender'] ?? 'نامشخص');
             $age=(string)($customer['age_group'] ?? 'نامشخص');
-            $contractId=!empty($customer['contract_id'])?(int)$customer['contract_id']:null;
+            $contractId = !empty($customer['contract_id'])
+                ? (int)$customer['contract_id']
+                : (!empty($number['contract_id'])
+                    ? (int)$number['contract_id']
+                    : (!empty($number['group_contract_id']) ? (int)$number['group_contract_id'] : null));
             $stmt->bind_param('isssii',$customerId,$name,$gender,$age,$contractId,$numberId);
             if(!$stmt->execute()){ $err=$stmt->error; $stmt->close(); throw new RuntimeException($err); }
             $stmt->close();
