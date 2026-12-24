@@ -492,6 +492,15 @@ final class BulkSmsController
             if (!$stmt->execute()) throw new RuntimeException('ویرایش گروه انجام نشد: ' . $stmt->error);
             $stmt->close();
 
+            $oldContractId = $old['contract_id'] !== null ? (int)$old['contract_id'] : null;
+            $stmt = $this->db->prepare("UPDATE sms_bulk_numbers
+                SET contract_id=?
+                WHERE organization_id=? AND (contract_id IS NULL OR contract_id=?)");
+            if (!$stmt) throw new RuntimeException('آماده‌سازی همگام‌سازی قرارداد مخاطبان ناموفق بود.');
+            $stmt->bind_param('iii', $contractId, $id, $oldContractId);
+            if (!$stmt->execute()) throw new RuntimeException('همگام‌سازی قرارداد مخاطبان انجام نشد: ' . $stmt->error);
+            $stmt->close();
+
             $oldCityId = $old['city_id'] !== null ? (int)$old['city_id'] : null;
             $stmt = $this->db->prepare("UPDATE sms_bulk_numbers
                 SET city_id=?
