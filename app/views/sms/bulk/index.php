@@ -437,7 +437,10 @@ $statusLabels = [
                             </label>
                             <label>سازمان مرتبط<select name="contract_id" id="bulkGroupEditContract">
                                 <option value="">بدون اتصال به قرارداد</option>
-                                <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>" data-region-id="<?= (int)$contract['region_id'] ?>"><?= bulk_h($contract['organization_name']) ?> (<?= bulk_h($contract['region_name']) ?>)</option><?php endforeach; ?>
+                                <?php foreach ($relatedContracts as $contract): ?><option value="<?= (int)$contract['id'] ?>"
+                                    data-region-id="<?= $contract['region_id'] !== null ? (int)$contract['region_id'] : '' ?>"
+                                    data-contract-type="<?= bulk_h($contract['contract_type']) ?>"><?= bulk_h($contract['organization_name']) ?>
+                                    (<?= $contract['contract_type'] === 'national' ? 'سراسری' : bulk_h($contract['region_name'] ?? '') ?>)</option><?php endforeach; ?>
                             </select></label>
                             <label>توضیحات<input name="description" id="bulkGroupEditDescription" maxlength="500"></label>
                             <small>استان گروه ثابت است. در صورت تغییر شهر یا سازمان مرتبط، شماره‌هایی که هنوز مقدار اختصاصی ندارند با گروه هماهنگ می‌شوند.</small>
