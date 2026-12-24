@@ -1,6 +1,7 @@
 <?php
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/services/CustomerFormFields.php';
+require_once BASE_PATH . '/app/services/ContractAccessService.php';
 
 class CustomersController
 {
@@ -26,13 +27,13 @@ class CustomersController
             'categories',
             'information_sources',
             'order_statuses',
-            'organizations',
             'products',
             'regions',
             'cities'
         ];
 
         $all_data = [];
+        $all_data['contracts'] = ContractAccessService::selectableContracts((int)$userId);
         foreach ($tables as $table) {
             $query = "SELECT * FROM `$table` WHERE is_active = 1";
             $result = fetch_all($query);  // استفاده از تابع فعلی‌ات
@@ -195,8 +196,8 @@ class CustomersController
             ON information_sources.id = customers_tb.information_source_id
         LEFT JOIN branches
             ON branches.id = customers_tb.customer_branch_id
-        LEFT JOIN organizations
-            ON organizations.id = customers_tb.organization_id
+        LEFT JOIN contracts
+            ON contracts.id = customers_tb.contract_id
         LEFT JOIN regions
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
@@ -291,7 +292,7 @@ class CustomersController
         }
 
         if ($organizationId > 0) {
-            $where .= " AND customers_tb.organization_id = ? ";
+            $where .= " AND customers_tb.contract_id = ? ";
             $params[] = $organizationId;
         }
 
@@ -363,7 +364,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            organizations.organization_name AS organization_name,
+            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         {$baseSql}
@@ -437,8 +438,8 @@ class CustomersController
             ON information_sources.id = customers_tb.information_source_id
         LEFT JOIN branches
             ON branches.id = customers_tb.customer_branch_id
-        LEFT JOIN organizations
-            ON organizations.id = customers_tb.organization_id
+        LEFT JOIN contracts
+            ON contracts.id = customers_tb.contract_id
         LEFT JOIN regions
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
@@ -533,7 +534,7 @@ class CustomersController
         }
 
         if ($organizationId > 0) {
-            $where .= " AND customers_tb.organization_id = ? ";
+            $where .= " AND customers_tb.contract_id = ? ";
             $params[] = $organizationId;
         }
 
@@ -605,7 +606,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            organizations.organization_name AS organization_name,
+            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         {$baseSql}
@@ -663,7 +664,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            organizations.organization_name AS organization_name,
+            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         FROM customers_tb
@@ -671,8 +672,8 @@ class CustomersController
             ON information_sources.id = customers_tb.information_source_id
         LEFT JOIN branches
             ON branches.id = customers_tb.customer_branch_id
-        LEFT JOIN organizations
-            ON organizations.id = customers_tb.organization_id
+        LEFT JOIN contracts
+            ON contracts.id = customers_tb.contract_id
         LEFT JOIN regions
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
@@ -710,7 +711,7 @@ class CustomersController
             customers_tb.*,
             information_sources.source_name AS information_source_name,
             branches.branch_name AS branch_name,
-            organizations.organization_name AS organization_name,
+            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name
         FROM customers_tb
@@ -718,8 +719,8 @@ class CustomersController
             ON information_sources.id = customers_tb.information_source_id
         LEFT JOIN branches
             ON branches.id = customers_tb.customer_branch_id
-        LEFT JOIN organizations
-            ON organizations.id = customers_tb.organization_id
+        LEFT JOIN contracts
+            ON contracts.id = customers_tb.contract_id
         LEFT JOIN regions
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
@@ -745,6 +746,7 @@ class CustomersController
     {
 
         $data = $this->getCustomerFormData();
+        $this->validateSelectableCustomerContract($data);
 
         $this->validateVisitLookups($data);
 
@@ -786,7 +788,8 @@ class CustomersController
             customer_name,
             gender,
             age_group,
-            organization_id,
+            contract_id,
+            organization_name_snapshot,
             customer_description,
             information_source_id,
             nationalCode,
@@ -807,7 +810,8 @@ class CustomersController
                 $data['customer_name'],
                 $data['gender'],
                 $data['age_group'],
-                $data['organization_id'],
+                $data['contract_id'],
+                $data['organization_name_snapshot'],
                 $data['customer_description'],
                 $data['information_source_id'] ?: null,
                 $data['nationalCode'],
@@ -873,6 +877,7 @@ class CustomersController
     {
 
         $data = $this->getCustomerFormData();
+        $this->validateSelectableCustomerContract($data);
 
         $this->validateVisitLookups($data);
 
@@ -924,7 +929,8 @@ class CustomersController
             customer_name=?,
             gender=?,
             age_group=?,
-            organization_id=?,
+            contract_id=?,
+            organization_name_snapshot=?,
             information_source_id=?,
             nationalCode=?,
             customer_description=?,
@@ -941,7 +947,8 @@ class CustomersController
                 $data['customer_name'],
                 $data['gender'],
                 $data['age_group'],
-                $data['organization_id'],
+                $data['contract_id'],
+                $data['organization_name_snapshot'],
                 $data['information_source_id'] ?: null,
                 $data['nationalCode'],
                 $data['customer_description'],
@@ -1126,13 +1133,13 @@ class CustomersController
             CONCAT(
                 'ثبت مشتری: ', IFNULL(c.customer_name,'-'),
                 ' | تلفن: ', IFNULL(c.customer_phone_number,'-'),
-                ' | سازمان: ', IFNULL(org.organization_name,'-')
+                ' | سازمان: ', IFNULL(c.organization_name_snapshot, org.organization_name, '-')
             ) AS description,
             c.created_at AS event_time,
             NULL AS log_json
         FROM customers_tb c
-        LEFT JOIN organizations org
-            ON org.id = c.organization_id
+        LEFT JOIN contracts org
+            ON org.id = c.contract_id
         WHERE c.id = ?
 
         UNION ALL
@@ -1300,8 +1307,8 @@ UNION ALL
             ON information_sources.id = customers_tb.information_source_id
         LEFT JOIN branches
             ON branches.id = customers_tb.customer_branch_id
-        LEFT JOIN organizations
-            ON organizations.id = customers_tb.organization_id
+        LEFT JOIN contracts
+            ON contracts.id = customers_tb.contract_id
         LEFT JOIN regions
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
@@ -1387,7 +1394,7 @@ UNION ALL
         }
 
         if ($organizationId !== '') {
-            $where .= " AND customers_tb.organization_id = ? ";
+            $where .= " AND customers_tb.contract_id = ? ";
             $params[] = $organizationId;
         }
 
@@ -1409,7 +1416,7 @@ UNION ALL
             customers_tb.created_at,
 
             branches.branch_name AS branch_name,
-            organizations.organization_name AS organization_name,
+            COALESCE(customers_tb.organization_name_snapshot, contracts.organization_name) AS organization_name,
             regions.name AS region_name,
             cities.name AS city_name,
             information_sources.source_name AS information_source_name
@@ -1557,6 +1564,30 @@ UNION ALL
     }
 
 
+    private function validateSelectableCustomerContract(array &$data): void
+    {
+        $contractId = (int)($data['contract_id'] ?? 0);
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+
+        if (!ContractAccessService::canSelectContract($userId, $contractId)) {
+            json_response([
+                'success' => false,
+                'message' => 'سازمان انتخاب‌شده معتبر نیست یا به آن دسترسی ندارید.',
+                'errors' => ['organizationId' => ['سازمان را از فهرست مجاز انتخاب کنید.']],
+            ], 422);
+        }
+
+        $name = ContractAccessService::contractName($contractId);
+        if ($name === null) {
+            json_response([
+                'success' => false,
+                'message' => 'پرونده قرارداد انتخاب‌شده یافت نشد.',
+            ], 422);
+        }
+
+        $data['organization_name_snapshot'] = $name;
+    }
+
     private function getCustomerFormData(): array
     {
         return [
@@ -1573,7 +1604,7 @@ UNION ALL
             'age_group' =>
             $this->postString('age_group'),
 
-            'organization_id' =>
+            'contract_id' =>
             $this->postInt('organizationId'),
 
             'information_source_id' =>
@@ -1732,8 +1763,8 @@ UNION ALL
             'age_group' =>
             $data['age_group'],
 
-            'organization_id' =>
-            $data['organization_id'],
+            'contract_id' =>
+            $data['contract_id'],
 
             'information_source_id' =>
             $data['information_source_id'],
@@ -1813,7 +1844,7 @@ UNION ALL
             }
         }
 
-        foreach (['organization_id', 'information_source_id', 'visit_reason_id', 'visit_result_id'] as $field) {
+        foreach (['contract_id', 'information_source_id', 'visit_reason_id', 'visit_result_id'] as $field) {
             if ((int)($existing[$field] ?? 0) !== (int)($data[$field] ?? 0)) {
                 return true;
             }
