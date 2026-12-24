@@ -39,6 +39,10 @@ class Customers_orders_inactive_Controller
 
 
 
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
+        $all_data['contracts'] = ContractAccessService::selectableContracts((int)$userId);
+        $organizations = $all_data['contracts'];
+
         $sql = "SELECT * From categories";
         $category =  fetch_all($sql);
 
