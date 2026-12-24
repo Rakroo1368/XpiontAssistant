@@ -401,7 +401,6 @@ class DashboardController
                 )
                 GROUP BY
                     record_date,
-                    o.id,
                     COALESCE(c.organization_name_snapshot, ct.organization_name)
                 ORDER BY
                     record_date ASC
@@ -499,7 +498,6 @@ class DashboardController
                 WHERE c.customer_branch_id IN ($branchPlaceholders)
                 AND c.deleted_at IS NULL
                 GROUP BY
-                    o.id,
                     COALESCE(c.organization_name_snapshot, ct.organization_name)
                 ORDER BY total DESC
             ", $branchIds);
