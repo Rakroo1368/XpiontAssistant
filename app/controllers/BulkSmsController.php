@@ -506,12 +506,11 @@ final class BulkSmsController
             if (!$validCity) $this->flashAndGo('error', 'شهر انتخاب‌شده متعلق به استان گروه نیست.');
         }
         if ($contractId !== null) {
-            $validContract = $this->one("SELECT c.id FROM contracts c
-                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
-                WHERE c.id=? AND c.region_id=? AND c.contract_type='provincial'
-                  AND c.status IN ('active','renewing','inactive') LIMIT 1",
-                'iii', [$this->userId(), $contractId, $regionId]);
-            if (!$validContract) $this->flashAndGo('error', 'قرارداد انتخاب‌شده در استان گروه قابل دسترس نیست.');
+            try {
+                $this->assertGroupContractAccess($contractId, $regionId);
+            } catch (Throwable $e) {
+                $this->flashAndGo('error', $e->getMessage());
+            }
         }
 
         if (!$this->db->begin_transaction()) $this->flashAndGo('error', 'شروع تراکنش ویرایش گروه ناموفق بود.');
