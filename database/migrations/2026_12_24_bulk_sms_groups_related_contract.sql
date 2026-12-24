@@ -1,5 +1,5 @@
 -- Connect bulk SMS contact groups to the unified contracts registry.
--- Existing master_organization_id is retained for legacy number/import workflows.
+-- Existing master_organization_id is retained temporarily for legacy inspection and rollback.
 ALTER TABLE sms_bulk_organizations
     ADD COLUMN contract_id BIGINT UNSIGNED NULL AFTER master_organization_id,
     ADD KEY idx_sms_bulk_organizations_contract (contract_id),
