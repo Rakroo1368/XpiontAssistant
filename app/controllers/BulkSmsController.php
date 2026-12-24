@@ -167,8 +167,14 @@ final class BulkSmsController
                 INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
                 WHERE c.is_active=1 ORDER BY r.name, c.name", 'i', [$userId])
             : [];
-        $masterOrganizations = ($bulkPage === 'groups' && $canManageOrganizations)
-            ? $this->rows("SELECT id, organization_name FROM organizations WHERE is_active=1 ORDER BY organization_name")
+        $relatedContracts = ($bulkPage === 'groups' && $canManageOrganizations)
+            ? $this->rows("SELECT c.id, c.organization_name, c.region_id, r.name AS region_name
+                FROM contracts c
+                INNER JOIN regions r ON r.id=c.region_id AND r.is_active=1
+                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
+                WHERE c.contract_type='provincial'
+                  AND c.status IN ('active','renewing','inactive')
+                ORDER BY r.name, c.organization_name", 'i', [$userId])
             : [];
 
         // Dropdown options are kept separate from the paginated group table.
@@ -201,7 +207,7 @@ final class BulkSmsController
         $groupsTypes = 'i';
         $groupsParams = [$userId];
         if ($groupsSearch !== '') {
-            $groupsWhere = " AND (o.organization_name LIKE ? OR m.organization_name LIKE ?
+            $groupsWhere = " AND (o.organization_name LIKE ? OR ct.organization_name LIKE ?
                 OR r.name LIKE ? OR c.name LIKE ?)";
             $groupsTypes .= 'ssss';
             array_push($groupsParams, $groupsLike, $groupsLike, $groupsLike, $groupsLike);
@@ -212,7 +218,7 @@ final class BulkSmsController
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                 LEFT JOIN cities c ON c.id=o.city_id
-                LEFT JOIN organizations m ON m.id=o.master_organization_id
+                LEFT JOIN contracts ct ON ct.id=o.contract_id
                 WHERE 1=1" . $groupsWhere, $groupsTypes, $groupsParams)
             : ['total' => 0];
         $groupsTotal = (int)($groupsCount['total'] ?? 0);
@@ -222,18 +228,18 @@ final class BulkSmsController
         $organizations = $canUseGroups
             ? $this->rows("SELECT o.id, o.organization_name, o.description, o.created_at,
                 o.region_id, r.name AS region_name, o.city_id, c.name AS city_name,
-                o.master_organization_id, m.organization_name AS master_organization_name,
+                o.contract_id, ct.organization_name AS related_contract_name,
                 COUNT(n.id) AS number_count,
                 SUM(CASE WHEN n.is_active = 1 THEN 1 ELSE 0 END) AS active_count
                 FROM sms_bulk_organizations o
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                 LEFT JOIN cities c ON c.id=o.city_id
-                LEFT JOIN organizations m ON m.id=o.master_organization_id
+                LEFT JOIN contracts ct ON ct.id=o.contract_id
                 LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id
                 WHERE 1=1" . $groupsWhere . "
                 GROUP BY o.id, o.organization_name, o.description, o.created_at, o.region_id, r.name,
-                    o.city_id, c.name, o.master_organization_id, m.organization_name
+                    o.city_id, c.name, o.contract_id, ct.organization_name
                 ORDER BY o.id DESC LIMIT ? OFFSET ?",
                 $groupsTypes . 'ii',
                 array_merge($groupsParams, [$groupsPerPage, $groupsOffset]))
@@ -401,9 +407,9 @@ final class BulkSmsController
         $description = trim((string)($_POST['description'] ?? ''));
         $regionId = (int)($_POST['region_id'] ?? 0);
         $cityId = (int)($_POST['city_id'] ?? 0);
-        $masterOrganizationId = (int)($_POST['master_organization_id'] ?? 0);
+        $contractId = (int)($_POST['contract_id'] ?? 0);
         $cityId = $cityId > 0 ? $cityId : null;
-        $masterOrganizationId = $masterOrganizationId > 0 ? $masterOrganizationId : null;
+        $contractId = $contractId > 0 ? $contractId : null;
         try {
             $this->assertRegionAccess($regionId);
         } catch (Throwable $e) {
@@ -416,18 +422,22 @@ final class BulkSmsController
             $validCity = $this->one("SELECT id FROM cities WHERE id=? AND region_id=? AND is_active=1 LIMIT 1", 'ii', [$cityId, $regionId]);
             if (!$validCity) $this->flashAndGo('error', 'شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
         }
-        if ($masterOrganizationId !== null) {
-            $validMaster = $this->one("SELECT id FROM organizations WHERE id=? AND is_active=1 LIMIT 1", 'i', [$masterOrganizationId]);
-            if (!$validMaster) $this->flashAndGo('error', 'سازمان مادر انتخاب‌شده معتبر نیست.');
+        if ($contractId !== null) {
+            $validContract = $this->one("SELECT c.id FROM contracts c
+                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
+                WHERE c.id=? AND c.region_id=? AND c.contract_type='provincial'
+                  AND c.status IN ('active','renewing','inactive') LIMIT 1",
+                'iii', [$this->userId(), $contractId, $regionId]);
+            if (!$validContract) $this->flashAndGo('error', 'قرارداد انتخاب‌شده در استان گروه قابل دسترس نیست.');
         }
         $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations
-            (organization_name, region_id, city_id, master_organization_id, description, created_by)
+            (organization_name, region_id, city_id, contract_id, description, created_by)
             VALUES (?, ?, ?, ?, ?, ?)");
         if (!$stmt) {
             $this->flashAndGo('error', 'آماده‌سازی ثبت گروه ناموفق بود.');
         }
         $userId = (int)($_SESSION['user_id'] ?? 0);
-        $stmt->bind_param('siiisi', $name, $regionId, $cityId, $masterOrganizationId, $description, $userId);
+        $stmt->bind_param('siiisi', $name, $regionId, $cityId, $contractId, $description, $userId);
         if (!$stmt->execute()) {
             $error = 'ثبت گروه انجام نشد: ' . $stmt->error;
             $stmt->close();
