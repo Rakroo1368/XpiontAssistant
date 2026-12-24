@@ -57,7 +57,7 @@ final class ContractAccessService
             return [];
         }
 
-        $where = ["c.status IN ('active', 'renewing', 'inactive')"];
+        $where = ["c.status IN ('active', 'renewing', 'inactive')", "c.contract_type IN ('national', 'provincial')"];
         $params = [];
 
         if (!self::hasFullSystemAccess($userId)) {
@@ -96,7 +96,8 @@ final class ContractAccessService
 
         $where = [
             "c.id = ?",
-            "c.status IN ('active', 'renewing', 'inactive')"
+            "c.status IN ('active', 'renewing', 'inactive')",
+            "c.contract_type IN ('national', 'provincial')"
         ];
         $params = [$contractId];
 
