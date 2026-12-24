@@ -5,6 +5,7 @@ require_once BASE_PATH . '/app/sms/bulk/BulkSmsCampaignService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsCsvImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsExcelImportService.php';
 require_once BASE_PATH . '/app/sms/bulk/BulkSmsReportSyncService.php';
+require_once BASE_PATH . '/app/services/ContractAccessService.php';
 
 final class BulkSmsController
 {
@@ -89,6 +90,34 @@ final class BulkSmsController
         }
     }
 
+    private function assertGroupContractAccess(int $contractId, int $regionId): void
+    {
+        if ($contractId <= 0) {
+            return;
+        }
+
+        $contract = $this->one(
+            "SELECT id, region_id, contract_type
+             FROM contracts
+             WHERE id=? AND status IN ('active','renewing','inactive')
+             LIMIT 1",
+            'i',
+            [$contractId]
+        );
+
+        if (!$contract || !ContractAccessService::canSelectContract($this->userId(), $contractId)) {
+            throw new InvalidArgumentException('قرارداد انتخاب‌شده معتبر نیست یا به آن دسترسی ندارید.');
+        }
+
+        if (
+            ($contract['contract_type'] === 'national' && $contract['region_id'] !== null) ||
+            ($contract['contract_type'] === 'provincial' && (int)$contract['region_id'] !== $regionId) ||
+            !in_array($contract['contract_type'], ['national', 'provincial'], true)
+        ) {
+            throw new InvalidArgumentException('قرارداد استانی باید متعلق به استان گروه باشد؛ قرارداد سراسری برای همه استان‌های مجاز قابل استفاده است.');
+        }
+    }
+
     private function organizationForUser(int $organizationId): ?array
     {
         $organization = $this->one("SELECT o.*, r.name AS region_name, c.name AS city_name,
@@ -167,15 +196,19 @@ final class BulkSmsController
                 INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
                 WHERE c.is_active=1 ORDER BY r.name, c.name", 'i', [$userId])
             : [];
-        $relatedContracts = ($bulkPage === 'groups' && $canManageOrganizations)
-            ? $this->rows("SELECT c.id, c.organization_name, c.region_id, r.name AS region_name
-                FROM contracts c
-                INNER JOIN regions r ON r.id=c.region_id AND r.is_active=1
-                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
-                WHERE c.contract_type='provincial'
-                  AND c.status IN ('active','renewing','inactive')
-                ORDER BY r.name, c.organization_name", 'i', [$userId])
+        $accessibleContracts = ($bulkPage === 'groups' && $canManageOrganizations)
+            ? ContractAccessService::selectableContracts($userId)
             : [];
+        $allowedGroupRegionIds = array_map('intval', array_column($regions, 'id'));
+        $relatedContracts = array_values(array_filter(
+            $accessibleContracts,
+            static function (array $contract) use ($allowedGroupRegionIds): bool {
+                $type = $contract['contract_type'] ?? '';
+                return $type === 'national'
+                    || ($type === 'provincial'
+                        && in_array((int)($contract['region_id'] ?? 0), $allowedGroupRegionIds, true));
+            }
+        ));
 
         // Dropdown options are kept separate from the paginated group table.
         // This prevents table pagination from hiding groups in send/import forms.
@@ -423,12 +456,11 @@ final class BulkSmsController
             if (!$validCity) $this->flashAndGo('error', 'شهر انتخاب‌شده متعلق به استان انتخابی نیست.');
         }
         if ($contractId !== null) {
-            $validContract = $this->one("SELECT c.id FROM contracts c
-                INNER JOIN user_regions ur ON ur.region_id=c.region_id AND ur.user_id=?
-                WHERE c.id=? AND c.region_id=? AND c.contract_type='provincial'
-                  AND c.status IN ('active','renewing','inactive') LIMIT 1",
-                'iii', [$this->userId(), $contractId, $regionId]);
-            if (!$validContract) $this->flashAndGo('error', 'قرارداد انتخاب‌شده در استان گروه قابل دسترس نیست.');
+            try {
+                $this->assertGroupContractAccess($contractId, $regionId);
+            } catch (Throwable $e) {
+                $this->flashAndGo('error', $e->getMessage());
+            }
         }
         $stmt = $this->db->prepare("INSERT INTO sms_bulk_organizations
             (organization_name, region_id, city_id, contract_id, description, created_by)
