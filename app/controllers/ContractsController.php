@@ -932,7 +932,7 @@ final class ContractsController
             [$id]
         );
 
-        if (!$contract || !$this->canManageContract($contract)) return null;
+        if (!$contract || !$this->canViewContract($contract)) return null;
 
         $contract['purchase_process'] = $this->sanitizePurchaseProcess((string)($contract['purchase_process'] ?? ''));
 
@@ -1668,7 +1668,7 @@ final class ContractsController
         $contract = $doc ? $this->one('SELECT * FROM contracts WHERE id = ? LIMIT 1', 'i', [(int)$doc['contract_id']]) : null;
         $path = $doc ? $this->documentPath($doc) : null;
 
-        if (!$doc || !$contract || !$path || !$this->canViewContract($contract) || !is_file($path) || !is_readable($path)) {
+        if (!$doc || !$contract || !$path || !$this->canManageContract($contract) || !is_file($path) || !is_readable($path)) {
             http_response_code(404);
             exit;
         }
