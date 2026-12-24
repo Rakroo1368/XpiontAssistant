@@ -865,8 +865,8 @@ LEFT JOIN customers_tb
 LEFT JOIN branches AS customer_branch
     ON customer_branch.id = customers_tb.customer_branch_id
 
-LEFT JOIN organizations
-    ON organizations.id = customers_tb.organization_id
+LEFT JOIN contracts
+    ON contracts.id = customers_tb.contract_id
 
 LEFT JOIN products
     ON products.id = orders_tb.product_ids
@@ -1557,8 +1557,8 @@ LEFT JOIN customers_tb
 LEFT JOIN branches AS customer_branch
     ON customer_branch.id = customers_tb.customer_branch_id
 
-LEFT JOIN organizations
-    ON organizations.id = customers_tb.organization_id
+LEFT JOIN contracts
+    ON contracts.id = customers_tb.contract_id
 
 LEFT JOIN products
     ON products.id = orders_tb.product_ids
@@ -3898,8 +3898,8 @@ LEFT JOIN branches AS customer_branch
 LEFT JOIN branches AS creator_branch
     ON creator_branch.id = orders_tb.created_branch_id
 
-LEFT JOIN organizations
-    ON organizations.id = customers_tb.organization_id
+LEFT JOIN contracts
+    ON contracts.id = customers_tb.contract_id
 
 LEFT JOIN categories
     ON categories.id = orders_tb.category_id
