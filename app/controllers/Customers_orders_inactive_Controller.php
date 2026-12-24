@@ -45,7 +45,7 @@ class Customers_orders_inactive_Controller
         $sql = "SELECT * From products";
         $products = fetch_all($sql);
 
-        $sql = "SELECT * From organizations";
+        $sql = "SELECT id, organization_name FROM contracts WHERE status IN ('active', 'renewing', 'inactive') ORDER BY organization_name";
         $organizations = fetch_all($sql);
 
 
