@@ -261,9 +261,14 @@ final class EventService
                 $subordinateRoleIds
             );
             foreach ($subordinateEvents as $row) {
-                if (!isset($seen[(int)$row['id']])) {
+                $eventId = (int)$row['id'];
+                $creatorId = (int)$row['creator_user_id'];
+                if (
+                    !isset($seen[$eventId]) &&
+                    $this->canSeeAsSameScopeSuperior($creatorId)
+                ) {
                     $rows[] = $row;
-                    $seen[(int)$row['id']] = true;
+                    $seen[$eventId] = true;
                 }
             }
         }
@@ -338,7 +343,7 @@ final class EventService
         );
 
         $isSuperior = !$isCreator
-            && $this->scope->isRoleAncestorOfUser($this->actorId, (int)$event['creator_user_id']);
+            && $this->canSeeAsSameScopeSuperior((int)$event['creator_user_id']);
 
         $linkedTasks = (!function_exists('can') || !can('view_tasks')) ? [] : $this->fetchAll(
             "SELECT t.id, t.title, t.status, t.creator_user_id, t.hierarchy_visibility
@@ -462,6 +467,36 @@ final class EventService
         }
 
         return ['regions' => $regions, 'branches' => $branches, 'units' => $units];
+    }
+
+    /**
+     * A superior may view a subordinate's event only inside the same
+     * organizational unit and at least one shared province.
+     * Being higher in the role tree alone does not grant global event access.
+     */
+    private function canSeeAsSameScopeSuperior(int $creatorUserId): bool
+    {
+        if (
+            $creatorUserId <= 0 ||
+            $creatorUserId === $this->actorId ||
+            !$this->scope->isRoleAncestorOfUser($this->actorId, $creatorUserId)
+        ) {
+            return false;
+        }
+
+        $actor = $this->scope->userRow($this->actorId);
+        $creator = $this->scope->userRow($creatorUserId);
+        if (!$actor || !$creator) {
+            return false;
+        }
+
+        $actorUnitId = (int)($actor['unit_id'] ?? 0);
+        $creatorUnitId = (int)($creator['unit_id'] ?? 0);
+        if ($actorUnitId <= 0 || $creatorUnitId !== $actorUnitId) {
+            return false;
+        }
+
+        return $this->scope->shareRegion($this->actorId, $creatorUserId);
     }
 
     public function eligibleParticipants(): array
