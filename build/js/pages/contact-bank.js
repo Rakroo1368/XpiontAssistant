@@ -8,6 +8,8 @@
     const regionSelect = document.getElementById('contactRegion');
     const citySelect = document.getElementById('contactCity');
     const cityOptions = citySelect ? [...citySelect.options].slice(1) : [];
+    const contractSelect = document.getElementById('contactMasterOrganization');
+    const contractOptions = contractSelect ? [...contractSelect.options].slice(1) : [];
     const pageRegionFilter = document.querySelector('.contact-bank-filters select[name="region_id"]');
     const pageCityFilter = document.querySelector('.contact-bank-filters select[name="city_id"]');
     const pageCityOptions = pageCityFilter ? [...pageCityFilter.options].slice(1) : [];
@@ -72,7 +74,7 @@
         const modalSelects = [
             [document.getElementById('contactRegion'), 'انتخاب استان', 'جستجوی نام استان...'],
             [document.getElementById('contactCity'), 'بدون انتخاب شهر', 'جستجوی نام شهر...'],
-            [document.getElementById('contactMasterOrganization'), 'انتخاب سازمان', 'جستجوی نام سازمان...'],
+            [document.getElementById('contactMasterOrganization'), 'انتخاب قرارداد مرتبط', 'جستجوی نام قرارداد...'],
             [storeSelect, 'انتخاب فروشگاه', 'جستجوی نام فروشگاه یا شهر...']
         ];
         modalSelects.forEach(([select, placeholder, searchPlaceholder]) => {
@@ -94,7 +96,25 @@
         if (citySelect._searchableInstance) citySelect._searchableInstance.setValue(citySelect.value);
     }
 
-    if (regionSelect) regionSelect.addEventListener('change', () => filterCities(''));
+    function filterContracts(selectedId = '') {
+        if (!regionSelect || !contractSelect) return;
+        const regionId = String(regionSelect.value || '');
+        contractOptions.forEach(option => {
+            const visible = regionId !== '' && option.dataset.regionId === regionId;
+            option.hidden = !visible;
+            option.disabled = !visible;
+        });
+        const wanted = String(selectedId || contractSelect.value || '');
+        const selected = contractOptions.find(option => option.value === wanted && option.dataset.regionId === regionId);
+        contractSelect.value = selected ? selected.value : '';
+        if (contractSelect._searchableInstance) contractSelect._searchableInstance.setValue(contractSelect.value);
+    }
+
+    if (regionSelect) regionSelect.addEventListener('change', () => {
+        filterCities('');
+        filterContracts('');
+    });
+    filterContracts('');
 
     function filterPageCities() {
         if (!pageRegionFilter || !pageCityFilter) return;
@@ -310,7 +330,7 @@
         document.getElementById('contactNumberId').value = contact.id;
         document.getElementById('contactModalPhone').textContent = contact.phone || '';
         document.getElementById('contactCustomerName').value = contact.name || '';
-        document.getElementById('contactMasterOrganization').value = contact.master_organization_id || '';
+        document.getElementById('contactMasterOrganization').value = contact.contract_id || '';
         const masterSelect = document.getElementById('contactMasterOrganization');
         if (masterSelect._searchableInstance) masterSelect._searchableInstance.setValue(masterSelect.value);
         document.getElementById('contactGender').value = ['آقا', 'خانم'].includes(contact.gender) ? contact.gender : '';
@@ -318,6 +338,7 @@
         regionSelect.value = String(contact.region_id || '');
         if (regionSelect._searchableInstance) regionSelect._searchableInstance.setValue(regionSelect.value);
         filterCities(String(contact.city_id || ''));
+        filterContracts(String(contact.contract_id || ''));
         modal.show();
     });
 
