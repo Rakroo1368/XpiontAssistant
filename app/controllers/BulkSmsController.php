@@ -92,7 +92,7 @@ final class BulkSmsController
     private function organizationForUser(int $organizationId): ?array
     {
         $organization = $this->one("SELECT o.*, r.name AS region_name, c.name AS city_name,
-                m.organization_name AS master_organization_name
+                ct.organization_name AS related_contract_name
             FROM sms_bulk_organizations o
             INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
             INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
@@ -287,15 +287,15 @@ final class BulkSmsController
         $numbersOffset = ($numbersPage - 1) * $numbersPerPage;
         if ($canManageNumbers) {
             $numbers = $this->rows("SELECT n.id, n.phone_number, n.fullname, n.normalized_phone, n.description, n.is_active,
-                n.source, n.region_id, n.city_id, n.master_organization_id, n.contact_status,
+                n.source, n.region_id, n.city_id, n.contract_id, n.contact_status,
                 o.organization_name, o.region_id, r.name AS region_name, c.name AS city_name,
-                m.organization_name AS master_organization_name
+                ct.organization_name AS related_contract_name
                 FROM sms_bulk_numbers n
                 INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 INNER JOIN user_regions ur ON ur.region_id=o.region_id AND ur.user_id=?
                 LEFT JOIN cities c ON c.id=n.city_id
-                LEFT JOIN organizations m ON m.id=COALESCE(n.master_organization_id,o.master_organization_id)
+                LEFT JOIN contracts ct ON ct.id=COALESCE(n.contract_id,o.contract_id)
                 WHERE 1=1" . $numbersWhere . "
                 ORDER BY n.id DESC LIMIT ? OFFSET ?",
                 $numbersTypes . 'ii',
@@ -559,15 +559,15 @@ final class BulkSmsController
             $this->flashAndGo('error', $e->getMessage());
         }
         $stmt = $this->db->prepare("INSERT INTO sms_bulk_numbers
-            (organization_id, region_id, city_id, master_organization_id, phone_number, fullname, normalized_phone, source, description, created_by)
+            (organization_id, region_id, city_id, contract_id, phone_number, fullname, normalized_phone, source, description, created_by)
             VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?)");
         $userId = (int)($_SESSION['user_id'] ?? 0);
         $phone = $normalized['phone'];
         $regionId = (int)$organization['region_id'];
         $cityId = $organization['city_id'] !== null ? (int)$organization['city_id'] : null;
-        $masterOrganizationId = $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null;
+        $contractId = $organization['contract_id'] !== null ? (int)$organization['contract_id'] : null;
 
-        $stmt->bind_param('iiiissssi', $organizationId, $regionId, $cityId, $masterOrganizationId, $raw, $fullname, $phone, $description, $userId);
+        $stmt->bind_param('iiiissssi', $organizationId, $regionId, $cityId, $contractId, $raw, $fullname, $phone, $description, $userId);
 
         try {
             if (!$stmt->execute()) {
@@ -691,7 +691,7 @@ final class BulkSmsController
                 'organization_id' => $organizationId,
                 'region_id' => (int)$organization['region_id'],
                 'city_id' => $organization['city_id'] !== null ? (int)$organization['city_id'] : null,
-                'master_organization_id' => $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null,
+                'contract_id' => $organization['contract_id'] !== null ? (int)$organization['contract_id'] : null,
                 'organization_name' => $organization['organization_name'],
                 'region_name' => $organization['region_name'],
                 'city_name' => $organization['city_name'],
@@ -751,7 +751,7 @@ final class BulkSmsController
             if (
                 (int)($pending['region_id'] ?? 0) !== (int)$organization['region_id'] ||
                 (int)($pending['city_id'] ?? 0) !== (int)($organization['city_id'] ?? 0) ||
-                (int)($pending['master_organization_id'] ?? 0) !== (int)($organization['master_organization_id'] ?? 0)
+                (int)($pending['contract_id'] ?? 0) !== (int)($organization['contract_id'] ?? 0)
             ) {
                 throw new InvalidArgumentException('مشخصات مکانی یا سازمان مادر گروه از زمان پیش‌نمایش تغییر کرده است؛ فایل را دوباره بارگذاری کنید.');
             }
@@ -774,7 +774,7 @@ final class BulkSmsController
 
             $stmt = $this->db->prepare(
                 "INSERT IGNORE INTO sms_bulk_numbers
-                    (organization_id, region_id, city_id, master_organization_id,
+                    (organization_id, region_id, city_id, contract_id,
                      phone_number, fullname, normalized_phone, source, created_by)
                  VALUES (?, ?, ?, ?, ?, ?, ?, 'excel', ?)"
             );
@@ -791,8 +791,8 @@ final class BulkSmsController
                 }
                 $regionId = (int)$organization['region_id'];
                 $cityId = $organization['city_id'] !== null ? (int)$organization['city_id'] : null;
-                $masterOrganizationId = $organization['master_organization_id'] !== null ? (int)$organization['master_organization_id'] : null;
-                $stmt->bind_param('iiiisssi', $organizationId, $regionId, $cityId, $masterOrganizationId, $phone, $fullname, $phone, $userId);
+                $contractId = $organization['contract_id'] !== null ? (int)$organization['contract_id'] : null;
+                $stmt->bind_param('iiiisssi', $organizationId, $regionId, $cityId, $contractId, $phone, $fullname, $phone, $userId);
                 if (!$stmt->execute()) {
                     throw new RuntimeException('ثبت شماره ناموفق بود: ' . $stmt->error);
                 }
