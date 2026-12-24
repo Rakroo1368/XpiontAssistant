@@ -1541,7 +1541,7 @@ async function loadBaseSelectors() {
     const org =
         await Ajax.send(
             targetPhpFileBD,
-            'get_organizations',
+            'get_customer_contracts',
             createFormData()
         );
 
