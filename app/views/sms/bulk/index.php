@@ -393,7 +393,7 @@ $statusLabels = [
                             ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>
                             <tr>
                             <td><?= bulk_h($org['organization_name']) ?></td>
-                            <td><?= bulk_h($org['master_organization_name'] ?? '---') ?></td>
+                            <td><?= bulk_h($org['related_contract_name'] ?? '---') ?></td>
                             <td><?= bulk_h($org['region_name']) ?><?= !empty($org['city_name']) ? ' / ' . bulk_h($org['city_name']) : ' / کل استان' ?></td>
                             <td><?= (int)$org['number_count'] ?></td>
                             <td><?= (int)$org['active_count'] ?></td>
