@@ -3,6 +3,10 @@ const Ajax = (() => {
     async function send(target, operation, formData = new FormData()) {
 
         formData.set('operation', operation);
+        if (!formData.get('_csrf_token')) {
+            formData.set('_csrf_token', window.CSRF_TOKEN
+                || document.querySelector('input[name="_csrf_token"]')?.value || '');
+        }
 logFormData(formData)
         try {
 

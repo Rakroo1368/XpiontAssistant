@@ -123,19 +123,21 @@ class CustomersController
 
             $this->requireAjaxLogin();
             $this->ensurePostRequest();
-            // $this->verifyAjaxCsrf();
+            $this->verifyAjaxCsrf();
 
             $operation = $this->postString('operation', true);
 
             $this->dispatch($operation);
         } catch (Throwable $e) {
 
+            error_log((string) $e);
+
+            // فقط پیام خطاهای کنترل‌شده به کاربر نمایش داده می‌شود.
+            $isSafe = in_array(get_class($e), [Exception::class, InvalidArgumentException::class], true);
+
             json_response([
                 'success' => false,
-                'message' => $e->getMessage(),
-                'file'    => $e->getFile(),
-                'line'    => $e->getLine(),
-                'trace'   => $e->getTraceAsString(),
+                'message' => $isSafe ? $e->getMessage() : 'خطای داخلی سامانه رخ داده است.',
             ], 500);
         }
     }
@@ -1022,6 +1024,8 @@ class CustomersController
             throw new Exception('شناسه مشتری ارسال نشده است.');
         }
 
+        $this->assertCustomersInScope($ids);
+
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
         $result = execute_query(
@@ -1076,6 +1080,8 @@ class CustomersController
         if (empty($ids) || !is_array($ids)) {
             throw new Exception('شناسه مشتری ارسال نشده است.');
         }
+
+        $this->assertCustomersInScope($ids);
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
@@ -2175,6 +2181,59 @@ private function createCustomerOrder(
         return (int)((bool)$value);
     }
 
+    /**
+     * جلوگیری از تغییر مشتریان خارج از محدوده دسترسی کاربر.
+     * مخاطب بدون شعبه متعلق به کل استان است و مجوز view_region_contacts می‌خواهد.
+     */
+    private function assertCustomersInScope(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (!$ids) {
+            throw new Exception('شناسه مشتری معتبر نیست.');
+        }
+
+        if (has_full_system_access()) {
+            return;
+        }
+
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $regionAllowed = can('view_region_contacts') ? 1 : 0;
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $stmt = $this->mysqli->prepare(
+            "SELECT COUNT(*) AS total
+             FROM customers_tb c
+             WHERE c.id IN ($placeholders)
+               AND (
+                    c.customer_branch_id IN (
+                        SELECT branch_id FROM user_branches WHERE user_id = ?
+                        UNION
+                        SELECT user_branch_id FROM users
+                        WHERE id = ? AND user_branch_id IS NOT NULL
+                    )
+                    OR (
+                        ? = 1
+                        AND c.customer_branch_id IS NULL
+                        AND c.region_id IN (SELECT region_id FROM user_regions WHERE user_id = ?)
+                    )
+               )"
+        );
+
+        $params = array_merge($ids, [$userId, $userId, $regionAllowed, $userId]);
+        $stmt->bind_param(str_repeat('i', count($params)), ...$params);
+        $stmt->execute();
+        $allowed = (int) $stmt->get_result()->fetch_assoc()['total'];
+        $stmt->close();
+
+        if ($allowed !== count($ids)) {
+            json_response([
+                'success' => false,
+                'message' => 'دسترسی به یک یا چند مشتری انتخاب‌شده مجاز نیست.',
+            ], 403);
+        }
+    }
+
     private function requireAjaxLogin(): void
     {
         require_login();
@@ -2182,7 +2241,12 @@ private function createCustomerOrder(
 
     private function requireAjaxPermission(string $permission): void
     {
-        abort_if_cannot($permission);
+        if (!can($permission)) {
+            json_response([
+                'success' => false,
+                'message' => 'شما مجوز انجام این عملیات را ندارید.',
+            ], 403);
+        }
     }
 
     private function verifyAjaxCsrf(): void

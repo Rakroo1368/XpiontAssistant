@@ -113,19 +113,21 @@ class OrdersController
 
             $this->requireAjaxLogin();
             $this->ensurePostRequest();
-            // $this->verifyAjaxCsrf();
+            $this->verifyAjaxCsrf();
 
             $operation = $this->postString('operation', true);
 
             $this->dispatch($operation);
         } catch (Throwable $e) {
 
+            error_log((string) $e);
+
+            // فقط پیام خطاهای کنترل‌شده به کاربر نمایش داده می‌شود.
+            $isSafe = in_array(get_class($e), [Exception::class, InvalidArgumentException::class], true);
+
             json_response([
                 'success' => false,
-                'message' => $e->getMessage(),
-                'file'    => $e->getFile(),
-                'line'    => $e->getLine(),
-                'trace'   => $e->getTraceAsString(),
+                'message' => $isSafe ? $e->getMessage() : 'خطای داخلی سامانه رخ داده است.',
             ], 500);
         }
     }
@@ -148,7 +150,7 @@ class OrdersController
             throw new RuntimeException("Undefined action method: {$method}");
         }
 
-        // $this->requireAjaxPermission($permission);
+        $this->requireAjaxPermission($permission);
 
         $this->{$method}();
     }
@@ -4903,7 +4905,12 @@ WHERE o.id = ?
 
     private function requireAjaxPermission(string $permission): void
     {
-        abort_if_cannot($permission);
+        if (!can($permission)) {
+            json_response([
+                'success' => false,
+                'message' => 'شما مجوز انجام این عملیات را ندارید.',
+            ], 403);
+        }
     }
 
     private function verifyAjaxCsrf(): void

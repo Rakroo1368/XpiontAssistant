@@ -42,7 +42,8 @@
 </script>
 <script src="<?= BASE_URL ?>build/js/sweetalert2.all.min.js"></script>
 <script src="<?= BASE_URL ?>build/js/additional.js"></script>
-<script src="<?= BASE_URL ?>build/js/ajax.js"></script>
+<script>window.CSRF_TOKEN = <?= json_encode($_SESSION['_csrf_token'] ?? '') ?>;</script>
+<script src="<?= BASE_URL ?>build/js/ajax.js?ver=2"></script>
 <script src="<?= BASE_URL ?>build/js/ads.js"></script>
 <script src="<?= BASE_URL ?>build/js/dashboard.min.js?ver=5.3.0"></script>
 <script src="<?= BASE_URL ?>build/bootstrap/assets/dist/js/bootstrap.bundle.min.js"></script>
