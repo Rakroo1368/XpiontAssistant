@@ -2201,7 +2201,7 @@ private function createCustomerOrder(
         $regionAllowed = can('view_region_contacts') ? 1 : 0;
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
-        $stmt = $this->mysqli->prepare(
+        $stmt = $this->db->prepare(
             "SELECT COUNT(*) AS total
              FROM customers_tb c
              WHERE c.id IN ($placeholders)
