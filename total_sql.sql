@@ -1,5 +1,5 @@
 -- Database: nmgzmatq_xpoint
--- Generated: 2026-12-24 16:36:11
+-- Generated: 2026-12-26 16:55:58
 -- No data rows are exported.
 
 
@@ -607,7 +607,7 @@ CREATE TABLE `contracts` (
   CONSTRAINT `fk_contracts_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_contracts_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_contracts_updated_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -659,7 +659,7 @@ CREATE TABLE `contract_comments` (
   KEY `fk_contract_comments_user` (`user_id`),
   CONSTRAINT `fk_contract_comments_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_contract_comments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -730,7 +730,7 @@ CREATE TABLE `contract_documents` (
   KEY `fk_contract_documents_user` (`uploaded_by`),
   CONSTRAINT `fk_contract_documents_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_contract_documents_user` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -768,7 +768,7 @@ CREATE TABLE `contract_followups` (
   KEY `fk_contract_followups_user` (`user_id`),
   CONSTRAINT `fk_contract_followups_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_contract_followups_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -806,7 +806,7 @@ CREATE TABLE `contract_photos` (
   KEY `fk_contract_photos_user` (`uploaded_by`),
   CONSTRAINT `fk_contract_photos_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_contract_photos_user` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -888,6 +888,8 @@ CREATE TABLE `customers_tb` (
   `gender` enum('آقا','خانم','نامشخص') DEFAULT 'نامشخص',
   `age_group` enum('جوان','میانسال','کهنسال','نامشخص') DEFAULT 'نامشخص',
   `organization_id` int(11) DEFAULT NULL,
+  `contract_id` bigint(20) unsigned DEFAULT NULL,
+  `organization_name_snapshot` varchar(190) DEFAULT NULL,
   `customer_branch_id` int(11) DEFAULT NULL,
   `region_id` int(11) DEFAULT NULL,
   `city_id` int(11) DEFAULT NULL,
@@ -911,11 +913,13 @@ CREATE TABLE `customers_tb` (
   KEY `idx_customers_city` (`city_id`),
   KEY `idx_customers_visit_reason` (`visit_reason_id`),
   KEY `idx_customers_visit_result` (`visit_result_id`),
+  KEY `idx_customers_contract_id` (`contract_id`),
   CONSTRAINT `fk_customer_branch` FOREIGN KEY (`customer_branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customer_created_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_customer_info_source` FOREIGN KEY (`information_source_id`) REFERENCES `information_sources` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customer_organization` FOREIGN KEY (`organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customers_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_customers_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_customers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_customers_visit_reason` FOREIGN KEY (`visit_reason_id`) REFERENCES `visit_reasons` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_customers_visit_result` FOREIGN KEY (`visit_result_id`) REFERENCES `visit_results` (`id`) ON DELETE SET NULL
@@ -928,6 +932,8 @@ CREATE TABLE `customers_tb` (
 -- gender | enum('آقا','خانم','نامشخص') | Nullable=YES | Key= | Default='\'نامشخص\'' | Extra= | Comment=
 -- age_group | enum('جوان','میانسال','کهنسال','نامشخص') | Nullable=YES | Key= | Default='\'نامشخص\'' | Extra= | Comment=
 -- organization_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- organization_name_snapshot | varchar(190) | Nullable=YES | Key= | Default='NULL' | Extra= | Comment=
 -- customer_branch_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- region_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
 -- city_id | int(11) | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
@@ -948,6 +954,7 @@ CREATE TABLE `customers_tb` (
 -- fk_customer_info_source | information_source_id | Unique=NO | Sequence=1
 -- fk_customer_organization | organization_id | Unique=NO | Sequence=1
 -- idx_customers_city | city_id | Unique=NO | Sequence=1
+-- idx_customers_contract_id | contract_id | Unique=NO | Sequence=1
 -- idx_customers_region | region_id | Unique=NO | Sequence=1
 -- idx_customers_visit_reason | visit_reason_id | Unique=NO | Sequence=1
 -- idx_customers_visit_result | visit_result_id | Unique=NO | Sequence=1
@@ -956,6 +963,7 @@ CREATE TABLE `customers_tb` (
 
 -- Foreign Keys:
 -- city_id -> cities -> id | Constraint=fk_customers_city
+-- contract_id -> contracts -> id | Constraint=fk_customers_contract
 -- region_id -> regions -> id | Constraint=fk_customers_region
 -- visit_reason_id -> visit_reasons -> id | Constraint=fk_customers_visit_reason
 -- visit_result_id -> visit_results -> id | Constraint=fk_customers_visit_result
@@ -987,6 +995,36 @@ CREATE TABLE `customer_form_fields` (
 
 -- Indexes:
 -- PRIMARY | field_key | Unique=YES | Sequence=1
+
+-- Foreign Keys:
+
+
+-- ========================================
+-- Object: customer_organization_contract_migration_map
+-- Type: BASE TABLE
+-- ========================================
+CREATE TABLE `customer_organization_contract_migration_map` (
+  `organization_id` int(11) NOT NULL,
+  `organization_name` varchar(190) NOT NULL,
+  `contract_id` bigint(20) unsigned DEFAULT NULL,
+  `match_status` enum('matched','unmatched','manual_review') NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`organization_id`),
+  KEY `idx_customer_org_contract_map_contract` (`contract_id`),
+  KEY `idx_customer_org_contract_map_status` (`match_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Columns:
+-- organization_id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra= | Comment=
+-- organization_name | varchar(190) | Nullable=NO | Key= | Default=NULL | Extra= | Comment=
+-- contract_id | bigint(20) unsigned | Nullable=YES | Key=MUL | Default='NULL' | Extra= | Comment=
+-- match_status | enum('matched','unmatched','manual_review') | Nullable=NO | Key=MUL | Default=NULL | Extra= | Comment=
+-- created_at | datetime | Nullable=NO | Key= | Default='current_timestamp()' | Extra= | Comment=
+
+-- Indexes:
+-- idx_customer_org_contract_map_contract | contract_id | Unique=NO | Sequence=1
+-- idx_customer_org_contract_map_status | match_status | Unique=NO | Sequence=1
+-- PRIMARY | organization_id | Unique=YES | Sequence=1
 
 -- Foreign Keys:
 
@@ -1085,15 +1123,15 @@ CREATE TABLE `events` (
   KEY `idx_events_branch_date` (`branch_id`,`occurred_at`),
   KEY `idx_events_region_date` (`region_id`,`occurred_at`),
   KEY `idx_events_unit_date` (`unit_id`,`occurred_at`),
-  KEY `idx_events_contract_date` (`contract_id`,`occurred_at`),
   KEY `fk_events_deleted_by` (`deleted_by`),
+  KEY `idx_events_contract_date` (`contract_id`,`occurred_at`),
   CONSTRAINT `fk_events_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_creator` FOREIGN KEY (`creator_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_events_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_events_unit` FOREIGN KEY (`unit_id`) REFERENCES `units` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1116,14 +1154,14 @@ CREATE TABLE `events` (
 -- fk_events_deleted_by | deleted_by | Unique=NO | Sequence=1
 -- idx_events_branch_date | branch_id | Unique=NO | Sequence=1
 -- idx_events_branch_date | occurred_at | Unique=NO | Sequence=2
+-- idx_events_contract_date | contract_id | Unique=NO | Sequence=1
+-- idx_events_contract_date | occurred_at | Unique=NO | Sequence=2
 -- idx_events_creator_date | creator_user_id | Unique=NO | Sequence=1
 -- idx_events_creator_date | occurred_at | Unique=NO | Sequence=2
 -- idx_events_region_date | region_id | Unique=NO | Sequence=1
 -- idx_events_region_date | occurred_at | Unique=NO | Sequence=2
 -- idx_events_unit_date | unit_id | Unique=NO | Sequence=1
 -- idx_events_unit_date | occurred_at | Unique=NO | Sequence=2
--- idx_events_contract_date | contract_id | Unique=NO | Sequence=1
--- idx_events_contract_date | occurred_at | Unique=NO | Sequence=2
 -- PRIMARY | id | Unique=YES | Sequence=1
 
 -- Foreign Keys:
@@ -1153,7 +1191,7 @@ CREATE TABLE `event_history` (
   KEY `idx_event_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_event_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_event_history_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -1400,7 +1438,7 @@ CREATE TABLE `logs` (
   `status` enum('success','fail') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'success',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=1504 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=1522 DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2135,16 +2173,16 @@ CREATE TABLE `sms_bulk_numbers` (
   KEY `idx_sms_bulk_numbers_region_city` (`region_id`,`city_id`),
   KEY `idx_sms_bulk_numbers_customer` (`customer_id`),
   KEY `idx_sms_bulk_numbers_master_org` (`master_organization_id`),
-  KEY `idx_sms_bulk_numbers_contract` (`contract_id`),
   KEY `idx_sms_bulk_numbers_contact_status` (`contact_status`),
   KEY `fk_sms_bulk_numbers_city` (`city_id`),
+  KEY `idx_sms_bulk_numbers_contract` (`contract_id`),
   CONSTRAINT `fk_sms_bulk_numbers_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_sms_bulk_numbers_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers_tb` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_sms_bulk_numbers_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_master_org` FOREIGN KEY (`master_organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_organization` FOREIGN KEY (`organization_id`) REFERENCES `sms_bulk_organizations` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_numbers_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=333 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=335 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Columns:
 -- id | int(11) | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -2171,8 +2209,8 @@ CREATE TABLE `sms_bulk_numbers` (
 -- Indexes:
 -- fk_sms_bulk_numbers_city | city_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_contact_status | contact_status | Unique=NO | Sequence=1
--- idx_sms_bulk_numbers_customer | customer_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_contract | contract_id | Unique=NO | Sequence=1
+-- idx_sms_bulk_numbers_customer | customer_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_master_org | master_organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_org_active | organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_numbers_org_active | is_active | Unique=NO | Sequence=2
@@ -2185,8 +2223,8 @@ CREATE TABLE `sms_bulk_numbers` (
 
 -- Foreign Keys:
 -- city_id -> cities -> id | Constraint=fk_sms_bulk_numbers_city
--- customer_id -> customers_tb -> id | Constraint=fk_sms_bulk_numbers_customer
 -- contract_id -> contracts -> id | Constraint=fk_sms_bulk_numbers_contract
+-- customer_id -> customers_tb -> id | Constraint=fk_sms_bulk_numbers_customer
 -- master_organization_id -> organizations -> id | Constraint=fk_sms_bulk_numbers_master_org
 -- organization_id -> sms_bulk_organizations -> id | Constraint=fk_sms_bulk_numbers_organization
 -- region_id -> regions -> id | Constraint=fk_sms_bulk_numbers_region
@@ -2214,8 +2252,8 @@ CREATE TABLE `sms_bulk_organizations` (
   KEY `idx_sms_bulk_organizations_city` (`city_id`),
   KEY `idx_sms_bulk_organizations_master_org` (`master_organization_id`),
   KEY `idx_sms_bulk_organizations_contract` (`contract_id`),
-  CONSTRAINT `fk_sms_bulk_organizations_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_city` FOREIGN KEY (`city_id`) REFERENCES `cities` (`id`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_sms_bulk_organizations_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_master_org` FOREIGN KEY (`master_organization_id`) REFERENCES `organizations` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_sms_bulk_organizations_region` FOREIGN KEY (`region_id`) REFERENCES `regions` (`id`) ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2234,8 +2272,8 @@ CREATE TABLE `sms_bulk_organizations` (
 -- updated_at | timestamp | Nullable=NO | Key= | Default='current_timestamp()' | Extra=on update current_timestamp() | Comment=
 
 -- Indexes:
--- idx_sms_bulk_organizations_contract | contract_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_city | city_id | Unique=NO | Sequence=1
+-- idx_sms_bulk_organizations_contract | contract_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_created_by | created_by | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_master_org | master_organization_id | Unique=NO | Sequence=1
 -- idx_sms_bulk_organizations_region | region_id | Unique=NO | Sequence=1
@@ -2875,7 +2913,7 @@ CREATE TABLE `task_notifications` (
   CONSTRAINT `fk_task_notifications_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_notifications_user` FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `chk_task_notification_parent` CHECK (`task_id` is not null or `event_id` is not null)
-) ENGINE=InnoDB AUTO_INCREMENT=460 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=463 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3064,7 +3102,7 @@ CREATE TABLE `task_recipient_history` (
   KEY `idx_task_recipient_history_actor` (`actor_user_id`,`created_at`),
   CONSTRAINT `fk_task_recipient_history_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_recipient_history_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=181 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=182 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3132,7 +3170,7 @@ CREATE TABLE `task_responses` (
   CONSTRAINT `fk_task_responses_recipient` FOREIGN KEY (`task_recipient_id`) REFERENCES `task_recipients` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_submitter` FOREIGN KEY (`submitted_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `fk_task_responses_supersedes` FOREIGN KEY (`supersedes_response_id`) REFERENCES `task_responses` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
@@ -3749,7 +3787,7 @@ CREATE TABLE `work_attachments` (
   KEY `fk_work_attachments_deleted_by` (`deleted_by`),
   CONSTRAINT `fk_work_attachments_deleted_by` FOREIGN KEY (`deleted_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_work_attachments_uploader` FOREIGN KEY (`uploaded_by`) REFERENCES `users` (`id`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Columns:
 -- id | bigint(20) unsigned | Nullable=NO | Key=PRI | Default=NULL | Extra=auto_increment | Comment=
