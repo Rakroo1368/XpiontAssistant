@@ -62,4 +62,10 @@ $p2 = $one("SELECT e.phone_normalized FROM scenario_step_runs s JOIN contact_sce
 $db->query("INSERT INTO customers_tb (id, customer_name, customer_phone_number, gender, age_group, contract_id) VALUES (900500, 'n', '$p2', 'آقا', 'جوان', 1)");
 $check('club join completes scenario', $one("SELECT end_reason FROM contact_scenarios WHERE phone_normalized = '$p2'") === 'club_joined');
 $check('no sync issues', (int) $one("SELECT COUNT(*) FROM contact_sync_issues WHERE source = 'scenario_join'") === 0);
+$check('club join credits the open task', $one("SELECT CONCAT(status, ':', result) FROM scenario_step_runs WHERE id = {$tasks[1]}") === 'done:joined');
+$runId = $r['run_id'];
+$enr = (int) $one("SELECT id FROM contact_scenarios WHERE run_id = $runId AND status = 'active' LIMIT 1");
+$check('manager cancels one', $s->cancelByManager($runId, $enr) === 1);
+$check('manager cancels the rest', $s->cancelByManager($runId) === 2);
+$check('nothing left open', (int) $one("SELECT COUNT(*) FROM scenario_step_runs x JOIN contact_scenarios y ON y.id = x.enrollment_id WHERE y.run_id = $runId AND x.status IN ('waiting_user','scheduled')") === 0);
 exit($failed ? 1 : 0);

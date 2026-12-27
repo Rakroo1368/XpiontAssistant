@@ -52,6 +52,15 @@ class ScenarioController
                     );
                     return "{$result['enrolled']} مخاطب وارد سناریو شدند؛ {$result['skipped']} مورد واجد شرایط نبود.";
                 }
+                if ($action === 'cancel_run' || $action === 'cancel_contact') {
+                    $runId = (int) ($_POST['run_id'] ?? 0);
+                    $this->assertRunInScope($groupService, $scope, $runId);
+                    $count = $service->cancelByManager(
+                        $runId,
+                        $action === 'cancel_contact' ? (int) ($_POST['enrollment_id'] ?? 0) : null
+                    );
+                    return "سناریوی $count مخاطب لغو شد.";
+                }
                 if ($action === 'stop_run' || $action === 'resume_run') {
                     $run = fetch_one('SELECT group_id FROM scenario_runs WHERE id = ?', [(int) ($_POST['run_id'] ?? 0)]);
                     $groupService->findGroup($scope, (int) ($run['group_id'] ?? 0));
@@ -62,7 +71,7 @@ class ScenarioController
                     return 'وضعیت اجرا تغییر کرد.';
                 }
                 throw new InvalidArgumentException('عملیات نامعتبر است.');
-            }, 'scenarios');
+            }, ($_POST['back'] ?? '') === 'run' ? 'scenario-run?id=' . (int) ($_POST['run_id'] ?? 0) : 'scenarios');
         }
 
         $groups = $groupService->listGroups($scope);
@@ -126,13 +135,17 @@ class ScenarioController
                  LEFT JOIN contact_scenarios e ON e.run_id = r.id
                  WHERE r.group_id IN ($marks)
                  GROUP BY r.id, r.status, r.start_at, s.title, g.group_name
-                 ORDER BY r.id DESC LIMIT 100",
+                 ORDER BY r.id DESC LIMIT 500",
                 $groupIds
             ) ?: [];
         }
 
         // هدر برنامه این متغیر را از کنترلر انتظار دارد.
         $user_info = current_user();
+        // اجرای بدون مخاطب فعال به بایگانی می‌رود.
+        $archived = array_values(array_filter($runs, static fn($r) => (int) $r['active'] === 0));
+        $runs = array_values(array_filter($runs, static fn($r) => (int) $r['active'] > 0));
+
         $NAV = 'سناریوهای ارتباطی';
         include BASE_PATH . '/app/views/scenarios/index.php';
     }
@@ -161,12 +174,12 @@ class ScenarioController
                     n.title, g.group_name
              FROM scenario_step_runs s
              JOIN contact_scenarios e ON e.id = s.enrollment_id AND e.status = 'active'
-             JOIN scenario_runs r ON r.id = e.run_id AND r.status = 'running'
+             JOIN scenario_runs r ON r.id = e.run_id
              JOIN scenarios n ON n.id = r.scenario_id
              JOIN contact_groups g ON g.id = r.group_id
              LEFT JOIN contacts c ON c.phone_normalized = e.phone_normalized
              WHERE s.status = 'waiting_user' AND s.assigned_user_id = ?
-             ORDER BY s.due_at LIMIT 200",
+             ORDER BY s.due_at",
             [$userId]
         ) ?: [];
 
@@ -174,6 +187,122 @@ class ScenarioController
         $user_info = current_user();
         $NAV = 'کارتابل تماس سناریو';
         include BASE_PATH . '/app/views/scenarios/tasks.php';
+    }
+
+    /** جزئیات یک اجرا: عملکرد کاربران، نتیجه تماس‌ها و وضعیت هر شماره. */
+    public function run(): void
+    {
+        require_login();
+        abort_if_cannot('manage_scenarios');
+        $groupService = new ContactGroupService($this->db);
+        $scope = $groupService->scopeForUser((int) ($_SESSION['user_id'] ?? 0));
+        $runId = (int) ($_GET['id'] ?? 0);
+
+        try {
+            $this->assertRunInScope($groupService, $scope, $runId);
+        } catch (InvalidArgumentException $e) {
+            set_flash('error', $e->getMessage());
+            redirect(BASE_URL . 'scenarios');
+            exit;
+        }
+
+        $run = fetch_one(
+            'SELECT r.*, s.title, g.group_name FROM scenario_runs r
+             JOIN scenarios s ON s.id = r.scenario_id
+             JOIN contact_groups g ON g.id = r.group_id WHERE r.id = ?',
+            [$runId]
+        );
+
+        $userStats = fetch_all(
+            "SELECT u.id, u.full_name,
+                    COUNT(x.id) AS assigned,
+                    COALESCE(SUM(x.status = 'done'), 0) AS done,
+                    COALESCE(SUM(x.status = 'waiting_user'), 0) AS waiting,
+                    COALESCE(SUM(x.status = 'waiting_user' AND x.result = 'no_answer'), 0) AS no_answer,
+                    COALESCE(SUM(x.status = 'cancelled'), 0) AS cancelled,
+                    COALESCE(SUM(x.result = 'joined'), 0) AS joined
+             FROM scenario_run_assignees a
+             JOIN users u ON u.id = a.user_id
+             LEFT JOIN (SELECT s.* FROM scenario_step_runs s
+                          JOIN contact_scenarios e ON e.id = s.enrollment_id
+                         WHERE e.run_id = ?) x ON x.assigned_user_id = a.user_id
+             WHERE a.run_id = ?
+             GROUP BY u.id, u.full_name ORDER BY u.full_name",
+            [$runId, $runId]
+        ) ?: [];
+
+        // آخرین مرحله هر مخاطب، وضعیت فعلی او است.
+        $from = "FROM contact_scenarios e
+                 JOIN scenario_step_runs s ON s.id =
+                      (SELECT MAX(id) FROM scenario_step_runs WHERE enrollment_id = e.id)
+                 JOIN scenario_steps p ON p.id = s.step_id
+                 LEFT JOIN contacts c ON c.phone_normalized = e.phone_normalized
+                 LEFT JOIN users u ON u.id = s.assigned_user_id
+                 WHERE e.run_id = ?";
+
+        // وضعیت قابل فیلتر هر شماره
+        $stateSql = "CASE
+            WHEN e.status = 'completed' AND e.end_reason = 'club_joined' THEN 'joined'
+            WHEN e.status = 'completed' THEN 'finished'
+            WHEN e.status = 'cancelled' AND e.end_reason = 'not_interested' THEN 'not_interested'
+            WHEN e.status = 'cancelled' AND e.end_reason = 'wrong_number' THEN 'wrong_number'
+            WHEN e.status = 'cancelled' THEN 'cancelled'
+            WHEN s.status = 'waiting_user' AND s.result = 'no_answer' THEN 'no_answer'
+            WHEN s.status = 'waiting_user' THEN 'waiting_call'
+            WHEN s.status = 'failed' THEN 'sms_failed'
+            WHEN p.step_type = 'sms' THEN 'waiting_sms'
+            ELSE 'scheduled_call' END";
+
+        $states = [
+            'waiting_sms' => 'در انتظار پیامک', 'scheduled_call' => 'تماس زمان‌بندی‌شده',
+            'waiting_call' => 'در کارتابل تماس', 'no_answer' => 'پاسخ نداد',
+            'joined' => 'عضو باشگاه شد', 'not_interested' => 'عدم تمایل',
+            'wrong_number' => 'شماره اشتباه', 'finished' => 'پایان مراحل',
+            'cancelled' => 'لغو شده', 'sms_failed' => 'ارسال ناموفق',
+        ];
+
+        $stateCounts = array_column(
+            fetch_all("SELECT {$stateSql} AS state, COUNT(*) AS n {$from} GROUP BY state", [$runId]) ?: [],
+            'n',
+            'state'
+        );
+
+        $filterState = isset($states[$_GET['state'] ?? '']) ? $_GET['state'] : '';
+        $filterUser = (int) ($_GET['user_id'] ?? 0);
+        $where = '';
+        $params = [$runId];
+        if ($filterState !== '') {
+            $where .= " AND {$stateSql} = ?";
+            $params[] = $filterState;
+        }
+        if ($filterUser > 0) {
+            $where .= ' AND s.assigned_user_id = ?';
+            $params[] = $filterUser;
+        }
+
+        $perPage = 50;
+        $total = (int) fetch_one("SELECT COUNT(*) AS n {$from} {$where}", $params)['n'];
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
+
+        $rows = fetch_all(
+            "SELECT e.id AS enrollment_id, e.phone_normalized AS phone, e.batch_no, e.status,
+                    c.full_name, p.step_no, p.step_type, s.due_at, s.completed_at, s.result, s.note,
+                    s.attempts, s.last_error, u.full_name AS user_name, {$stateSql} AS state
+             {$from} {$where}
+             ORDER BY e.id LIMIT ? OFFSET ?",
+            array_merge($params, [$perPage, ($page - 1) * $perPage])
+        ) ?: [];
+
+        $user_info = current_user();
+        $NAV = 'جزئیات اجرای سناریو';
+        include BASE_PATH . '/app/views/scenarios/run.php';
+    }
+
+    private function assertRunInScope(ContactGroupService $groups, array $scope, int $runId): void
+    {
+        $run = fetch_one('SELECT group_id FROM scenario_runs WHERE id = ?', [$runId]);
+        $groups->findGroup($scope, (int) ($run['group_id'] ?? 0));
     }
 
     private function handle(callable $action, string $back): void

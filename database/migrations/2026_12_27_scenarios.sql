@@ -103,10 +103,15 @@ BEGIN
   SET raw = (SELECT customer_phone_number FROM customers_tb WHERE id = cid);
   CALL sp_contact_phone(raw, p);
 
+  -- An open call task counts as done with result "joined"; later steps are cancelled.
+  UPDATE scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id
+  SET s.status = 'done', s.result = 'joined', s.completed_at = NOW(),
+      s.completed_by = (SELECT created_by FROM customers_tb WHERE id = cid)
+  WHERE e.phone_normalized = p AND e.status = 'active' AND s.status = 'waiting_user';
+
   UPDATE scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id
   SET s.status = 'cancelled'
-  WHERE e.phone_normalized = p AND e.status = 'active'
-    AND s.status IN ('scheduled', 'waiting_user');
+  WHERE e.phone_normalized = p AND e.status = 'active' AND s.status = 'scheduled';
 
   UPDATE contact_scenarios SET status = 'completed', end_reason = 'club_joined', ended_at = NOW()
   WHERE phone_normalized = p AND status = 'active';

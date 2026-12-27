@@ -1,12 +1,12 @@
 <?php
 require_once BASE_PATH . '/app/views/includes/header.php';
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-$results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره اشتباه', 'not_interested' => 'عدم تمایل', 'joined' => 'تکمیل اطلاعات و عضویت'];
+$results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره اشتباه', 'not_interested' => 'عدم تمایل'];
 ?>
 <div class="container-fluid py-3">
     <div class="card"><div class="card-body table-responsive">
         <h5>تماس‌های من (<?= count($tasks) ?>)</h5>
-        <p class="text-muted">برای «تکمیل اطلاعات و عضویت»، ابتدا مخاطب را در صفحه باشگاه ثبت کنید.</p>
+        <p class="text-muted">برای عضویت، مخاطب را در <a href="<?= BASE_URL ?>customers">صفحه باشگاه</a> ثبت کنید؛ تماس خودکار با نتیجه «عضو شد» بسته می‌شود.</p>
         <table class="table align-middle">
             <thead><tr><th>شماره</th><th>نام</th><th>سناریو / گروه</th><th>موعد</th><th>نتیجه</th></tr></thead>
             <tbody>

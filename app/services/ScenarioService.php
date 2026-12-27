@@ -243,6 +243,21 @@ final class ScenarioService
         );
     }
 
+    /** لغو توسط مدیر: یک مخاطب ($enrollmentId) یا همه مخاطبان فعال اجرا. */
+    public function cancelByManager(int $runId, ?int $enrollmentId = null): int
+    {
+        $rows = $this->rows(
+            "SELECT id FROM contact_scenarios WHERE run_id = ? AND status = 'active'"
+            . ($enrollmentId !== null ? ' AND id = ?' : ''),
+            $enrollmentId !== null ? [$runId, $enrollmentId] : [$runId]
+        );
+        foreach ($rows as $row) {
+            $this->cancel((int) $row['id'], 'manager');
+        }
+
+        return count($rows);
+    }
+
     private function completeStep(int $stepRunId, ?int $userId, string $result, DateTimeImmutable $now, bool $advance = true): void
     {
         $this->run(

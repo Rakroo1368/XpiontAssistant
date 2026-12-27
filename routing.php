@@ -107,6 +107,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->index();
         break;
+    case 'scenario-run':
+        require_once BASE_PATH . '/app/controllers/ScenarioController.php';
+        (new ScenarioController($mysqli))->run();
+        break;
     case 'scenario-tasks':
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->tasks();

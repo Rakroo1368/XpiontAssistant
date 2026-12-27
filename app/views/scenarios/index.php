@@ -79,22 +79,41 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
         <?php endif; ?>
     </div></div>
 
-    <div class="card"><div class="card-body table-responsive">
-        <h5>اجراها</h5>
+    <?php
+    $runTable = static function (array $list, bool $open) use ($e, $token) { ?>
         <table class="table">
             <thead><tr><th>سناریو</th><th>گروه</th><th>شروع</th><th>کل</th><th>فعال</th><th>تکمیل</th><th>لغو</th><th>ارسال ناموفق</th><th></th></tr></thead>
             <tbody>
-            <?php foreach ($runs as $r): ?>
+            <?php foreach ($list as $r): ?>
                 <tr>
                     <td><?= $e($r['title']) ?></td><td><?= $e($r['group_name']) ?></td><td dir="ltr"><?= $e($r['start_at']) ?></td>
                     <td><?= (int) $r['total'] ?></td><td><?= (int) $r['active'] ?></td><td><?= (int) $r['completed'] ?></td><td><?= (int) $r['cancelled'] ?></td><td><?= (int) $r['failed'] ?></td>
-                    <td><form method="post"><?= $token ?><input type="hidden" name="run_id" value="<?= (int) $r['id'] ?>">
-                        <button class="btn btn-sm btn-outline-warning" name="action" value="<?= $r['status'] === 'running' ? 'stop_run' : 'resume_run' ?>"><?= $r['status'] === 'running' ? 'توقف' : 'ادامه' ?></button>
-                    </form></td>
+                    <td class="d-flex gap-1">
+                        <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>scenario-run?id=<?= (int) $r['id'] ?>">جزئیات</a>
+                        <?php if ($open): ?>
+                        <form method="post"><?= $token ?><input type="hidden" name="run_id" value="<?= (int) $r['id'] ?>">
+                            <button class="btn btn-sm btn-outline-warning" name="action" value="<?= $r['status'] === 'running' ? 'stop_run' : 'resume_run' ?>"><?= $r['status'] === 'running' ? 'توقف' : 'ادامه' ?></button>
+                        </form>
+                        <form method="post" onsubmit="return confirm('همه مخاطبان فعال این اجرا لغو شوند؟')"><?= $token ?><input type="hidden" name="run_id" value="<?= (int) $r['id'] ?>">
+                            <button class="btn btn-sm btn-outline-danger" name="action" value="cancel_run">لغو</button>
+                        </form>
+                        <?php endif; ?>
+                    </td>
                 </tr>
             <?php endforeach; ?>
+            <?php if (!$list): ?><tr><td colspan="9" class="text-center">موردی نیست.</td></tr><?php endif; ?>
             </tbody>
         </table>
+    <?php }; ?>
+    <div class="card mb-3"><div class="card-body table-responsive">
+        <h5>اجراهای جاری</h5>
+        <?php $runTable($runs, true); ?>
+    </div></div>
+    <div class="card"><div class="card-body table-responsive">
+        <details>
+            <summary><h5 class="d-inline">بایگانی (<?= count($archived) ?>)</h5></summary>
+            <?php $runTable($archived, false); ?>
+        </details>
     </div></div>
 </div>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>
