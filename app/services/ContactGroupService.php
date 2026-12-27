@@ -165,6 +165,12 @@ final class ContactGroupService
         }
     }
 
+    /** گروه عادی در محدوده کاربر؛ در غیر این صورت استثنا. */
+    public function findGroup(array $scope, int $groupId): array
+    {
+        return $this->assertGroup($scope, $groupId);
+    }
+
     private function upsertContact(string $phone, array $row, array $group, int $userId): array
     {
         $name = mb_substr(trim((string) ($row['full_name'] ?? '')), 0, 200) ?: null;

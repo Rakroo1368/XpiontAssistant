@@ -1,0 +1,65 @@
+<?php
+// فقط روی دیتابیس آزمایشی با جدول‌ها و trigger ها: DB_USER=.. DB_PASS=.. DB_NAME=.. php tests/contacts/ScenarioServiceTest.php
+if (PHP_SAPI !== 'cli') exit;
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+require __DIR__ . '/../../app/services/ScenarioService.php';
+
+$db = new mysqli(getenv('DB_HOST') ?: 'localhost', getenv('DB_USER') ?: 'root', getenv('DB_PASS') ?: '', getenv('DB_NAME') ?: 't');
+$db->set_charset('utf8mb4');
+$groups = new ContactGroupService($db);
+$s = new ScenarioService($db);
+$scope = ['full_region_ids' => [1], 'branch_region_ids' => [], 'branch_city_ids' => []];
+$failed = 0;
+$check = function (string $n, bool $ok) use (&$failed) { echo ($ok ? 'ok   ' : 'FAIL ') . $n . PHP_EOL; $failed += !$ok; };
+$one = fn(string $q) => $db->query($q)->fetch_row()[0] ?? null;
+$throws = function (callable $f): bool { try { $f(); } catch (InvalidArgumentException) { return true; } return false; };
+
+foreach ([900001, 900002] as $u) {
+    $db->query("INSERT IGNORE INTO users (id, full_name, username, password_hash) VALUES ($u, 't', 't$u', 'x')");
+}
+$db->query("INSERT IGNORE INTO user_regions (user_id, region_id) VALUES (900002, 1)");
+$db->query("INSERT IGNORE INTO sms_templates (id, template_name, template_text, category_id) VALUES (900001, 'a', 'x', 1), (900002, 'b', 'y', 1)");
+
+$gid = $groups->saveGroup($scope, ['group_name' => 'سناریو', 'region_id' => 1], 900001);
+$groups->import($scope, $gid, array_map(fn($i) => ['phone' => "0936111000$i"], range(1, 5)), 'a', 900001);
+$ids = array_column($db->query("SELECT contact_id FROM contact_group_members WHERE group_id = $gid ORDER BY contact_id")->fetch_all(MYSQLI_ASSOC), 'contact_id');
+$sc = $s->createScenario('تست', [['type' => 'sms', 'template_id' => 900001], ['type' => 'sms', 'template_id' => 900002, 'delay_days' => 3], ['type' => 'call', 'delay_days' => 1]], 900001);
+$input = ['scenario_id' => $sc, 'group_id' => $gid, 'branch_id' => 1, 'sms_account_id' => 1, 'batch_size' => 2, 'batch_interval_days' => 1, 'start_at' => '2027-01-01 12:00:00'];
+
+$check('assignee outside region rejected', $throws(fn() => $s->createRun($scope, $input, $ids, [900001], 900001)));
+$r = $s->createRun($scope, $input, $ids, [900002], 900001);
+$check('enrolled all', $r['enrolled'] === 5);
+$check('one active scenario per contact', $throws(fn() => $s->createRun($scope, $input, $ids, [900002], 900001)));
+
+$sent = [];
+$send = function (array $job) use (&$sent) { $sent[] = [$job['phone'], (int) $job['template_id']]; return 0; };
+$at = fn(string $d) => new DateTimeImmutable("2027-01-$d 12:00:00");
+$s->processDue($send, new DateTimeImmutable('2027-01-01 11:59:00'));
+$check('nothing before start', $sent === []);
+$s->processDue($send, $at('01'));
+$check('day 1: first batch of 2', count($sent) === 2);
+$s->processDue($send, $at('01'));
+$check('no double send', count($sent) === 2);
+$s->processDue($send, $at('02'));
+$s->processDue($send, $at('03'));
+$check('batches follow each other', count($sent) === 5);
+foreach (['04', '05', '06'] as $d) $s->processDue($send, $at($d));
+$check('second template after 3 days', count(array_filter($sent, fn($x) => $x[1] === 900002)) === 5);
+foreach (['07', '08'] as $d) $s->processDue($send, $at($d));
+$tasks = array_column($db->query("SELECT id FROM scenario_step_runs WHERE status = 'waiting_user' ORDER BY id")->fetch_all(MYSQLI_ASSOC), 'id');
+$check('calls referred to user', count($tasks) === 5 && (int) $one("SELECT COUNT(*) FROM scenario_step_runs WHERE assigned_user_id = 900002") === 5);
+
+$check('other user cannot record', $throws(fn() => $s->recordCall((int) $tasks[0], 900001, 'no_answer')));
+$s->recordCall((int) $tasks[0], 900002, 'no_answer');
+$check('no answer stays', $one("SELECT status FROM scenario_step_runs WHERE id = {$tasks[0]}") === 'waiting_user');
+$s->recordCall((int) $tasks[0], 900002, 'not_interested');
+$phone = $one("SELECT e.phone_normalized FROM scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id WHERE s.id = {$tasks[0]}");
+$check('opt out stops', $one("SELECT comm_status FROM contacts WHERE phone_normalized = '$phone'") === 'opted_out'
+    && $one("SELECT COUNT(*) FROM contact_scenarios WHERE phone_normalized = '$phone' AND status = 'active'") == 0);
+$check('join needs membership', $throws(fn() => $s->recordCall((int) $tasks[1], 900002, 'joined')));
+
+$p2 = $one("SELECT e.phone_normalized FROM scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id WHERE s.id = {$tasks[1]}");
+$db->query("INSERT INTO customers_tb (id, customer_name, customer_phone_number, gender, age_group, contract_id) VALUES (900500, 'n', '$p2', 'آقا', 'جوان', 1)");
+$check('club join completes scenario', $one("SELECT end_reason FROM contact_scenarios WHERE phone_normalized = '$p2'") === 'club_joined');
+$check('no sync issues', (int) $one("SELECT COUNT(*) FROM contact_sync_issues WHERE source = 'scenario_join'") === 0);
+exit($failed ? 1 : 0);
