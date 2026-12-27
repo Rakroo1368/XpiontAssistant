@@ -454,7 +454,7 @@
                         $xpHasDashboards = !empty($xpDashboardRow);
                     }
                     ?>
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank']) || $xpHasDashboards || can('manage_dashboards')): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls']) || $xpHasDashboards || can('manage_dashboards')): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
                     <?php endif ?>
@@ -463,7 +463,7 @@
                             <span>مدیریت داشبوردها</span></a></li>
                     <?php endif ?>
 
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank'])): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
                                 class="fa fa-angle-left pull-right"></i></a>
@@ -474,6 +474,12 @@
                             <?php endif ?>
                             <?php if (can('view_contact_bank')): ?>
                             <li><a href="<?= BASE_URL ?>contact-bank">بانک اطلاعات مخاطبان</a></li>
+                            <?php endif ?>
+                            <?php if (can('manage_scenarios')): ?>
+                            <li><a href="<?= BASE_URL ?>scenarios">سناریوهای ارتباطی</a></li>
+                            <?php endif ?>
+                            <?php if (can('handle_scenario_calls')): ?>
+                            <li><a href="<?= BASE_URL ?>scenario-tasks">کارتابل تماس سناریو</a></li>
                             <?php endif ?>
                             <?php if (can('view_orders')): ?>
 

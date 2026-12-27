@@ -1,0 +1,38 @@
+<?php
+require_once BASE_PATH . '/app/views/includes/header.php';
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره اشتباه', 'not_interested' => 'عدم تمایل', 'joined' => 'تکمیل اطلاعات و عضویت'];
+?>
+<div class="container-fluid py-3">
+    <div class="card"><div class="card-body table-responsive">
+        <h5>تماس‌های من (<?= count($tasks) ?>)</h5>
+        <p class="text-muted">برای «تکمیل اطلاعات و عضویت»، ابتدا مخاطب را در صفحه باشگاه ثبت کنید.</p>
+        <table class="table align-middle">
+            <thead><tr><th>شماره</th><th>نام</th><th>سناریو / گروه</th><th>موعد</th><th>نتیجه</th></tr></thead>
+            <tbody>
+            <?php foreach ($tasks as $t): ?>
+                <tr>
+                    <td dir="ltr"><a href="tel:<?= $e($t['phone']) ?>"><?= $e($t['phone']) ?></a></td>
+                    <td><?= $e($t['full_name']) ?></td>
+                    <td><?= $e($t['title']) ?> / <?= $e($t['group_name']) ?></td>
+                    <td dir="ltr"><?= $e($t['due_at']) ?><?= $t['result'] === 'no_answer' ? '<br><span class="badge bg-warning">پاسخ نداده</span>' : '' ?></td>
+                    <td>
+                        <form method="post" class="d-flex gap-1">
+                            <input type="hidden" name="_csrf_token" value="<?= $e(csrf_token()) ?>">
+                            <input type="hidden" name="step_run_id" value="<?= (int) $t['id'] ?>">
+                            <select class="form-select" name="result" required>
+                                <option value="">انتخاب</option>
+                                <?php foreach ($results as $key => $label): ?><option value="<?= $key ?>"><?= $label ?></option><?php endforeach; ?>
+                            </select>
+                            <input class="form-control" name="note" maxlength="500" placeholder="یادداشت" value="<?= $e($t['note']) ?>">
+                            <button class="btn btn-primary">ثبت</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if (!$tasks): ?><tr><td colspan="5" class="text-center">تماسی برای شما ثبت نشده است.</td></tr><?php endif; ?>
+            </tbody>
+        </table>
+    </div></div>
+</div>
+<?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

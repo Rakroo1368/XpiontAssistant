@@ -103,6 +103,14 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ContractsController.php';
         (new ContractsController($mysqli))->deleteDocument();
         break;
+    case 'scenarios':
+        require_once BASE_PATH . '/app/controllers/ScenarioController.php';
+        (new ScenarioController($mysqli))->index();
+        break;
+    case 'scenario-tasks':
+        require_once BASE_PATH . '/app/controllers/ScenarioController.php';
+        (new ScenarioController($mysqli))->tasks();
+        break;
     case 'contact-bank':
         require_once BASE_PATH . '/app/controllers/ContactBankController.php';
         (new ContactBankController($mysqli))->index();

@@ -18,6 +18,30 @@ final class ContactGroupService
     {
     }
 
+    /** همان محدوده ContactBankController::contactBankScope برای یک کاربر. */
+    public function scopeForUser(int $userId): array
+    {
+        $full = array_column($this->rows(
+            'SELECT r.id FROM user_regions u JOIN regions r ON r.id = u.region_id AND r.is_active = 1
+             WHERE u.user_id = ?',
+            [$userId]
+        ), 'id');
+        $branches = $this->rows(
+            'SELECT DISTINCT b.region_id, b.city_id
+             FROM branches b JOIN regions r ON r.id = b.region_id AND r.is_active = 1
+             WHERE b.is_active = 1
+               AND (b.id = (SELECT user_branch_id FROM users WHERE id = ?)
+                    OR b.id IN (SELECT branch_id FROM user_branches WHERE user_id = ?))',
+            [$userId, $userId]
+        );
+
+        return [
+            'full_region_ids' => array_map('intval', $full),
+            'branch_region_ids' => array_values(array_unique(array_map('intval', array_column($branches, 'region_id')))),
+            'branch_city_ids' => array_values(array_unique(array_filter(array_map('intval', array_column($branches, 'city_id'))))),
+        ];
+    }
+
     /** فهرست گروه‌های مجاز همراه تعداد محاسباتی اعضای فعال. */
     public function listGroups(array $scope, bool $activeOnly = true): array
     {
