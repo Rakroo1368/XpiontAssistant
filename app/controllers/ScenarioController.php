@@ -131,6 +131,8 @@ class ScenarioController
             ) ?: [];
         }
 
+        // هدر برنامه این متغیر را از کنترلر انتظار دارد.
+        $user_info = current_user();
         $NAV = 'سناریوهای ارتباطی';
         include BASE_PATH . '/app/views/scenarios/index.php';
     }
@@ -168,6 +170,8 @@ class ScenarioController
             [$userId]
         ) ?: [];
 
+        // هدر برنامه این متغیر را از کنترلر انتظار دارد.
+        $user_info = current_user();
         $NAV = 'کارتابل تماس سناریو';
         include BASE_PATH . '/app/views/scenarios/tasks.php';
     }
