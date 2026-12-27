@@ -110,43 +110,45 @@ final class ContactBankController
                 $filterParams[] = $cityId;
             }
 
-            $countSql = "SELECT COUNT(*) AS total
-                         FROM sms_bulk_numbers n
-                         INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-                         WHERE o.id=? AND o.is_active=1 AND n.is_active=1
+            // عضویت، نام و وضعیت باشگاه از هسته واحد مخاطبین خوانده می‌شود.
+            // ردیف sms_bulk_numbers فقط برای شناسه عملیات و وضعیت بررسی است.
+            $statusSql = "CASE WHEN p.contact_id IS NOT NULL THEN 'in_club'
+                               WHEN n.contact_status='in_club' THEN 'unchecked'
+                               ELSE n.contact_status END";
+            $fromSql = "FROM contact_group_members m
+                        INNER JOIN contact_groups o ON o.id=m.group_id
+                        INNER JOIN contacts c ON c.id=m.contact_id
+                        INNER JOIN sms_bulk_numbers n
+                                ON n.organization_id=m.group_id AND n.normalized_phone=c.phone_normalized
+                        LEFT JOIN contact_club_profiles p ON p.contact_id=c.id";
+            $whereSql = "WHERE o.id=? AND o.is_active=1 AND m.removed_at IS NULL AND n.is_active=1
                            AND {$scopeSql}{$filterSql}";
-            $countParams = array_merge([$groupId], $scopeParams, $filterParams);
-            if ($status !== '') { $countSql .= " AND n.contact_status=?"; $countParams[] = $status; }
-            $countRow = fetch_one($countSql, $countParams);
+            $params = array_merge([$groupId], $scopeParams, $filterParams);
+            if ($status !== '') { $whereSql .= " AND {$statusSql}=?"; $params[] = $status; }
+
+            $countRow = fetch_one("SELECT COUNT(*) AS total {$fromSql} {$whereSql}", $params);
             $totalNumbers = (int)($countRow['total'] ?? 0);
             $totalPages = max(1, (int)ceil($totalNumbers / $perPage));
             $page = min($page, $totalPages);
             $offset = ($page - 1) * $perPage;
 
-            $sql = "SELECT n.id,n.phone_number,n.normalized_phone,n.fullname,n.gender,n.age_group,
-                           n.contact_status,n.description,n.customer_id,
-                           COALESCE(cu.region_id,n.region_id) AS display_region_id,
-                           COALESCE(cu.city_id,n.city_id) AS display_city_id,
-                           COALESCE(cu.contract_id,n.contract_id,o.contract_id) AS contract_id,
+            $sql = "SELECT n.id,n.phone_number,c.phone_normalized AS normalized_phone,c.full_name AS fullname,
+                           c.gender,c.age_group,{$statusSql} AS contact_status,n.description,p.contact_id AS customer_id,
+                           COALESCE(c.region_id,n.region_id) AS display_region_id,
+                           COALESCE(c.city_id,n.city_id) AS display_city_id,
+                           COALESCE(p.contract_id,n.contract_id,o.contract_id) AS contract_id,
                            ct.organization_name AS related_contract_name,
-                           COALESCE(cu.customer_name,n.fullname) AS display_name,
-                           COALESCE(cu.gender,n.gender) AS display_gender,
-                           COALESCE(cu.age_group,n.age_group) AS display_age_group,
+                           c.full_name AS display_name,
+                           c.gender AS display_gender,
+                           c.age_group AS display_age_group,
                            r.name AS region_name,ci.name AS city_name
-                    FROM sms_bulk_numbers n
-                    INNER JOIN sms_bulk_organizations o ON o.id=n.organization_id
-                    LEFT JOIN customers_tb cu ON cu.id=n.customer_id
-                    INNER JOIN regions r ON r.id=COALESCE(cu.region_id,n.region_id)
-                    LEFT JOIN cities ci ON ci.id=COALESCE(cu.city_id,n.city_id)
-                    LEFT JOIN contracts ct ON ct.id=COALESCE(cu.contract_id,n.contract_id,o.contract_id)
-                    WHERE o.id=? AND o.is_active=1 AND n.is_active=1
-                      AND {$scopeSql}{$filterSql}";
-            $params = array_merge([$groupId], $scopeParams, $filterParams);
-            if ($status !== '') { $sql .= " AND n.contact_status=?"; $params[] = $status; }
-            $sql .= " ORDER BY n.id DESC LIMIT ? OFFSET ?";
-            $params[] = $perPage;
-            $params[] = $offset;
-            $numbers = fetch_all($sql, $params) ?: [];
+                    {$fromSql}
+                    LEFT JOIN regions r ON r.id=COALESCE(c.region_id,n.region_id)
+                    LEFT JOIN cities ci ON ci.id=COALESCE(c.city_id,n.city_id)
+                    LEFT JOIN contracts ct ON ct.id=COALESCE(p.contract_id,n.contract_id,o.contract_id)
+                    {$whereSql}
+                    ORDER BY n.id DESC LIMIT ? OFFSET ?";
+            $numbers = fetch_all($sql, array_merge($params, [$perPage, $offset])) ?: [];
         }
 
         $regionPlaceholders = $regionIds ? implode(',', array_fill(0, count($regionIds), '?')) : '0';
@@ -304,15 +306,16 @@ final class ContactBankController
     private function groupsForScope(array $scope, int $regionId, int $cityId): array
     {
         [$scopeSql, $params] = $this->organizationScopeWhere($scope, 'o');
-        $sql = "SELECT o.id,o.organization_name,o.region_id,o.city_id,r.name AS region_name,
+        // تعداد اعضا محاسباتی است.
+        $sql = "SELECT o.id,o.group_name AS organization_name,o.region_id,o.city_id,r.name AS region_name,
                        ci.name AS city_name,o.contract_id,ct.organization_name AS related_contract_name,
-                       COUNT(n.id) AS number_count
-                FROM sms_bulk_organizations o
+                       (SELECT COUNT(*) FROM contact_group_members m
+                         WHERE m.group_id=o.id AND m.removed_at IS NULL) AS number_count
+                FROM contact_groups o
                 INNER JOIN regions r ON r.id=o.region_id AND r.is_active=1
                 LEFT JOIN cities ci ON ci.id=o.city_id
                 LEFT JOIN contracts ct ON ct.id=o.contract_id
-                LEFT JOIN sms_bulk_numbers n ON n.organization_id=o.id AND n.is_active=1
-                WHERE o.is_active=1 AND {$scopeSql}";
+                WHERE o.is_active=1 AND o.system_key IS NULL AND {$scopeSql}";
         if ($regionId > 0) {
             $sql .= " AND o.region_id=?";
             $params[] = $regionId;
@@ -321,9 +324,7 @@ final class ContactBankController
             $sql .= " AND (o.city_id IS NULL OR o.city_id=?)";
             $params[] = $cityId;
         }
-        $sql .= " GROUP BY o.id,o.organization_name,o.region_id,o.city_id,r.name,ci.name,
-                          o.contract_id,ct.organization_name
-                  ORDER BY r.name,o.organization_name";
+        $sql .= " ORDER BY r.name,o.group_name";
         return fetch_all($sql, $params) ?: [];
     }
 
