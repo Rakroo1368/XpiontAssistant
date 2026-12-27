@@ -778,6 +778,12 @@ class CustomersController
 
         $this->applyFieldSettings($data, null);
 
+        // استان و شهر در فرم نیست و از شعبه کاربر ثبت‌کننده گرفته می‌شود.
+        $branchPlace = fetch_one(
+            'SELECT region_id, city_id FROM branches WHERE id = ?',
+            [current_user()['user_branch_id']]
+        ) ?: ['region_id' => null, 'city_id' => null];
+
         $logData = $this->customerLogData($data);
 
 
@@ -801,10 +807,12 @@ class CustomersController
             visit_reason_id,
             visit_result_id,
             customer_branch_id,
+            region_id,
+            city_id,
             created_by
         )
 
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ",
 
             [
@@ -823,6 +831,8 @@ class CustomersController
                 $data['visit_reason_id'] ?: null,
                 $data['visit_result_id'] ?: null,
                 current_user()['user_branch_id'],
+                $branchPlace['region_id'],
+                $branchPlace['city_id'],
                 current_user()['id']
             ],
 
