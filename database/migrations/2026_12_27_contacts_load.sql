@@ -1,5 +1,6 @@
 -- Rebuilds the new tables from the live ones. Safe to run repeatedly BEFORE cutover.
 -- Old tables are only read. Run as one script; stop at the first error.
+-- It also clears anything created through the new tables (test imports).
 SET NAMES utf8mb4;
 
 -- Guard: fails with a duplicate-key error once cutover_at is set.
@@ -10,6 +11,7 @@ SELECT 1 FROM contact_migration_state WHERE id = 1 AND cutover_at IS NOT NULL;
 START TRANSACTION;
 
 DELETE FROM contact_club_profiles;
+-- Import history (stage 4) is removed by ON DELETE CASCADE with its group.
 DELETE FROM contact_group_members;
 DELETE FROM contact_groups;
 DELETE FROM contact_profiles;
