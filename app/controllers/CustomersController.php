@@ -2,6 +2,7 @@
 require_once rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/app/bootstrap.php';
 require_once BASE_PATH . '/app/services/CustomerFormFields.php';
 require_once BASE_PATH . '/app/services/ContractAccessService.php';
+require_once __DIR__ . '/../services/ClubMembershipRules.php';
 
 class CustomersController
 {
@@ -708,6 +709,8 @@ class CustomersController
             ]);
         }
 
+        $phoneSql = ClubMembershipRules::phoneSql('customers_tb.customer_phone_number');
+
         $customer = fetch_one("
         SELECT
             customers_tb.*,
@@ -727,14 +730,15 @@ class CustomersController
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
             ON cities.id = customers_tb.city_id
-        WHERE customers_tb.customer_phone_number = ?
+        WHERE {$phoneSql}
         LIMIT 1
-    ", [$customerPhoneNumber]);
+    ", ClubMembershipRules::phoneVariants($customerPhoneNumber));
 
         if (!$customer) {
             json_response([
                 'success' => false,
-                'message' => 'مشتری یافت نشد.'
+                'message' => 'مشتری یافت نشد.',
+                'contact' => $this->findBankContact($customerPhoneNumber),
             ]);
         }
 
@@ -748,18 +752,13 @@ class CustomersController
     {
 
         $data = $this->getCustomerFormData();
+        $this->assertMembershipData($data);
         $this->validateSelectableCustomerContract($data);
 
         $this->validateVisitLookups($data);
 
 
-        $existingCustomer = fetch_one(
-            "SELECT id FROM customers_tb WHERE customer_phone_number=?",
-            [
-                $data['customer_phone_number']
-            ]
-        );
-
+        $existingCustomer = $this->findCustomerByPhone($data['customer_phone_number']);
 
         if ($existingCustomer) {
 
@@ -774,6 +773,8 @@ class CustomersController
             ], 422);
         }
 
+
+        $data['customer_phone_number'] = BulkSmsPhoneNormalizer::normalize($data['customer_phone_number'])['phone'];
 
         $this->applyFieldSettings($data, null);
 
@@ -884,13 +885,7 @@ class CustomersController
 
 
 
-        $existingCustomer = fetch_one(
-            "SELECT * FROM customers_tb WHERE customer_phone_number=?",
-            [
-                $data['customer_phone_number']
-            ]
-        );
-
+        $existingCustomer = $this->findCustomerByPhone($data['customer_phone_number']);
 
         if (!$existingCustomer) {
 
@@ -901,6 +896,7 @@ class CustomersController
         }
 
         $this->validateSelectableCustomerContract($data, false, $existingCustomer);
+        $this->assertMembershipData($data);
 
         $customerId =
             $existingCustomer['id'];
@@ -941,7 +937,7 @@ class CustomersController
             visit_reason_id=?,
             visit_result_id=?
 
-        WHERE customer_phone_number=?
+        WHERE id=?
         ",
 
             [
@@ -958,7 +954,7 @@ class CustomersController
                 $data['customer_official_position'],
                 $data['visit_reason_id'] ?: null,
                 $data['visit_result_id'] ?: null,
-                $data['customer_phone_number']
+                $customerId
             ]
         );
 
@@ -1013,58 +1009,11 @@ class CustomersController
 
     private function soft_customer_delete(): void
     {
-        $id = $this->postInt('id');
-        $ids = $_POST['ids'] ?? [];
-
-        if ($id > 0 && empty($ids)) {
-            $ids = [$id];
-        }
-
-        if (empty($ids) || !is_array($ids)) {
-            throw new Exception('شناسه مشتری ارسال نشده است.');
-        }
-
-        $this->assertCustomersInScope($ids);
-
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-
-        $result = execute_query(
-            "UPDATE customers_tb SET deleted_at = NOW() WHERE id IN ($placeholders)",
-            $ids
-        );
-
-        if (!$result) {
-
-            foreach ($ids as $customerId) {
-                LogService::delete(
-                    'customers',
-                    $customerId,
-                    'خطا در حذف نرم مشتری',
-                    null,
-                    'fail'
-                );
-            }
-
-            throw new Exception('خطا در حذف مشتری.');
-        }
-
-        foreach ($ids as $customerId) {
-            LogService::delete(
-                'customers',
-                $customerId,
-                'حذف نرم مشتری',
-                null,
-                'success'
-            );
-        }
-
+        // هر مشتری عضو باشگاه است و عضویت باشگاه حذف یا غیرفعال نمی‌شود.
         json_response([
-            'success' => true,
-            'message' => count($ids) === 1
-                ? 'مشتری با موفقیت حذف شد.'
-                : count($ids) . ' مشتری با موفقیت حذف شدند.',
-            'ids' => $ids
-        ]);
+            'success' => false,
+            'message' => 'عضویت باشگاه مشتریان قابل حذف نیست.',
+        ], 422);
     }
 
 
@@ -1603,6 +1552,48 @@ UNION ALL
         $data['organization_name_snapshot'] = $sameExistingContract
             ? ($existing['organization_name_snapshot'] ?? $name)
             : $name;
+    }
+
+    private function assertMembershipData(array $data): void
+    {
+        $errors = ClubMembershipRules::errors($data);
+
+        if ($errors) {
+            json_response([
+                'success' => false,
+                'message' => reset($errors)[0],
+                'errors' => $errors,
+            ], 422);
+        }
+    }
+
+    private function findCustomerByPhone(string $phone): ?array
+    {
+        $sql = 'SELECT * FROM customers_tb WHERE '
+            . ClubMembershipRules::phoneSql('customer_phone_number')
+            . ' LIMIT 1';
+
+        return fetch_one($sql, ClubMembershipRules::phoneVariants($phone)) ?: null;
+    }
+
+    /** مخاطبی که هنوز عضو باشگاه نیست، برای پیش‌پر کردن فرم عضویت. */
+    private function findBankContact(string $phone): ?array
+    {
+        $normalized = BulkSmsPhoneNormalizer::normalize($phone);
+        if (!$normalized['valid']) {
+            return null;
+        }
+
+        try {
+            return fetch_one(
+                'SELECT full_name, gender, age_group FROM contacts WHERE phone_normalized = ? LIMIT 1',
+                [$normalized['phone']]
+            ) ?: null;
+        } catch (Throwable $e) {
+            // جدول‌های جدید هنوز نصب نشده‌اند.
+            error_log('[contacts] ' . $e->getMessage());
+            return null;
+        }
     }
 
     private function getCustomerFormData(): array

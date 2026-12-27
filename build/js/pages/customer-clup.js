@@ -693,6 +693,20 @@ if (UI.buttons.inquire) {
                 return;
             }
 
+            if (result.contact) {
+                UI.customer.name.value = result.contact.full_name ?? '';
+                UI.customer.genderRadios.forEach(radio => {
+                    radio.checked = radio.value == result.contact.gender;
+                });
+                UI.customer.ageGroupRadios.forEach(radio => {
+                    radio.checked = radio.value == result.contact.age_group;
+                });
+                displayError(
+                    'customerPhone',
+                    'این شماره در بانک مخاطبین است ولی عضو باشگاه نیست. اطلاعات را تکمیل کنید.'
+                );
+                return;
+            }
             displayError(
                 'customerPhone',
                 'مشتری با این شماره تلفن یافت نشد.'
@@ -2027,7 +2041,7 @@ function renderTable(tableRowsData) {
             <li><hr class="dropdown-divider"></li>
 
             <li>
-                <a class="dropdown-item text-danger customer-delete"
+                <a class="dropdown-item text-danger customer-delete d-none"
                    href="#"
                    data-id="${row.id}">
                     حذف مشتری
