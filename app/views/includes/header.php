@@ -454,7 +454,7 @@
                         $xpHasDashboards = !empty($xpDashboardRow);
                     }
                     ?>
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms']) || $xpHasDashboards || can('manage_dashboards')): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports']) || $xpHasDashboards || can('manage_dashboards')): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
                     <?php endif ?>
@@ -463,7 +463,7 @@
                             <span>مدیریت داشبوردها</span></a></li>
                     <?php endif ?>
 
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms'])): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
                                 class="fa fa-angle-left pull-right"></i></a>
@@ -480,6 +480,9 @@
                             <?php endif ?>
                             <?php if (can(['manage_interest_topics', 'send_interest_sms'])): ?>
                             <li><a href="<?= BASE_URL ?>interest-topics">دسته‌های علاقه‌مندی</a></li>
+                            <?php endif ?>
+                            <?php if (can('view_contact_reports')): ?>
+                            <li><a href="<?= BASE_URL ?>contact-reports">گزارش مخاطبین</a></li>
                             <?php endif ?>
                             <?php if (can('handle_scenario_calls')): ?>
                             <li><a href="<?= BASE_URL ?>scenario-tasks">کارتابل تماس سناریو</a></li>

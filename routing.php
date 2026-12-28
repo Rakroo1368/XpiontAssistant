@@ -115,6 +115,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->contact();
         break;
+    case 'contact-reports':
+        require_once BASE_PATH . '/app/controllers/ContactReportController.php';
+        (new ContactReportController($mysqli))->index();
+        break;
     case 'contact-history':
         require_once BASE_PATH . '/app/controllers/ContactHistoryController.php';
         (new ContactHistoryController($mysqli))->byPhone();
