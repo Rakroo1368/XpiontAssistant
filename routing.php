@@ -39,6 +39,10 @@ $parts = array_values(
 
 //------------------
 
+// حالت به‌روزرسانی: فقط مدیر سیستم وارد سایت می‌شود.
+require_once BASE_PATH . '/app/services/MaintenanceMode.php';
+MaintenanceMode::guard($uri);
+
 // if (str_starts_with($uri, '')) {
 switch ($uri) {
     case 'contracts':

@@ -19,3 +19,6 @@ Thumbs.db
 .vscode/
 .idea/
 !config/.env.example
+
+# Maintenance mode switch (per server)
+storage/maintenance.flag

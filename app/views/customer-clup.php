@@ -170,23 +170,6 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                             </select>
                                         </th>
 
-                                        <th>
-                                            <select id="information_source_Filter"
-                                                class="form-select form-select-sm filter-select"
-                                                data-col="information_source">
-
-                                                <option value="">انتخاب آشنایی</option>
-
-                                                <?php foreach ($all_data["information_sources"] as $information): ?>
-
-                                                    <option value="<?= htmlspecialchars($information['id']) ?>">
-                                                        <?= htmlspecialchars($information['source_name']) ?>
-                                                    </option>
-
-                                                <?php endforeach ?>
-
-                                            </select>
-                                        </th>
 
                                         <th>
                                             <!-- <select class="form-select form-select-sm filter-select"
@@ -210,7 +193,6 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                         <th>شماره تلفن</th>
                                         <th>سن</th>
                                         <th>قرارداد مرتبط</th>
-                                        <th>نحوه آشنایی</th>
                                         <th>تاریخ ثبت</th>
                                         <th>عملیات</th>
                                     </tr>
@@ -859,7 +841,7 @@ require_once BASE_PATH . '/app/views/includes/footer.php';
 </script>
 <script src="<?= BASE_URL ?>build/js/sms_sender.js"></script>
 <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
-<script src="<?= BASE_URL ?>build/js/pages/customer-clup.js?ver=5"></script>
+<script src="<?= BASE_URL ?>build/js/pages/customer-clup.js?ver=6"></script>
 <script>
     // فعال‌سازی تقویم روی تمام اینپوت‌هایی که data-jdp دارند
     jalaliDatepicker.startWatch({

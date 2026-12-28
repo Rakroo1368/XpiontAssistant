@@ -2566,7 +2566,6 @@ const currentFilters = {
     customer_phone_number: "",
     age_group: "",
     organizationId: "",
-    information_source: "",
     branch_id: "", // اضافه شد
     start_date: "", // اضافه شد
     end_date: "" // اضافه شد
@@ -2592,7 +2591,6 @@ function renderTable(tableRowsData) {
             <td>${row.customer_phone_number}</td>
             <td>${row.age_group}</td>
             <td>${row.organization}</td>
-            <td>${row.information_source}</td>
             <td data-value="${row.created_at}">
                 ${row.created_at_sh}
             </td>
@@ -3033,7 +3031,6 @@ if (window.permissions.exportCustomers) {
             customer_phone_number: getFilterValue('phone_number_Filter'),
             age_group: getFilterValue('age_group_Filter'),
             organizationId: getFilterValue('organization_Filter'),
-            information_source: getFilterValue('information_source_Filter')
         };
     }
 
