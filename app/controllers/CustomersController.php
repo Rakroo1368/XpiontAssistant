@@ -1092,142 +1092,26 @@ class CustomersController
 
     private function get_customer_history(): void
     {
+        require_once BASE_PATH . '/app/services/ContactHistoryService.php';
+        global $mysqli;
         $customerId = $this->postInt('customer_id', true);
 
-        $timeline = fetch_all("
-        SELECT
-            'customer' AS entity_type,
-            c.id AS entity_id,
-            c.customer_name AS title,
-            CONCAT(
-                'ثبت مشتری: ', IFNULL(c.customer_name,'-'),
-                ' | تلفن: ', IFNULL(c.customer_phone_number,'-'),
-                ' | سازمان: ', IFNULL(org.organization_name, '-')
-            ) AS description,
-            c.created_at AS event_time,
-            NULL AS log_json
-        FROM customers_tb c
-        LEFT JOIN contracts org
-            ON org.id = c.contract_id
-        WHERE c.id = ?
-
-        UNION ALL
-
-     SELECT
-    'order' AS entity_type,
-    o.id AS entity_id,
-    CONCAT('سفارش #', o.id) AS title,
-    CONCAT(
-        'مشتری: ', IFNULL(c.customer_name,'-'),
-        ' | محصول درخواستی: ', IFNULL(o.product_search_text,'-'),
-        ' | وضعیت: ', IFNULL(os.status_name,'-'),
-        ' | توضیح: ', IFNULL(o.order_description,'-')
-    ) AS description,
-    o.created_at AS event_time,
-    NULL AS log_json
-FROM orders_tb o
-
-LEFT JOIN customers_tb c
-    ON c.id = o.customer_id
-
-LEFT JOIN order_statuses os
-    ON os.id = o.order_status_id
-
-WHERE o.customer_id = ?
-AND o.deleted_at IS NULL
-UNION ALL
-        SELECT
-            'sms' AS entity_type,
-            s.id AS entity_id,
-            'ارسال پیامک' AS title,
-            CONCAT(
-                'به: ', s.receiver_number,
-                ' | وضعیت: ', s.status,
-                ' | متن: ', LEFT(s.message_text,120)
-            ) AS description,
-            s.created_at AS event_time,
-            NULL AS log_json
-        FROM sms_messages s
-        WHERE s.customer_id = ?
-
-        UNION ALL
-
-        SELECT
-            l.section AS entity_type,
-            l.section_id AS entity_id,
-            CONCAT(
-                l.action,
-                ' (توسط: ',
-                IFNULL(u.full_name,'سیستم'),
-                ')'
-            ) AS title,
-            l.description,
-            l.created_at AS event_time,
-            l.new_data AS log_json
-        FROM logs l
-        LEFT JOIN users u
-            ON u.id = l.user_id
-        WHERE
-            (l.section='customers' AND l.section_id=?)
-            OR
-            (l.section='orders'
-                AND l.section_id IN (
-                    SELECT id
-                    FROM orders_tb
-                    WHERE customer_id=?
-                )
-            )
-            OR
-            (l.section='sms'
-                AND l.section_id IN (
-                    SELECT id
-                    FROM sms_messages
-                    WHERE customer_id=?
-                )
-            )
-
-        ORDER BY event_time DESC
-    ", [
-            $customerId,
-            $customerId,
-            $customerId,
-            $customerId,
-            $customerId,
-            $customerId
-        ]);
-
+        $timeline = (new ContactHistoryService($mysqli))->timeline($customerId);
         foreach ($timeline as &$item) {
-
             if (!empty($item['event_time'])) {
-
-                $item['event_time'] = jdate(
-                    'Y/m/d H:i:s',
-                    strtotime($item['event_time'])
-                );
+                $item['event_time'] = jdate('Y/m/d H:i:s', strtotime($item['event_time']));
             }
         }
-
         unset($item);
 
-
-
-        $categories = fetch_all("
-        SELECT id, category_name
-        FROM categories
-    ");
-
-        $categoryMap = [];
-
-        foreach ($categories as $category) {
-            $categoryMap[$category['id']] = $category['category_name'];
-        }
+        $categories = fetch_all('SELECT id, category_name FROM categories') ?: [];
 
         json_response([
             'success' => true,
             'data' => [
                 'timeline'    => $timeline,
-                'categoryMap' => $categoryMap
-            ]
+                'categoryMap' => array_column($categories, 'category_name', 'id'),
+            ],
         ]);
     }
 
