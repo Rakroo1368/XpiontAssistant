@@ -207,6 +207,20 @@ class VoipController
 
         unset($journey);
 
+        // نام مخاطب و عضویت باشگاه؛ خطا در آن نباید لیست تماس را از کار بیندازد.
+        try {
+            require_once BASE_PATH . '/app/services/ContactLookupService.php';
+            global $mysqli;
+            $contacts = (new ContactLookupService($mysqli))
+                ->byNumbers(array_column($journeysRows, 'customer_number'));
+            foreach ($journeysRows as &$journey) {
+                $journey['contact'] = $contacts[(string) $journey['customer_number']] ?? null;
+            }
+            unset($journey);
+        } catch (Throwable $e) {
+            error_log('[contacts] ' . $e->getMessage());
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Navigation

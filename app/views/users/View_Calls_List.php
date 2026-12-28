@@ -411,13 +411,31 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             <span dir="ltr">
 
                                 <?= htmlspecialchars(
-                                            $customerNumber,
+                                            $customerNumber . ' ' . ($journey['contact']['full_name'] ?? ''),
                                             ENT_QUOTES,
                                             'UTF-8'
                                         ) ?>
 
                             </span>
 
+                        </div>
+
+                        <?php $contact = $journey['contact'] ?? null; ?>
+                        <div class="customer-branch">
+                            <?php if ($contact): ?>
+                                <span><?= htmlspecialchars((string) ($contact['full_name'] ?: 'بدون نام'), ENT_QUOTES, 'UTF-8') ?></span>
+                                <?php if ($contact['is_member']): ?>
+                                    <span class="badge bg-success">عضو باشگاه</span>
+                                    <?= htmlspecialchars((string) $contact['contract_name'], ENT_QUOTES, 'UTF-8') ?>
+                                <?php else: ?>
+                                    <span class="badge bg-warning text-dark">عضو نیست</span>
+                                <?php endif; ?>
+                                <?php if ($contact['comm_status'] === 'opted_out'): ?>
+                                    <span class="badge bg-danger">عدم تمایل</span>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="badge bg-secondary">شماره ناشناس</span>
+                            <?php endif; ?>
                         </div>
 
                         <?php if (!empty($journey['branch_name'])): ?>
