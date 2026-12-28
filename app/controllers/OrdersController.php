@@ -4791,6 +4791,17 @@ WHERE o.id = ?
         /**
          * 7) پاسخ JSON
          */
+        // شناسه وضعیت در تغییرات ثبت‌شده به نام وضعیت تبدیل می‌شود.
+        require_once BASE_PATH . '/app/services/ContactHistoryService.php';
+        global $mysqli;
+        $history = new ContactHistoryService($mysqli);
+        foreach ($timeline as &$entry) {
+            if (!empty($entry['log_json'])) {
+                $entry['log_json'] = $history->readableChanges($entry['log_json']);
+            }
+        }
+        unset($entry);
+
         json_response([
             'success' => true,
 

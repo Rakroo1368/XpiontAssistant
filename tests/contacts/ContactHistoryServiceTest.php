@@ -30,4 +30,8 @@ $sorted = $times;
 rsort($sorted);
 $check('newest first', $times === $sorted);
 $check('unknown customer is empty', (new ContactHistoryService($db))->timeline(999999) === []);
+$db->query("INSERT IGNORE INTO order_statuses (id, status_name) VALUES (901, 'جدید'), (902, 'تحویل شد')");
+$json = (new ContactHistoryService($db))->readableChanges('{"order_status_id":{"old":"901","new":902},"status_note":{"old":null,"new":""}}');
+$check('status ids become names', str_contains((string) $json, 'جدید') && str_contains((string) $json, 'تحویل شد'));
+$check('empty note is dropped', !str_contains((string) $json, 'توضیح وضعیت'));
 exit($failed ? 1 : 0);

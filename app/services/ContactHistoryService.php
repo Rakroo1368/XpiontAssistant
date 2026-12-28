@@ -188,6 +188,39 @@ final class ContactHistoryService
         ));
     }
 
+    /**
+     * تغییرات ثبت‌شده را خوانا می‌کند: شناسه وضعیت سفارش به نام وضعیت تبدیل می‌شود
+     * و فیلدهایی که قبل و بعدشان خالی است حذف می‌شوند.
+     */
+    public function readableChanges(?string $json): ?string
+    {
+        $changes = json_decode((string) $json, true);
+        if (!is_array($changes)) {
+            return $json;
+        }
+        $statuses = array_column($this->rows('SELECT id, status_name FROM order_statuses'), 'status_name', 'id');
+        $result = [];
+        foreach ($changes as $field => $value) {
+            if (is_array($value) && array_key_exists('old', $value)) {
+                $new = $value['new'] ?? null;
+                if (in_array($value['old'], [null, ''], true) && in_array($new, [null, ''], true)) {
+                    continue;
+                }
+                if ($field === 'order_status_id') {
+                    foreach (['old', 'new'] as $side) {
+                        $id = $value[$side] ?? null;
+                        if (is_scalar($id) && isset($statuses[(int) $id])) {
+                            $value[$side] = $this->escape($statuses[(int) $id]);
+                        }
+                    }
+                }
+            }
+            $result[$field === 'status_note' ? 'توضیح وضعیت' : $field] = $value;
+        }
+
+        return $result ? json_encode($result, JSON_UNESCAPED_UNICODE) : null;
+    }
+
     /** تغییرات ثبت‌شده مشتری و سفارش‌هایش. */
     private function logs(int $id): array
     {
@@ -213,7 +246,9 @@ final class ContactHistoryService
                 'title' => $this->escape($r['action'] . ' (توسط: ' . ($r['full_name'] ?: 'سیستم') . ')'),
                 'description' => $this->escape((string) $r['description']),
                 'event_time' => $r['created_at'],
-                'log_json' => is_array($changes) ? json_encode($changes, JSON_UNESCAPED_UNICODE) : null,
+                'log_json' => is_array($changes)
+                    ? $this->readableChanges(json_encode($changes, JSON_UNESCAPED_UNICODE))
+                    : null,
             ];
         }, $rows);
     }
