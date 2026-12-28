@@ -814,7 +814,6 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                                         <textarea class="form-control" rows="4" name="customer_description"
                                             id="customer_description"></textarea>
-<?php $interestPhoneSource = '#customerPhone'; include BASE_PATH . '/app/views/includes/interests.php'; ?>
 
                                     </div>
 
@@ -825,6 +824,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                         </div>
 
 
+<?php $interestPhoneSource = '#customerPhone'; $interestAsSection = true; include BASE_PATH . '/app/views/includes/interests.php'; ?>
                         <!-- افزودن سفارش -->
                         <div class="mt-4">
 
