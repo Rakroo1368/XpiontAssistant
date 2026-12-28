@@ -203,6 +203,7 @@ $statusLabels = [
                             </select>
                         </div>
                     </div>
+                    <?php $interestPhoneSource = '#contactModalPhone'; include BASE_PATH . '/app/views/includes/interests.php'; ?>
                     <p class="small text-muted mt-3 mb-0">با ذخیره، اطلاعات باشگاه مشتریان نیز ایجاد یا بروزرسانی می‌شود و این مخاطب به رکورد مشتری متصل خواهد شد.</p>
                 </div>
                 <div class="modal-footer">

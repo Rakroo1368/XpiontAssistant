@@ -189,6 +189,93 @@ class ScenarioController
         include BASE_PATH . '/app/views/scenarios/tasks.php';
     }
 
+    /** ثبت اطلاعات مخاطبِ یک وظیفه تماس و عضویت او در باشگاه. */
+    public function contact(): void
+    {
+        require_login();
+        abort_if_cannot('handle_scenario_calls');
+        require_once BASE_PATH . '/app/services/ClubMembershipRules.php';
+        require_once BASE_PATH . '/app/services/ContractAccessService.php';
+        require_once BASE_PATH . '/app/services/InterestService.php';
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $stepId = (int) ($_GET['step'] ?? 0);
+
+        $task = fetch_one(
+            "SELECT s.id, e.phone_normalized AS phone, c.full_name, c.gender, c.age_group
+             FROM scenario_step_runs s
+             JOIN contact_scenarios e ON e.id = s.enrollment_id AND e.status = 'active'
+             LEFT JOIN contacts c ON c.phone_normalized = e.phone_normalized
+             WHERE s.id = ? AND s.status = 'waiting_user' AND s.assigned_user_id = ?",
+            [$stepId, $userId]
+        );
+        if (!$task) {
+            set_flash('error', 'این وظیفه به شما محول نشده یا بسته شده است.');
+            redirect(BASE_URL . 'scenario-tasks');
+            exit;
+        }
+        $contracts = ContractAccessService::selectableContracts($userId);
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            verify_csrf();
+            try {
+                $this->joinClub($task['phone'], $contracts, $userId);
+                set_flash('success', 'مخاطب عضو باشگاه شد و تماس بسته شد.');
+                redirect(BASE_URL . 'scenario-tasks');
+            } catch (InvalidArgumentException $e) {
+                set_flash('error', $e->getMessage());
+                redirect(BASE_URL . 'scenario-contact?step=' . $stepId);
+            } catch (Throwable $e) {
+                error_log('[ScenarioController] ' . $e);
+                set_flash('error', 'ثبت اطلاعات انجام نشد.');
+                redirect(BASE_URL . 'scenario-contact?step=' . $stepId);
+            }
+            exit;
+        }
+
+        $user_info = current_user();
+        $NAV = 'ثبت اطلاعات مخاطب';
+        include BASE_PATH . '/app/views/scenarios/contact.php';
+    }
+
+    private function joinClub(string $phone, array $contracts, int $userId): void
+    {
+        $data = ['customer_phone_number' => $phone] + [
+            'customer_name' => trim((string) ($_POST['customer_name'] ?? '')),
+            'gender' => (string) ($_POST['gender'] ?? ''),
+            'age_group' => (string) ($_POST['age_group'] ?? ''),
+            'contract_id' => (int) ($_POST['contract_id'] ?? 0),
+        ];
+        $errors = ClubMembershipRules::errors($data);
+        if ($errors) {
+            throw new InvalidArgumentException(reset($errors)[0]);
+        }
+        $contract = array_column($contracts, null, 'id')[$data['contract_id']] ?? null;
+        if (!$contract) {
+            throw new InvalidArgumentException('قرارداد انتخاب‌شده مجاز نیست.');
+        }
+        $branchId = (int) (current_user()['user_branch_id'] ?? 0);
+        $branch = fetch_one('SELECT region_id, city_id FROM branches WHERE id = ?', [$branchId]);
+        if (!$branch) {
+            throw new InvalidArgumentException('برای کاربر شما شعبه‌ای ثبت نشده است.');
+        }
+        $interests = new InterestService($this->db);
+        if ($interests->memberIdByPhone($phone) !== null) {
+            throw new InvalidArgumentException('این شماره قبلاً در باشگاه ثبت شده است.');
+        }
+
+        // trigger ها مخاطب و عضویت را می‌سازند و تماس سناریو را می‌بندند.
+        $insert = $this->db->prepare(
+            'INSERT INTO customers_tb (customer_name, customer_phone_number, gender, age_group, contract_id,
+                organization_name_snapshot, customer_branch_id, region_id, city_id, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $insert->execute([
+            $data['customer_name'], $phone, $data['gender'], $data['age_group'], $data['contract_id'],
+            $contract['organization_name'], $branchId, $branch['region_id'], $branch['city_id'], $userId,
+        ]);
+        $interests->saveFromForm($_POST, (int) $this->db->insert_id, $phone, $userId, 'call');
+    }
+
     /** جزئیات یک اجرا: عملکرد کاربران، نتیجه تماس‌ها و وضعیت هر شماره. */
     public function run(): void
     {

@@ -6,14 +6,14 @@ $results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره ا
 <div class="container-fluid py-3">
     <div class="card"><div class="card-body table-responsive">
         <h5>تماس‌های من (<?= count($tasks) ?>)</h5>
-        <p class="text-muted">برای عضویت، مخاطب را در <a href="<?= BASE_URL ?>customers">صفحه باشگاه</a> ثبت کنید؛ تماس خودکار با نتیجه «عضو شد» بسته می‌شود.</p>
+        <p class="text-muted">برای عضویت، دکمه «ثبت اطلاعات و عضویت» را بزنید؛ تماس خودکار با نتیجه «عضو شد» بسته می‌شود.</p>
         <table class="table align-middle">
             <thead><tr><th>شماره</th><th>نام</th><th>سناریو / گروه</th><th>موعد</th><th>نتیجه</th></tr></thead>
             <tbody>
             <?php foreach ($tasks as $t): ?>
                 <tr>
                     <td dir="ltr"><a href="tel:<?= $e($t['phone']) ?>"><?= $e($t['phone']) ?></a></td>
-                    <td><?= $e($t['full_name']) ?></td>
+                    <td><?= $e($t['full_name']) ?><br><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>scenario-contact?step=<?= (int) $t['id'] ?>">ثبت اطلاعات و عضویت</a></td>
                     <td><?= $e($t['title']) ?> / <?= $e($t['group_name']) ?></td>
                     <td dir="ltr"><?= $e($t['due_at']) ?><?= $t['result'] === 'no_answer' ? '<br><span class="badge bg-warning">پاسخ نداده</span>' : '' ?></td>
                     <td>

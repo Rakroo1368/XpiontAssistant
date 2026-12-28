@@ -111,6 +111,18 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->run();
         break;
+    case 'scenario-contact':
+        require_once BASE_PATH . '/app/controllers/ScenarioController.php';
+        (new ScenarioController($mysqli))->contact();
+        break;
+    case 'contact-interests':
+        require_once BASE_PATH . '/app/controllers/InterestController.php';
+        (new InterestController($mysqli))->lookup();
+        break;
+    case 'interest-topics':
+        require_once BASE_PATH . '/app/controllers/InterestController.php';
+        (new InterestController($mysqli))->topics();
+        break;
     case 'scenario-tasks':
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->tasks();

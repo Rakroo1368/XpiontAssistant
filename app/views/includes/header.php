@@ -478,6 +478,9 @@
                             <?php if (can('manage_scenarios')): ?>
                             <li><a href="<?= BASE_URL ?>scenarios">سناریوهای ارتباطی</a></li>
                             <?php endif ?>
+                            <?php if (can('manage_interest_topics')): ?>
+                            <li><a href="<?= BASE_URL ?>interest-topics">دسته‌های علاقه‌مندی</a></li>
+                            <?php endif ?>
                             <?php if (can('handle_scenario_calls')): ?>
                             <li><a href="<?= BASE_URL ?>scenario-tasks">کارتابل تماس سناریو</a></li>
                             <?php endif ?>

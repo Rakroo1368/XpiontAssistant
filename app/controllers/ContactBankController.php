@@ -747,6 +747,13 @@ final class ContactBankController
                 throw new RuntimeException('ثبت نهایی اطلاعات مخاطب ناموفق بود.');
             }
 
+            try {
+                require_once BASE_PATH . '/app/services/InterestService.php';
+                (new InterestService($this->db))->saveFromForm($_POST, $customerId, $phone, $userId, 'contact_bank');
+            } catch (Throwable $e) {
+                error_log('[interests] ' . $e->getMessage());
+            }
+
             json_response([
                 'success' => true,
                 'message' => 'اطلاعات مخاطب با نحوه آشنایی «بانک مخاطبین» ذخیره و به باشگاه مشتریان متصل شد.',

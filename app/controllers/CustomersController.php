@@ -867,6 +867,8 @@ class CustomersController
         ];
 
 
+        $this->saveInterests((int) $customerId, (string) $data['customer_phone_number']);
+
         $this->createCustomerOrder(
             $customerId,
             $data,
@@ -917,6 +919,8 @@ class CustomersController
 
         $logData =
             $this->customerLogData($data);
+
+        $this->saveInterests((int) $customerId, (string) $data['customer_phone_number']);
 
         // اطلاعات مشتری تغییری نکرده (مثلاً فقط سفارش جدید ثبت می‌شود): بدون UPDATE و بدون لاگ ویرایش
         if (!$this->customerHasChanges($existingCustomer, $data)) {
@@ -1584,6 +1588,18 @@ UNION ALL
             . ' LIMIT 1';
 
         return fetch_one($sql, ClubMembershipRules::phoneVariants($phone)) ?: null;
+    }
+
+    /** خطای علاقه‌مندی نباید ثبت مشتری را ناموفق کند. */
+    private function saveInterests(int $customerId, string $phone): void
+    {
+        try {
+            require_once BASE_PATH . '/app/services/InterestService.php';
+            global $mysqli;
+            (new InterestService($mysqli))->saveFromForm($_POST, $customerId, $phone, (int) current_user()['id'], 'club');
+        } catch (Throwable $e) {
+            error_log('[interests] ' . $e->getMessage());
+        }
     }
 
     /** مخاطبی که هنوز عضو باشگاه نیست، برای پیش‌پر کردن فرم عضویت. */
