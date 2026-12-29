@@ -43,6 +43,10 @@ BEGIN
 
   SET raw = (SELECT customer_phone_number FROM customers_tb WHERE id = cid);
   CALL sp_contact_phone(raw, p);
+  -- A deleted customer releases the phone, so it can be registered again.
+  IF EXISTS (SELECT 1 FROM customers_tb WHERE id = cid AND deleted_at IS NOT NULL) THEN
+    SET p = NULL;
+  END IF;
   SET old_p = (SELECT phone_normalized FROM contacts WHERE id = cid);
   SET other = (SELECT id FROM contacts WHERE phone_normalized = p AND id <> cid LIMIT 1);
 

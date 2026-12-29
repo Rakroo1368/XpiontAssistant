@@ -12,6 +12,16 @@ final class MaintenanceMode
         return is_file(BASE_PATH . '/storage/maintenance.flag');
     }
 
+    public static function set(bool $active): bool
+    {
+        $flag = BASE_PATH . '/storage/maintenance.flag';
+        if (!$active) {
+            return !is_file($flag) || unlink($flag);
+        }
+
+        return file_put_contents($flag, date('c')) !== false;
+    }
+
     /** همان قاعده has_full_system_access برای کاربری که هنوز وارد نشده است. */
     public static function isSystemAdmin(int $userId): bool
     {

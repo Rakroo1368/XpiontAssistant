@@ -21,7 +21,7 @@ DELETE FROM contacts;
 INSERT INTO contacts
   (id, mobile, phone_normalized, full_name, gender, age_group, description, comm_status,
    region_id, city_id, home_branch_id, source_id, created_by, created_at, archived_at)
-SELECT x.id, x.customer_phone_number, x.p, x.customer_name,
+SELECT x.id, x.customer_phone_number, IF(x.deleted_at IS NULL, x.p, NULL), x.customer_name,
   COALESCE(x.gender,'نامشخص'), COALESCE(x.age_group,'نامشخص'), x.customer_description,
   IF(x.p IS NOT NULL AND x.p NOT REGEXP '^09[0-9]{9}$', 'invalid', 'allowed'),
   x.region_id, x.city_id, x.customer_branch_id, x.information_source_id, x.created_by,

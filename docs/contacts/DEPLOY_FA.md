@@ -11,6 +11,7 @@
 1. `2026_12_27_contacts_core_schema.sql`
 2. `2026_12_27_contacts_import_tables.sql`
 3. `2026_12_27_contacts_sync_triggers.sql`
+3-ب. `2026_12_29_customers_soft_delete_phone.sql` (یکتایی شماره فقط بین مشتریان فعال)
 4. `2026_12_27_contacts_load.sql`
 5. `2026_12_27_customers_fill_region_city.sql`
 6. `2026_12_27_scenarios.sql`

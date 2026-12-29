@@ -598,7 +598,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                             آخرین فعالیت:
 
                             <?= htmlspecialchars(
-                                            $journey['last_activity_at'],
+ format_jalali_datetime($journey['last_activity_at'] ?? null),
                                             ENT_QUOTES,
                                             'UTF-8'
                                         ) ?>
@@ -655,7 +655,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                             <strong>
                                 <?= htmlspecialchars(
-                                            $journey['started_at'] ?? '-',
+ format_jalali_datetime($journey['started_at'] ?? null),
                                             ENT_QUOTES,
                                             'UTF-8'
                                         ) ?>
@@ -673,7 +673,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                             <strong>
                                 <?= htmlspecialchars(
-                                            $journey['last_activity_at'] ?? '-',
+ format_jalali_datetime($journey['last_activity_at'] ?? null),
                                             ENT_QUOTES,
                                             'UTF-8'
                                         ) ?>
@@ -887,7 +887,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                                             <i class="fa fa-calendar-o"></i>
 
                                             <?= htmlspecialchars(
-                                                                    $item['calldate'],
+ format_jalali_datetime($item['calldate'] ?? null),
                                                                     ENT_QUOTES,
                                                                     'UTF-8'
                                                                 ) ?>

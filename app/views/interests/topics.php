@@ -41,7 +41,7 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
             <thead><tr><th>تاریخ</th><th>دسته</th><th>الگو</th><th>کل</th><th>در صف</th><th>ارسال شد</th><th>ناموفق</th><th>رد شده</th></tr></thead>
             <tbody>
             <?php foreach ($queue as $q): ?>
-                <tr><td dir="ltr"><?= $e($q['created_at']) ?></td><td><?= $e($q['target']) ?></td><td><?= $e($q['template_name']) ?></td>
+                <tr><td dir="ltr"><?= $e(format_jalali_datetime($q['created_at'])) ?></td><td><?= $e($q['target']) ?></td><td><?= $e($q['template_name']) ?></td>
                     <td><?= (int) $q['total'] ?></td><td><?= (int) $q['pending'] ?></td><td><?= (int) $q['sent'] ?></td><td><?= (int) $q['failed'] ?></td><td><?= (int) $q['skipped'] ?></td></tr>
             <?php endforeach; ?>
             </tbody>

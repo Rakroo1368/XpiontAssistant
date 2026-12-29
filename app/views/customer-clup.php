@@ -21,7 +21,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
                 <i class="fa fa-user-edit"></i>
                 ویرایش مشتری
             </button>
-            <button class="btn-action btn-default d-none" id="btnDeleteCustomer">
+            <button class="btn-action btn-default" id="btnDeleteCustomer">
                 <i class="fa fa-user-times"></i>
                 حذف مشتری
             </button>
@@ -841,7 +841,7 @@ require_once BASE_PATH . '/app/views/includes/footer.php';
 </script>
 <script src="<?= BASE_URL ?>build/js/sms_sender.js"></script>
 <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
-<script src="<?= BASE_URL ?>build/js/pages/customer-clup.js?ver=6"></script>
+<script src="<?= BASE_URL ?>build/js/pages/customer-clup.js?ver=7"></script>
 <script>
     // فعال‌سازی تقویم روی تمام اینپوت‌هایی که data-jdp دارند
     jalaliDatepicker.startWatch({

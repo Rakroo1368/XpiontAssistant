@@ -19,7 +19,7 @@ for i in $(seq 1 40); do
          VALUES($i,'c$i','0912$(printf '%07d' $i)','آقا','جوان',1,1,1)"
 done
 
-for f in contacts_core_schema contacts_import_tables contacts_sync_triggers contacts_load customers_fill_region_city \
+for f in contacts_core_schema contacts_import_tables contacts_sync_triggers customers_soft_delete_phone contacts_load customers_fill_region_city \
          scenarios interests interest_campaigns view_region_contacts_permission scenario_permissions contact_reports_permission; do
   echo "install $f"; $M < "$(ls database/migrations/*_$f.sql)"
 done

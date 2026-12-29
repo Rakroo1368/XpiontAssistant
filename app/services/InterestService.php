@@ -20,7 +20,7 @@ final class InterestService
     public function memberIdByPhone(string $phone): ?int
     {
         $rows = $this->rows(
-            'SELECT id FROM customers_tb WHERE ' . ClubMembershipRules::phoneSql('customer_phone_number') . ' LIMIT 1',
+            'SELECT id FROM customers_tb WHERE deleted_at IS NULL AND ' . ClubMembershipRules::phoneSql('customer_phone_number') . ' LIMIT 1',
             ClubMembershipRules::phoneVariants($phone)
         );
 

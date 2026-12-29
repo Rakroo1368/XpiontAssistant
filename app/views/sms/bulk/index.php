@@ -273,7 +273,7 @@ $statusLabels = [
                         <div class="bulk-form-grid">
                             <label>
                                 تاریخ ارسال
-                                <input type="text" name="scheduled_date" id="bulkScheduledDate" data-jdp
+                                <input type="text" name="scheduled_date" id="bulkScheduledDate" data-jdp data-jdp-only-date
                                     min="<?= bulk_h($todayJalali) ?>" placeholder="۱۴۰۵/۰۸/۱۱" autocomplete="off">
                             </label>
 

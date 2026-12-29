@@ -369,7 +369,8 @@ final class ContactBankController
         return fetch_one(
             "SELECT id, customer_name, customer_phone_number, gender, age_group, contract_id, deleted_at\n             FROM customers_tb\n             WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(customer_phone_number,' ',''),'-',''),'+',''),'(',''),')',''),'.','')
                    IN (?,?,?,?)
-             ORDER BY deleted_at IS NULL DESC,id DESC LIMIT 1",
+               AND deleted_at IS NULL
+             ORDER BY id DESC LIMIT 1",
             $this->phoneVariants($phone)
         ) ?: null;
     }

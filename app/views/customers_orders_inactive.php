@@ -8,7 +8,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
     <div class="row" style="padding:10px 20px;">
         <div class="order-actions">
-            <button class="btn-action btn-default" id="btnAddCustomer" onclick="openCustomerModal('add')">
+            <button class="btn-action btn-default d-none" id="btnAddCustomer" onclick="openCustomerModal('add')">
                 <div>
                     <i class="fa fa-user-plus"></i>
                     <i class="fa fa fa-clipboard"></i>
@@ -17,7 +17,7 @@ require_once BASE_PATH . '/app/views/includes/header.php';
             </button>
             <?php if (can('view_customers')): ?>
 
-            <button class="btn-action btn-default" id="btnEditCustomer">
+            <button class="btn-action btn-default d-none" id="btnEditCustomer">
                 <i class="fa fa-user-edit"></i>
                 ویرایش مشتری
             </button>

@@ -7,7 +7,7 @@ $results = ['sent' => 'ارسال شد', 'no_answer' => 'پاسخ نداد', 'wr
 ?>
 <div class="container-fluid py-3">
     <p><a href="<?= BASE_URL ?>scenarios">بازگشت به سناریوها</a></p>
-    <h5><?= $e($run['title']) ?> — <?= $e($run['group_name']) ?> <small dir="ltr"><?= $e($run['start_at']) ?></small></h5>
+    <h5><?= $e($run['title']) ?> — <?= $e($run['group_name']) ?> <small dir="ltr"><?= $e(format_jalali_datetime($run['start_at'])) ?></small></h5>
 
     <div class="mb-3">
         <a class="btn btn-sm <?= $filterState === '' ? 'btn-primary' : 'btn-outline-primary' ?>" href="<?= $e($link(['state' => ''])) ?>">همه (<?= array_sum($stateCounts) ?>)</a>
@@ -48,7 +48,7 @@ $results = ['sent' => 'ارسال شد', 'no_answer' => 'پاسخ نداد', 'wr
                     <td><?= $e($r['user_name']) ?></td>
                     <td><?= $e($results[$r['result']] ?? '') ?></td>
                     <td><?= $e($r['last_error'] ?: $r['note']) ?></td>
-                    <td dir="ltr"><?= $e($r['completed_at'] ?: $r['due_at']) ?></td>
+                    <td dir="ltr"><?= $e(format_jalali_datetime($r['completed_at'] ?: $r['due_at'])) ?></td>
                     <td>
                         <?php if ($r['status'] === 'active'): ?>
                         <form method="post" action="<?= BASE_URL ?>scenarios" onsubmit="return confirm('سناریوی این مخاطب لغو شود؟')">

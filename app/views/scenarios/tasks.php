@@ -15,7 +15,7 @@ $results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره ا
                     <td dir="ltr"><a href="tel:<?= $e($t['phone']) ?>"><?= $e($t['phone']) ?></a></td>
                     <td><?= $e($t['full_name']) ?><br><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>scenario-contact?step=<?= (int) $t['id'] ?>">ثبت اطلاعات و عضویت</a></td>
                     <td><?= $e($t['title']) ?> / <?= $e($t['group_name']) ?></td>
-                    <td dir="ltr"><?= $e($t['due_at']) ?><?= $t['result'] === 'no_answer' ? '<br><span class="badge bg-warning">پاسخ نداده</span>' : '' ?></td>
+                    <td dir="ltr"><?= $e(format_jalali_datetime($t['due_at'])) ?><?= $t['result'] === 'no_answer' ? '<br><span class="badge bg-warning">پاسخ نداده</span>' : '' ?></td>
                     <td>
                         <form method="post" class="d-flex gap-1">
                             <input type="hidden" name="_csrf_token" value="<?= $e(csrf_token()) ?>">

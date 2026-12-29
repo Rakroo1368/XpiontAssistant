@@ -45,7 +45,7 @@ class ScenarioController
                     }
                     $result = $service->createRun(
                         $scope,
-                        ['branch_id' => $branchId] + $_POST,
+                        ['branch_id' => $branchId, 'start_at' => $this->startAt()] + $_POST,
                         (array) ($_POST['contacts'] ?? []),
                         (array) ($_POST['assignees'] ?? []),
                         $userId
@@ -235,6 +235,26 @@ class ScenarioController
         $user_info = current_user();
         $NAV = 'ثبت اطلاعات مخاطب';
         include BASE_PATH . '/app/views/scenarios/contact.php';
+    }
+
+    /** تاریخ شمسی و ساعت فرم را به زمان میلادی پایگاه داده تبدیل می‌کند. */
+    private function startAt(): string
+    {
+        $latin = static fn(string $v): string => strtr(trim($v), [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]);
+        $date = $latin((string) ($_POST['start_date'] ?? ''));
+        $time = $latin((string) ($_POST['start_time'] ?? ''));
+
+        if (!preg_match('#^(1[34]\d{2})/(\d{1,2})/(\d{1,2})$#', $date, $d)
+            || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)
+            || $d[2] < 1 || $d[2] > 12 || $d[3] < 1 || $d[3] > 31) {
+            throw new InvalidArgumentException('تاریخ و ساعت شروع معتبر نیست.');
+        }
+        [$year, $month, $day] = jalali_to_gregorian((int) $d[1], (int) $d[2], (int) $d[3]);
+
+        return sprintf('%04d-%02d-%02d %s:00', $year, $month, $day, $time);
     }
 
     private function joinClub(string $phone, array $contracts, int $userId): void

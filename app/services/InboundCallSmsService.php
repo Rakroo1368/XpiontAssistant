@@ -233,7 +233,7 @@ final class InboundCallSmsService
     {
         $digits = substr($phone, 1); // 9123456789
         $row = fetch_one(
-            "SELECT id FROM customers_tb WHERE customer_phone_number IN (?, ?, ?, ?, ?) LIMIT 1",
+            "SELECT id FROM customers_tb WHERE deleted_at IS NULL AND customer_phone_number IN (?, ?, ?, ?, ?) LIMIT 1",
             [$phone, $digits, '+98' . $digits, '98' . $digits, '0098' . $digits]
         );
         return $row ? (int)$row['id'] : null;

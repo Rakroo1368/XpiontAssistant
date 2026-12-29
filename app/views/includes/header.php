@@ -610,6 +610,9 @@
                         <ul class="treeview-menu">
 
                             <li><a href="<?= BASE_URL ?>profile">پروفایل</a></li>
+                            <?php if (has_full_system_access()): ?>
+                            <li><a href="<?= BASE_URL ?>site-settings">تنظیمات سایت</a></li>
+                            <?php endif ?>
                             <?php if (can(['view_users', 'view_units'])): ?>
                             <li><a href="<?= BASE_URL ?>users-management">مدیریت کاربران</a></li>
                             <?php endif ?>

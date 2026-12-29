@@ -2039,7 +2039,7 @@ function renderTable(tableRowsData) {
             <li><hr class="dropdown-divider"></li>
 
             <li>
-                <a class="dropdown-item text-danger customer-delete d-none"
+                <a class="dropdown-item text-danger customer-delete"
                    href="#"
                    data-id="${row.id}">
                     حذف مشتری

@@ -50,7 +50,8 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
                 <div class="col-md-2"><label>حساب پیامک</label><select class="form-select" name="sms_account_id" required><?php foreach ($accounts as $a): ?><option value="<?= (int) $a['id'] ?>"><?= $e($a['account_name']) ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-2"><label>اندازه دسته</label><input class="form-control" type="number" name="batch_size" value="50" min="1" required></div>
                 <div class="col-md-2"><label>فاصله دسته‌ها (روز)</label><input class="form-control" type="number" name="batch_interval_days" value="1" min="0" required></div>
-                <div class="col-md-2"><label>شروع</label><input class="form-control" type="datetime-local" name="start_at" required></div>
+                <div class="col-md-2"><label>تاریخ شروع</label><input class="form-control" type="text" name="start_date" data-jdp data-jdp-only-date autocomplete="off" placeholder="۱۴۰۵/۱۰/۰۸" required></div>
+                <div class="col-md-2"><label>ساعت شروع</label><input class="form-control" type="time" name="start_time" value="09:00" required></div>
             </div>
             <div class="row">
                 <div class="col-md-7">
@@ -86,7 +87,7 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
             <tbody>
             <?php foreach ($list as $r): ?>
                 <tr>
-                    <td><?= $e($r['title']) ?></td><td><?= $e($r['group_name']) ?></td><td dir="ltr"><?= $e($r['start_at']) ?></td>
+                    <td><?= $e($r['title']) ?></td><td><?= $e($r['group_name']) ?></td><td dir="ltr"><?= $e(format_jalali_datetime($r['start_at'])) ?></td>
                     <td><?= (int) $r['total'] ?></td><td><?= (int) $r['active'] ?></td><td><?= (int) $r['completed'] ?></td><td><?= (int) $r['cancelled'] ?></td><td><?= (int) $r['failed'] ?></td>
                     <td class="d-flex gap-1">
                         <a class="btn btn-sm btn-outline-primary" href="<?= BASE_URL ?>scenario-run?id=<?= (int) $r['id'] ?>">جزئیات</a>
@@ -116,4 +117,5 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
         </details>
     </div></div>
 </div>
+<script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

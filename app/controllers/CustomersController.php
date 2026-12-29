@@ -730,7 +730,7 @@ class CustomersController
             ON regions.id = customers_tb.region_id
         LEFT JOIN cities
             ON cities.id = customers_tb.city_id
-        WHERE {$phoneSql}
+        WHERE customers_tb.deleted_at IS NULL AND {$phoneSql}
         LIMIT 1
     ", ClubMembershipRules::phoneVariants($customerPhoneNumber));
 
@@ -1023,11 +1023,58 @@ class CustomersController
 
     private function soft_customer_delete(): void
     {
-        // هر مشتری عضو باشگاه است و عضویت باشگاه حذف یا غیرفعال نمی‌شود.
+        $id = $this->postInt('id');
+        $ids = $_POST['ids'] ?? [];
+
+        if ($id > 0 && empty($ids)) {
+            $ids = [$id];
+        }
+
+        if (empty($ids) || !is_array($ids)) {
+            throw new Exception('شناسه مشتری ارسال نشده است.');
+        }
+
+        $this->assertCustomersInScope($ids);
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $result = execute_query(
+            "UPDATE customers_tb SET deleted_at = NOW() WHERE id IN ($placeholders)",
+            $ids
+        );
+
+        if (!$result) {
+
+            foreach ($ids as $customerId) {
+                LogService::delete(
+                    'customers',
+                    $customerId,
+                    'خطا در حذف نرم مشتری',
+                    null,
+                    'fail'
+                );
+            }
+
+            throw new Exception('خطا در حذف مشتری.');
+        }
+
+        foreach ($ids as $customerId) {
+            LogService::delete(
+                'customers',
+                $customerId,
+                'حذف نرم مشتری',
+                null,
+                'success'
+            );
+        }
+
         json_response([
-            'success' => false,
-            'message' => 'عضویت باشگاه مشتریان قابل حذف نیست.',
-        ], 422);
+            'success' => true,
+            'message' => count($ids) === 1
+                ? 'مشتری با موفقیت حذف شد.'
+                : count($ids) . ' مشتری با موفقیت حذف شدند.',
+            'ids' => $ids
+        ]);
     }
 
 
@@ -1045,6 +1092,7 @@ class CustomersController
         }
 
         $this->assertCustomersInScope($ids);
+        $this->assertPhonesFreeForRestore($ids);
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
 
@@ -1465,9 +1513,34 @@ class CustomersController
         }
     }
 
+    /** برگشت از بایگانی فقط وقتی مجاز است که با همان شماره مشتری فعالی ثبت نشده باشد. */
+    private function assertPhonesFreeForRestore(array $ids): void
+    {
+        $restoring = [];
+
+        foreach (array_unique(array_map('intval', $ids)) as $id) {
+            $customer = fetch_one('SELECT customer_name, customer_phone_number FROM customers_tb WHERE id = ?', [$id]);
+            $phone = trim((string) ($customer['customer_phone_number'] ?? ''));
+
+            if ($phone === '') {
+                continue;
+            }
+
+            $key = ClubMembershipRules::phoneVariants($phone)[0];
+            if (isset($restoring[$key]) || $this->findCustomerByPhone($phone)) {
+                json_response([
+                    'success' => false,
+                    'message' => "مشتری «{$customer['customer_name']}» قابل برگشت نیست؛ با شماره {$phone} مشتری دیگری ثبت شده است.",
+                ], 422);
+            }
+            $restoring[$key] = true;
+        }
+    }
+
+    /** فقط مشتریان فعال؛ حذف‌شده‌ها در استعلام دیده نمی‌شوند. */
     private function findCustomerByPhone(string $phone): ?array
     {
-        $sql = 'SELECT * FROM customers_tb WHERE '
+        $sql = 'SELECT * FROM customers_tb WHERE deleted_at IS NULL AND '
             . ClubMembershipRules::phoneSql('customer_phone_number')
             . ' LIMIT 1';
 
