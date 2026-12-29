@@ -8,7 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 // در CLI مقدار DOCUMENT_ROOT خالی است و require اول SmsFactory.php می‌شکند
-$_SERVER['DOCUMENT_ROOT'] = '/home3/nmgzmatq/admin.mdcs.ir';   // Document Root واقعی خودت   // پوشه‌ی والد cron/ (یعنی htdocs یا public_html)
+$_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__); // پوشه والد cron (ویندوز و هاست)
 $_SERVER['REMOTE_ADDR']   = '127.0.0.1';
 
 set_time_limit(240);
