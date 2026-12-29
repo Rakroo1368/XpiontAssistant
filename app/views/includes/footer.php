@@ -45,6 +45,21 @@
 <script>window.CSRF_TOKEN = <?= json_encode($_SESSION['_csrf_token'] ?? '') ?>;</script>
 <script src="<?= BASE_URL ?>build/js/ajax.js?ver=2"></script>
 <script src="<?= BASE_URL ?>build/js/jalali-dates.js?ver=1" defer></script>
+<?php if (can('handle_scenario_calls')): ?>
+<script>
+    // اعلان تماس‌های در صف، هر دقیقه به‌روز می‌شود.
+    setInterval(async () => {
+        try {
+            const response = await fetch('<?= BASE_URL ?>scenario-tasks-count', { credentials: 'same-origin' });
+            const result = await response.json();
+            document.querySelectorAll('.scenario-task-badge').forEach(badge => {
+                badge.textContent = result.count;
+                badge.hidden = !result.count;
+            });
+        } catch (error) {}
+    }, 60000);
+</script>
+<?php endif ?>
 <script src="<?= BASE_URL ?>build/js/ads.js"></script>
 <script src="<?= BASE_URL ?>build/js/dashboard.min.js?ver=5.3.0"></script>
 <script src="<?= BASE_URL ?>build/bootstrap/assets/dist/js/bootstrap.bundle.min.js"></script>

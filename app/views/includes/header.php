@@ -454,6 +454,19 @@
                         $xpHasDashboards = !empty($xpDashboardRow);
                     }
                     ?>
+                    <?php
+                    // تعداد تماس‌های در صف کاربر برای اعلان کنار منو
+                    $pendingCalls = 0;
+                    if (can('handle_scenario_calls')) {
+                        try {
+                            require_once BASE_PATH . '/app/services/ScenarioService.php';
+                            global $mysqli;
+                            $pendingCalls = (new ScenarioService($mysqli))->pendingCalls((int) ($_SESSION['user_id'] ?? 0));
+                        } catch (Throwable $e) {
+                            error_log('[scenario badge] ' . $e->getMessage());
+                        }
+                    }
+                    ?>
                     <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports']) || $xpHasDashboards || can('manage_dashboards')): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
@@ -465,7 +478,8 @@
 
                     <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports'])): ?>
                     <li class="treeview">
-                        <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span> <i
+                        <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span>
+                            <span class="badge rounded-pill bg-danger scenario-task-badge"<?= $pendingCalls ? '' : ' hidden' ?>><?= $pendingCalls ?></span> <i
                                 class="fa fa-angle-left pull-right"></i></a>
                         <ul class="treeview-menu">
                             <?php if (can('view_customers')): ?>
@@ -485,7 +499,8 @@
                             <li><a href="<?= BASE_URL ?>contact-reports">گزارش مخاطبین</a></li>
                             <?php endif ?>
                             <?php if (can('handle_scenario_calls')): ?>
-                            <li><a href="<?= BASE_URL ?>scenario-tasks">کارتابل تماس سناریو</a></li>
+                            <li><a href="<?= BASE_URL ?>scenario-tasks">کارتابل تماس سناریو
+                                    <span class="badge rounded-pill bg-danger scenario-task-badge"<?= $pendingCalls ? '' : ' hidden' ?>><?= $pendingCalls ?></span></a></li>
                             <?php endif ?>
                             <?php if (can('view_orders')): ?>
 

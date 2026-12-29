@@ -150,6 +150,17 @@ class ScenarioController
         include BASE_PATH . '/app/views/scenarios/index.php';
     }
 
+    /** تعداد تماس‌های در صف کاربر جاری (JSON) برای به‌روزرسانی اعلان منو. */
+    public function pendingCount(): void
+    {
+        require_login();
+        header('Cache-Control: no-store');
+        $count = can('handle_scenario_calls')
+            ? (new ScenarioService($this->db))->pendingCalls((int) ($_SESSION['user_id'] ?? 0))
+            : 0;
+        json_response(['success' => true, 'count' => $count]);
+    }
+
     /** کارتابل تماس کاربر. */
     public function tasks(): void
     {

@@ -421,6 +421,62 @@ final class DashboardService
         return $this->pie($rows);
     }
 
+    private function widget_chart_visit_reasons(array $c): array
+    {
+        return $this->pie($this->visitBreakdown($c, 'visit_reason_id', 'visit_reasons', 'reason_name'));
+    }
+
+    private function widget_chart_visit_results(array $c): array
+    {
+        return $this->pie($this->visitBreakdown($c, 'visit_result_id', 'visit_results', 'result_name'));
+    }
+
+    /** نام جدول و ستون‌ها فقط از دو متد بالا می‌آیند. */
+    private function visitBreakdown(array $c, string $column, string $table, string $title): array
+    {
+        return $this->all(
+            "SELECT COALESCE(x.$title, 'ثبت نشده') AS label, COUNT(*) AS n
+             FROM customers_tb cu LEFT JOIN $table x ON x.id = cu.$column
+             WHERE cu.deleted_at IS NULL AND cu.customer_branch_id IN ({$this->ph($c['branch_ids'])})
+               AND cu.created_at >= ? AND cu.created_at < ?
+             GROUP BY x.id, x.$title ORDER BY n DESC",
+            [...$c['branch_ids'], $c['start'], $c['end']]
+        );
+    }
+
+    /** علاقه‌مندی‌ها وضعیت فعلی اعضا هستند و به ماه انتخابی وابسته نیستند. */
+    private function widget_chart_interest_topics(array $c): array
+    {
+        return $this->pie($this->all(
+            "SELECT t.title AS label, COUNT(*) AS n
+             FROM contact_interests i
+             JOIN interest_topics t ON t.id = i.topic_id
+             JOIN customers_tb cu ON cu.id = i.contact_id
+             WHERE cu.deleted_at IS NULL AND cu.customer_branch_id IN ({$this->ph($c['branch_ids'])})
+             GROUP BY t.id, t.title ORDER BY n DESC",
+            [...$c['branch_ids']]
+        ));
+    }
+
+    private function widget_list_interest_categories(array $c): array
+    {
+        $rows = $this->all(
+            "SELECT k.category_name AS title, COUNT(*) AS n
+             FROM contact_category_interests i
+             JOIN categories k ON k.id = i.category_id
+             JOIN customers_tb cu ON cu.id = i.contact_id
+             WHERE cu.deleted_at IS NULL AND cu.customer_branch_id IN ({$this->ph($c['branch_ids'])})
+             GROUP BY k.id, k.category_name ORDER BY n DESC, k.category_name LIMIT 10",
+            [...$c['branch_ids']]
+        );
+
+        return ['kind' => 'list', 'columns' => ['ردیف', 'دسته کالا', 'علاقه‌مندان'], 'align' => ['num', '', 'num'], 'rows' => array_map(
+            static fn(array $r, int $i): array => [$i + 1, $r['title'], (int) $r['n']],
+            $rows,
+            array_keys($rows)
+        )];
+    }
+
     /* ------------------------------------------------------------------ لیست‌ها */
 
     private function widget_list_sales_by_org(array $c): array

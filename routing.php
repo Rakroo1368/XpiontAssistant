@@ -139,6 +139,10 @@ switch ($uri) {
         require_once BASE_PATH . '/app/controllers/InterestController.php';
         (new InterestController($mysqli))->topics();
         break;
+    case 'scenario-tasks-count':
+        require_once BASE_PATH . '/app/controllers/ScenarioController.php';
+        (new ScenarioController($mysqli))->pendingCount();
+        break;
     case 'scenario-tasks':
         require_once BASE_PATH . '/app/controllers/ScenarioController.php';
         (new ScenarioController($mysqli))->tasks();

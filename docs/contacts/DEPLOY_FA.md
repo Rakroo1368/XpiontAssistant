@@ -20,6 +20,7 @@
 9. `2026_12_26_view_region_contacts_permission.sql`
 10. `2026_12_27_scenario_permissions.sql`
 11. `2026_12_28_contact_reports_permission.sql`
+12. `2026_12_30_dashboard_contact_widgets.sql`
 
 سپس `database/checks/contacts_verify.sql` اجرا شود و همه `diff`ها صفر باشند.
 

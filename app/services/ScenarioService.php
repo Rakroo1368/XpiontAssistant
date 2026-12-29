@@ -14,6 +14,17 @@ final class ScenarioService
     {
     }
 
+    /** تعداد تماس‌های انجام‌نشده محول‌شده به کاربر (برای اعلان منو). */
+    public function pendingCalls(int $userId): int
+    {
+        return (int) $this->rows(
+            "SELECT COUNT(*) AS n FROM scenario_step_runs s
+             JOIN contact_scenarios e ON e.id = s.enrollment_id AND e.status = 'active'
+             WHERE s.status = 'waiting_user' AND s.assigned_user_id = ?",
+            [$userId]
+        )[0]['n'];
+    }
+
     /** $steps: [['type'=>'sms','delay_days'=>0,'template_id'=>1], ['type'=>'call','delay_days'=>1]] */
     public function createScenario(string $title, array $steps, int $userId): int
     {

@@ -39,6 +39,11 @@ final class DashboardRegistry
             'chart_orders_by_status' => ['title' => 'وضعیت سفارشات ماه', 'type' => 'chart', 'w' => 4, 'branch' => true],
             'chart_customer_sources' => ['title' => 'منبع آشنایی مشتریان جدید', 'type' => 'chart', 'w' => 4, 'branch' => true],
 
+            'chart_visit_reasons' => ['title' => 'دلیل مراجعه مشتریان جدید ماه', 'type' => 'chart', 'w' => 4, 'branch' => true],
+            'chart_visit_results' => ['title' => 'نتیجه مراجعه مشتریان جدید ماه', 'type' => 'chart', 'w' => 4, 'branch' => true],
+            'chart_interest_topics' => ['title' => 'علاقه‌مندی‌ها (دسته کلی)', 'type' => 'chart', 'w' => 4, 'branch' => true],
+            'list_interest_categories' => ['title' => '۱۰ دسته کالای پرعلاقه‌مند', 'type' => 'list', 'w' => 6, 'branch' => true],
+
             'list_sales_by_org' => ['title' => 'فروش بر حسب سازمان', 'type' => 'list', 'w' => 6, 'branch' => true],
             'list_missed_calls' => ['title' => 'مشتریان منتظر تماس (در صف پیگیری)', 'type' => 'list', 'w' => 6, 'branch' => true],
             'list_events' => ['title' => 'ایونت‌های ثبت‌شده در ماه', 'type' => 'list', 'w' => 6, 'branch' => true],
