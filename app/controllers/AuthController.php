@@ -72,6 +72,14 @@ class AuthController
             return;
         }
 
+        require_once BASE_PATH . '/app/services/UserSessionGuard.php';
+        if (!UserSessionGuard::isActive((int) $user['id'])) {
+            LogService::login((int) $user['id'], 'ورود ناموفق - حساب کاربری غیرفعال است', 'fail');
+            set_flash('error', 'حساب کاربری شما غیرفعال است.');
+            redirect('/login');
+            return;
+        }
+
         require_once BASE_PATH . '/app/services/MaintenanceMode.php';
         if (MaintenanceMode::isActive() && !MaintenanceMode::isSystemAdmin((int) $user['id'])) {
             set_flash('error', 'سایت در حال به‌روزرسانی است و فقط مدیر سیستم می‌تواند وارد شود.');

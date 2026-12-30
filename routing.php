@@ -41,6 +41,8 @@ $parts = array_values(
 
 // حالت به‌روزرسانی: فقط مدیر سیستم وارد سایت می‌شود.
 require_once BASE_PATH . '/app/services/MaintenanceMode.php';
+require_once BASE_PATH . '/app/services/UserSessionGuard.php';
+UserSessionGuard::enforce($uri);
 MaintenanceMode::guard($uri);
 
 // if (str_starts_with($uri, '')) {
