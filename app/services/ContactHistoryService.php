@@ -41,7 +41,7 @@ final class ContactHistoryService
             'سازمان' => $customer['organization_name'],
         ], $customer['created_at'])];
 
-        foreach (['orders', 'sms', 'calls', 'campaigns', 'scenarios', 'interests', 'groups', 'imports', 'logs'] as $source) {
+        foreach (['orders', 'sms', 'calls', 'campaigns', 'scenarios', 'interests', 'groups', 'logs'] as $source) {
             try {
                 array_push($items, ...$this->$source($customerId, $phone, $last10));
             } catch (Throwable $e) {
@@ -173,17 +173,6 @@ final class ContactHistoryService
             'SELECT g.id, g.group_name, m.joined_at, m.removed_at
              FROM contact_group_members m JOIN contact_groups g ON g.id = m.group_id
              WHERE m.contact_id = ? AND g.system_key IS NULL',
-            [$id]
-        ));
-    }
-
-    private function imports(int $id): array
-    {
-        return array_map(fn($r) => $this->item('import', $r['batch_id'], 'ورود از اکسل', [
-            'فایل' => $r['file_name'],
-        ], $r['created_at']), $this->rows(
-            'SELECT b.id AS batch_id, b.file_name, b.created_at
-             FROM contact_import_rows r JOIN contact_import_batches b ON b.id = r.batch_id WHERE r.contact_id = ?',
             [$id]
         ));
     }

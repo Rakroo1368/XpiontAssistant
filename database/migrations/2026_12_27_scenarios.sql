@@ -1,4 +1,4 @@
--- Stage 6: communication scenarios. Additive. Requires the contacts sync triggers script.
+-- Stage 6: communication scenarios. Additive. Requires 2026_12_31_single_source.sql.
 -- Enrollments are keyed by phone (one person = one phone); no FK to contacts on purpose.
 SET NAMES utf8mb4;
 
@@ -83,39 +83,3 @@ CREATE TABLE IF NOT EXISTS scenario_step_runs (
   CONSTRAINT fk_srun_enroll FOREIGN KEY (enrollment_id) REFERENCES contact_scenarios(id),
   CONSTRAINT fk_srun_step FOREIGN KEY (step_id) REFERENCES scenario_steps(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Joining the club completes the running scenario.
-DROP PROCEDURE IF EXISTS sp_scenario_club_joined;
-DROP TRIGGER IF EXISTS trg_scenario_club_joined;
-DELIMITER $$
-CREATE PROCEDURE sp_scenario_club_joined(IN cid INT)
-BEGIN
-  DECLARE p VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-  DECLARE raw VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-  DECLARE msg VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-  DECLARE EXIT HANDLER FOR 1213, 1205 RESIGNAL;
-  DECLARE EXIT HANDLER FOR SQLEXCEPTION
-  BEGIN
-    GET DIAGNOSTICS CONDITION 1 msg = MESSAGE_TEXT;
-    INSERT INTO contact_sync_issues (source, source_id, message) VALUES ('scenario_join', cid, msg);
-  END;
-
-  SET raw = (SELECT customer_phone_number FROM customers_tb WHERE id = cid);
-  CALL sp_contact_phone(raw, p);
-
-  -- An open call task counts as done with result "joined"; later steps are cancelled.
-  UPDATE scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id
-  SET s.status = 'done', s.result = 'joined', s.completed_at = NOW(),
-      s.completed_by = (SELECT created_by FROM customers_tb WHERE id = cid)
-  WHERE e.phone_normalized = p AND e.status = 'active' AND s.status = 'waiting_user';
-
-  UPDATE scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id
-  SET s.status = 'cancelled'
-  WHERE e.phone_normalized = p AND e.status = 'active' AND s.status = 'scheduled';
-
-  UPDATE contact_scenarios SET status = 'completed', end_reason = 'club_joined', ended_at = NOW()
-  WHERE phone_normalized = p AND status = 'active';
-END$$
-CREATE TRIGGER trg_scenario_club_joined AFTER INSERT ON customers_tb FOR EACH ROW
-CALL sp_scenario_club_joined(NEW.id)$$
-DELIMITER ;

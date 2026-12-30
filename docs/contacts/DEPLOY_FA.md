@@ -8,23 +8,21 @@
 3. `database/checks/contacts_data_quality.sql` اجرا و شماره‌های تکراری رفع شوند.
 
 ## ترتیب اجرای فایل‌ها (پوشه database/migrations)
-1. `2026_12_27_contacts_core_schema.sql`
-2. `2026_12_27_contacts_import_tables.sql`
-3. `2026_12_27_contacts_sync_triggers.sql`
-3-ب. `2026_12_29_customers_soft_delete_phone.sql` (یکتایی شماره فقط بین مشتریان فعال)
-4. `2026_12_27_contacts_load.sql`
-5. `2026_12_27_customers_fill_region_city.sql`
-6. `2026_12_27_scenarios.sql`
-7. `2026_12_27_interests.sql`
-8. `2026_12_28_interest_campaigns.sql`
-9. `2026_12_26_view_region_contacts_permission.sql`
-10. `2026_12_27_scenario_permissions.sql`
-11. `2026_12_28_contact_reports_permission.sql`
-12. `2026_12_30_dashboard_contact_widgets.sql`
+1. `2026_12_31_single_source.sql`
+2. `2026_12_27_customers_fill_region_city.sql`
+3. `2026_12_27_scenarios.sql`
+4. `2026_12_27_interests.sql`
+5. `2026_12_28_interest_campaigns.sql`
+6. `2026_12_26_view_region_contacts_permission.sql`
+7. `2026_12_27_scenario_permissions.sql`
+8. `2026_12_28_contact_reports_permission.sql`
+9. `2026_12_30_dashboard_contact_widgets.sql`
 
-سپس `database/checks/contacts_verify.sql` اجرا شود و همه `diff`ها صفر باشند.
-
-فایل 4 جدول‌های آینه مخاطبین را از نو می‌سازد. پس از شروع استفاده از ورود اکسل روی جدول‌های جدید نباید دوباره اجرا شود.
+## ساختار داده
+- اعضای باشگاه: `customers_tb` (تنها جدول اشخاص، همراه `deleted_at`).
+- گروه‌ها و شماره‌ها: `sms_bulk_organizations` و `sms_bulk_numbers`.
+- `contacts` و `contact_*` فقط view هستند و داده‌ای ذخیره نمی‌کنند. همگام‌سازی، trigger و procedure وجود ندارد.
+- وضعیت «عدم تمایل» و «شماره نامعتبر»: `contact_flags`.
 
 ## مجوزها
 | مجوز | برای |
@@ -52,7 +50,7 @@
 - [ ] کاربر بدون مجوز صفحه‌های جدید را نبیند
 
 ## بازگشت
-کد قبلی را برگردانید. trigger ها را با `DROP TRIGGER` برای نام‌های `trg_contacts_*` و `trg_scenario_club_joined` حذف کنید. جدول‌های قدیمی تغییر ساختاری نکرده‌اند.
+کد قبلی را برگردانید. به `customers_tb` فقط دو ستون محاسباتی اضافه شده و یکتایی شماره به مشتریان فعال محدود شده است. برای بازگشت، پشتیبان دیتابیس را برگردانید.
 
 ## موارد باز
 - مشاهده و ویرایش مشتری بین شعب محدود نشده است (منتظر تصمیم).

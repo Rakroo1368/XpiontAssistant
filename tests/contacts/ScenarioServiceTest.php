@@ -20,8 +20,11 @@ foreach ([900001, 900002] as $u) {
 $db->query("INSERT IGNORE INTO user_regions (user_id, region_id) VALUES (900002, 1)");
 $db->query("INSERT IGNORE INTO sms_templates (id, template_name, template_text, category_id) VALUES (900001, 'a', 'x', 1), (900002, 'b', 'y', 1)");
 
-$gid = $groups->saveGroup($scope, ['group_name' => 'سناریو', 'region_id' => 1], 900001);
-$groups->import($scope, $gid, array_map(fn($i) => ['phone' => "0936111000$i"], range(1, 5)), 'a', 900001);
+$db->query("INSERT INTO sms_bulk_organizations (organization_name, region_id) VALUES ('سناریو', 1)");
+$gid = (int) $db->insert_id;
+foreach (range(1, 5) as $i) {
+    $db->query("INSERT INTO sms_bulk_numbers (organization_id, region_id, phone_number, normalized_phone) VALUES ($gid, 1, '0936111000$i', '0936111000$i')");
+}
 $ids = array_column($db->query("SELECT contact_id FROM contact_group_members WHERE group_id = $gid ORDER BY contact_id")->fetch_all(MYSQLI_ASSOC), 'contact_id');
 $sc = $s->createScenario('تست', [['type' => 'sms', 'template_id' => 900001], ['type' => 'sms', 'template_id' => 900002, 'delay_days' => 3], ['type' => 'call', 'delay_days' => 1]], 900001);
 $input = ['scenario_id' => $sc, 'group_id' => $gid, 'branch_id' => 1, 'sms_account_id' => 1, 'batch_size' => 2, 'batch_interval_days' => 1, 'start_at' => '2027-01-01 12:00:00'];
@@ -60,8 +63,8 @@ $check('join needs membership', $throws(fn() => $s->recordCall((int) $tasks[1], 
 
 $p2 = $one("SELECT e.phone_normalized FROM scenario_step_runs s JOIN contact_scenarios e ON e.id = s.enrollment_id WHERE s.id = {$tasks[1]}");
 $db->query("INSERT INTO customers_tb (id, customer_name, customer_phone_number, gender, age_group, contract_id) VALUES (900500, 'n', '$p2', 'آقا', 'جوان', 1)");
+$s->closeJoined();
 $check('club join completes scenario', $one("SELECT end_reason FROM contact_scenarios WHERE phone_normalized = '$p2'") === 'club_joined');
-$check('no sync issues', (int) $one("SELECT COUNT(*) FROM contact_sync_issues WHERE source = 'scenario_join'") === 0);
 $check('club join credits the open task', $one("SELECT CONCAT(status, ':', result) FROM scenario_step_runs WHERE id = {$tasks[1]}") === 'done:joined');
 $runId = $r['run_id'];
 $enr = (int) $one("SELECT id FROM contact_scenarios WHERE run_id = $runId AND status = 'active' LIMIT 1");

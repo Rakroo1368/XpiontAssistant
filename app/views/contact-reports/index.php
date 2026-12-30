@@ -29,9 +29,6 @@ $table = static function (string $title, array $columns, array $rows) use ($e) {
     $table('به تفکیک استان', ['title' => 'استان', 'contacts' => 'مخاطب', 'members' => 'عضو'], $byRegion);
     $table('اعضا به تفکیک سازمان (۲۰ مورد اول)', ['title' => 'سازمان', 'members' => 'عضو'], $byContract);
     $table('نتیجه سناریوها', ['title' => 'سناریو', 'total' => 'کل', 'active' => 'فعال', 'joined' => 'عضو شد', 'not_interested' => 'عدم تمایل', 'wrong_number' => 'شماره اشتباه'], $scenarios);
-    if ($syncIssues) {
-        $table('خطاهای همگام‌سازی (آخرین ۲۰ مورد)', ['source' => 'منبع', 'source_id' => 'شناسه', 'message' => 'پیام', 'created_at' => 'زمان'], $syncIssues);
-    }
     ?>
 </div>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

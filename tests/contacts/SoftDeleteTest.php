@@ -18,6 +18,12 @@ $check('deleted customer not found by phone', $service->memberIdByPhone('0939555
 $db->query(sprintf($insert, 901002));
 $check('same phone registers again', $service->memberIdByPhone('09395550000') === 901002);
 $check('new contact owns the phone', (int) $one("SELECT id FROM contacts WHERE phone_normalized = '09395550000'") === 901002);
+$db->query("INSERT INTO sms_bulk_organizations (organization_name, region_id) VALUES ('g', 1)");
+$gid = (int) $db->insert_id;
+$check('manual number insert works', (bool) $db->query("INSERT INTO sms_bulk_numbers (organization_id, region_id, phone_number, normalized_phone) VALUES ($gid, 1, '09395550000', '09395550000')")
+    && (int) $one("SELECT contact_id FROM contact_group_members WHERE group_id = $gid") === 901002);
+$db->query("INSERT INTO sms_bulk_numbers (organization_id, region_id, phone_number, normalized_phone) VALUES ($gid, 1, '09395550001', '09395550001')");
+$check('bulk-only number is a contact', (int) $one("SELECT id FROM contacts WHERE phone_normalized = '09395550001'") >= 1000000);
 $check('two active rows impossible', (function () use ($db, $insert) {
     try { $db->query(sprintf($insert, 901003)); } catch (mysqli_sql_exception) { return true; }
     return false;

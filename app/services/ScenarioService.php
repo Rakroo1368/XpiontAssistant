@@ -14,9 +14,34 @@ final class ScenarioService
     {
     }
 
+    /**
+     * سناریوی مخاطبی که عضو باشگاه شده تکمیل می‌شود و تماس باز او «عضو شد» ثبت می‌شود.
+     * (به‌جای trigger؛ پیش از هر اجرا و نمایش فراخوانی می‌شود.)
+     */
+    public function closeJoined(): void
+    {
+        $rows = $this->rows(
+            "SELECT e.id, c.created_by
+             FROM contact_scenarios e
+             JOIN customers_tb c ON c.deleted_at IS NULL
+              AND CONVERT(c.phone_normalized USING utf8mb4) COLLATE utf8mb4_unicode_ci = e.phone_normalized
+             WHERE e.status = 'active'"
+        );
+        foreach ($rows as $row) {
+            $this->run(
+                "UPDATE scenario_step_runs SET status = 'done', result = 'joined', completed_by = ?, completed_at = NOW()
+                 WHERE enrollment_id = ? AND status = 'waiting_user'",
+                [$row['created_by'], $row['id']]
+            );
+            $this->cancel((int) $row['id'], 'club_joined', 'completed');
+        }
+    }
+
     /** تعداد تماس‌های انجام‌نشده محول‌شده به کاربر (برای اعلان منو). */
     public function pendingCalls(int $userId): int
     {
+        $this->closeJoined();
+
         return (int) $this->rows(
             "SELECT COUNT(*) AS n FROM scenario_step_runs s
              JOIN contact_scenarios e ON e.id = s.enrollment_id AND e.status = 'active'
@@ -141,6 +166,7 @@ final class ScenarioService
     public function processDue(callable $sendSms, ?DateTimeImmutable $now = null, int $limit = 100): array
     {
         $now ??= new DateTimeImmutable();
+        $this->closeJoined();
         $stats = ['sms' => 0, 'call' => 0, 'failed' => 0];
         $jobs = $this->rows(
             "SELECT s.id, s.enrollment_id, p.step_type, p.template_id, e.phone_normalized AS phone,
@@ -233,7 +259,11 @@ final class ScenarioService
             $this->cancel((int) $enrollment, 'club_joined', 'completed');
         } else {
             $status = $result === 'wrong_number' ? 'invalid' : 'opted_out';
-            $this->run('UPDATE contacts SET comm_status = ? WHERE phone_normalized = ?', [$status, $phone]);
+            $this->run(
+                'INSERT INTO contact_flags (phone_normalized, comm_status) VALUES (?, ?)
+                 ON DUPLICATE KEY UPDATE comm_status = VALUES(comm_status)',
+                [$phone, $status]
+            );
             $this->completeStep($stepRunId, $userId, $result, new DateTimeImmutable(), false);
             $this->cancel((int) $enrollment, $result);
         }

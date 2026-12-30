@@ -13,6 +13,7 @@ class ScenarioController
     {
         require_login();
         abort_if_cannot('manage_scenarios');
+        (new ScenarioService($this->db))->closeJoined();
         $userId = (int) ($_SESSION['user_id'] ?? 0);
         $branchId = (int) (current_user()['user_branch_id'] ?? 0);
         $groupService = new ContactGroupService($this->db);
@@ -166,6 +167,7 @@ class ScenarioController
     {
         require_login();
         abort_if_cannot('handle_scenario_calls');
+        (new ScenarioService($this->db))->closeJoined();
         $userId = (int) ($_SESSION['user_id'] ?? 0);
 
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -312,6 +314,7 @@ class ScenarioController
     {
         require_login();
         abort_if_cannot('manage_scenarios');
+        (new ScenarioService($this->db))->closeJoined();
         $groupService = new ContactGroupService($this->db);
         $scope = $groupService->scopeForUser((int) ($_SESSION['user_id'] ?? 0));
         $runId = (int) ($_GET['id'] ?? 0);

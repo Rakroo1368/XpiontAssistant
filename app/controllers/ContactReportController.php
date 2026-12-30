@@ -59,10 +59,6 @@ class ContactReportController
              GROUP BY n.id, n.title ORDER BY n.id DESC",
             $params
         ) ?: [];
-        $syncIssues = has_full_system_access()
-            ? fetch_all('SELECT source, source_id, message, created_at FROM contact_sync_issues ORDER BY id DESC LIMIT 20') ?: []
-            : [];
-
         $user_info = current_user();
         $NAV = 'گزارش مخاطبین';
         include BASE_PATH . '/app/views/contact-reports/index.php';
