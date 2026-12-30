@@ -250,7 +250,7 @@ input[type="number"], input[type="password"], input[type="email"], input[type="t
     color: var(--xp-ink);
 }
 select option, select optgroup { background-color: var(--xp-menu); color: var(--xp-ink); }
-.form-select, select.form-control { background-image: var(--xp-arrow); }
+/* .form-select, select.form-control { background-image: var(--xp-arrow); } */
 input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
     -webkit-text-fill-color: var(--xp-ink);
     box-shadow: 0 0 0 1000px var(--xp-field) inset;
