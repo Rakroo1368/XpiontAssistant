@@ -16,6 +16,20 @@ $results = ['sent' => 'ارسال شد', 'no_answer' => 'پاسخ نداد', 'wr
         <?php endforeach; ?>
     </div>
 
+    <div class="card mb-3"><div class="card-body">
+        <h6>مراحل و متن پیامک‌ها</h6>
+        <?php foreach ($stepTexts as $step): ?>
+            <div class="border rounded p-2 mb-2">
+                <strong>مرحله <?= (int) $step['step_no'] ?>: <?= $step['step_type'] === 'sms' ? 'پیامک' : 'تماس' ?></strong>
+                <small class="text-muted">(<?= (int) $step['delay_days'] ?> روز پس از مرحله قبل)</small>
+                <?php if ($step['message_text']): ?><div style="white-space:pre-wrap"><?= $e($step['message_text']) ?></div><?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+        <?php if ($callScript !== ''): ?>
+            <strong>نمونه مکالمه</strong><div style="white-space:pre-wrap"><?= $e($callScript) ?></div>
+        <?php endif; ?>
+    </div></div>
+
     <div class="card mb-3"><div class="card-body table-responsive">
         <h6>عملکرد کاربران</h6>
         <table class="table">
@@ -40,7 +54,16 @@ $results = ['sent' => 'ارسال شد', 'no_answer' => 'پاسخ نداد', 'wr
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
-                    <td dir="ltr"><?= $e($r['phone']) ?></td>
+                    <td dir="ltr"><?= $e($r['phone']) ?>
+                        <?php if (!empty($messages[$r['enrollment_id']])): ?>
+                            <details dir="rtl"><summary class="small">پیامک‌ها (<?= count($messages[$r['enrollment_id']]) ?>)</summary>
+                                <?php foreach ($messages[$r['enrollment_id']] as $m): ?>
+                                    <div class="border rounded p-1 mb-1 small" style="white-space:pre-wrap;min-width:220px"><?= $e($m['message_text']) ?>
+<span class="text-muted">مرحله <?= (int) $m['step_no'] ?> · <?= $e(format_jalali_datetime($m['created_at'])) ?> · <?= $m['status'] === 'failed' ? 'ناموفق' : 'ارسال شد' ?></span></div>
+                                <?php endforeach; ?>
+                            </details>
+                        <?php endif; ?>
+                    </td>
                     <td><?= $e($r['full_name']) ?></td>
                     <td><?= (int) $r['batch_no'] ?></td>
                     <td><?= (int) $r['step_no'] ?> (<?= $r['step_type'] === 'sms' ? 'پیامک' : 'تماس' ?>)</td>

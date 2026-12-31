@@ -47,6 +47,9 @@ final class InboundCallSmsService
         $phoneInfo = BulkSmsPhoneNormalizer::normalize((string)($call['src'] ?? ''));
         if (!$phoneInfo['valid']) return $this->ignored('NOT_MOBILE');
         $phone = (string)$phoneInfo['phone'];
+        require_once __DIR__ . '/ContactRegistry.php';
+        global $mysqli;
+        if ((new ContactRegistry($mysqli))->isBlocked($phone)) return $this->ignored('BLOCKED_CONTACT');
 
         $branchId = $this->resolveBranchId((int)$call['source_server_id'], (string)($call['queue'] ?? ''), (string)($call['dst'] ?? ''));
         if ($branchId === null) return $this->ignored('BRANCH_NOT_FOUND');

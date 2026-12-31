@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/ContactGroupService.php';
+require_once __DIR__ . '/ContactRegistry.php';
 
 /**
  * سناریوهای ارتباطی: اجرای دسته‌ای، پیامک زمان‌بندی‌شده و ارجاع تماس.
@@ -50,26 +51,35 @@ final class ScenarioService
         )[0]['n'];
     }
 
-    /** $steps: [['type'=>'sms','delay_days'=>0,'template_id'=>1], ['type'=>'call','delay_days'=>1]] */
-    public function createScenario(string $title, array $steps, int $userId): int
+    /**
+     * $steps: [['type'=>'sms','delay_days'=>0,'message_text'=>'...'], ['type'=>'call','delay_days'=>1]]
+     * متن پیامک فقط متعلق به همین سناریو است. $callScript نمونه مکالمه برای کاربران تماس است.
+     */
+    public function createScenario(string $title, array $steps, int $userId, string $callScript = ''): int
     {
         if (trim($title) === '' || !$steps) {
             throw new InvalidArgumentException('عنوان و حداقل یک مرحله الزامی است.');
         }
         $this->db->begin_transaction();
         try {
-            $this->run('INSERT INTO scenarios (title, created_by) VALUES (?, ?)', [trim($title), $userId]);
+            $this->run(
+                'INSERT INTO scenarios (title, created_by, call_script) VALUES (?, ?, ?)',
+                [trim($title), $userId, mb_substr(trim($callScript), 0, 5000) ?: null]
+            );
             $id = (int) $this->db->insert_id;
             foreach (array_values($steps) as $i => $step) {
                 $type = $step['type'] ?? '';
-                $template = (int) ($step['template_id'] ?? 0) ?: null;
-                if (!in_array($type, ['sms', 'call'], true) || ($type === 'sms' && $template === null)) {
+                $text = trim((string) ($step['message_text'] ?? ''));
+                if (!in_array($type, ['sms', 'call'], true)) {
                     throw new InvalidArgumentException('مرحله سناریو معتبر نیست.');
                 }
+                if ($type === 'sms' && ($text === '' || mb_strlen($text) > 1000)) {
+                    throw new InvalidArgumentException('متن پیامک هر مرحله الزامی و حداکثر ۱۰۰۰ نویسه است.');
+                }
                 $this->run(
-                    'INSERT INTO scenario_steps (scenario_id, step_no, step_type, delay_days, template_id)
+                    'INSERT INTO scenario_steps (scenario_id, step_no, step_type, delay_days, message_text)
                      VALUES (?, ?, ?, ?, ?)',
-                    [$id, $i + 1, $type, max(0, (int) ($step['delay_days'] ?? 0)), $type === 'sms' ? $template : null]
+                    [$id, $i + 1, $type, max(0, (int) ($step['delay_days'] ?? 0)), $type === 'sms' ? $text : null]
                 );
             }
             $this->db->commit();
@@ -169,7 +179,7 @@ final class ScenarioService
         $this->closeJoined();
         $stats = ['sms' => 0, 'call' => 0, 'failed' => 0];
         $jobs = $this->rows(
-            "SELECT s.id, s.enrollment_id, p.step_type, p.template_id, e.phone_normalized AS phone,
+            "SELECT s.id, s.enrollment_id, p.step_type, p.template_id, p.message_text, e.phone_normalized AS phone,
                     r.id AS run_id, r.branch_id, r.sms_account_id, r.start_at,
                     c.full_name, c.gender, c.comm_status
              FROM scenario_step_runs s
@@ -259,11 +269,8 @@ final class ScenarioService
             $this->cancel((int) $enrollment, 'club_joined', 'completed');
         } else {
             $status = $result === 'wrong_number' ? 'invalid' : 'opted_out';
-            $this->run(
-                'INSERT INTO contact_flags (phone_normalized, comm_status) VALUES (?, ?)
-                 ON DUPLICATE KEY UPDATE comm_status = VALUES(comm_status)',
-                [$phone, $status]
-            );
+            // شماره مسدود می‌شود و در هیچ ارسالی (از جمله انبوه) قرار نمی‌گیرد.
+            (new ContactRegistry($this->db))->setStatus($phone, $status);
             $this->completeStep($stepRunId, $userId, $result, new DateTimeImmutable(), false);
             $this->cancel((int) $enrollment, $result);
         }

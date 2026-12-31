@@ -14,7 +14,21 @@ $results = ['no_answer' => 'پاسخ نداد', 'wrong_number' => 'شماره ا
                 <tr>
                     <td dir="ltr"><a href="tel:<?= $e($t['phone']) ?>"><?= $e($t['phone']) ?></a></td>
                     <td><?= $e($t['full_name']) ?><br><a class="btn btn-sm btn-outline-success" href="<?= BASE_URL ?>scenario-contact?step=<?= (int) $t['id'] ?>">ثبت اطلاعات و عضویت</a></td>
-                    <td><?= $e($t['title']) ?> / <?= $e($t['group_name']) ?></td>
+                    <td><?= $e($t['title']) ?> / <?= $e($t['group_name']) ?>
+                        <?php if (!empty($messages[$t['enrollment_id']])): ?>
+                            <details><summary class="small">پیامک‌های ارسال‌شده (<?= count($messages[$t['enrollment_id']]) ?>)</summary>
+                                <?php foreach ($messages[$t['enrollment_id']] as $m): ?>
+                                    <div class="border rounded p-1 mb-1 small" style="white-space:pre-wrap"><?= $e($m['message_text']) ?>
+<span class="text-muted"><?= $e(format_jalali_datetime($m['created_at'])) ?> · <?= $m['status'] === 'failed' ? 'ناموفق' : 'ارسال شد' ?></span></div>
+                                <?php endforeach; ?>
+                            </details>
+                        <?php endif; ?>
+                        <?php if (!empty($t['call_script'])): ?>
+                            <details><summary class="small">نمونه مکالمه</summary>
+                                <div class="border rounded p-2 small" style="white-space:pre-wrap"><?= $e($t['call_script']) ?></div>
+                            </details>
+                        <?php endif; ?>
+                    </td>
                     <td dir="ltr"><?= $e(format_jalali_datetime($t['due_at'])) ?><?= $t['result'] === 'no_answer' ? '<br><span class="badge bg-warning">پاسخ نداده</span>' : '' ?></td>
                     <td>
                         <form method="post" class="d-flex gap-1">

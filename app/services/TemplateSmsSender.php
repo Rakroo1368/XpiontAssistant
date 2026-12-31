@@ -5,13 +5,18 @@ final class TemplateSmsSender
 {
     public static function send(array $job): int
     {
-        $template = fetch_one(
-            'SELECT id, template_text FROM sms_templates WHERE id = ? AND is_active = 1',
-            [(int) $job['template_id']]
-        );
+        // متن اختصاصی سناریو، یا الگوی ذخیره‌شده (کمپین علاقه‌مندی و سناریوهای قدیمی).
+        $templateId = (int) ($job['template_id'] ?? 0) ?: null;
+        $body = trim((string) ($job['message_text'] ?? ''));
+        if ($body === '' && $templateId !== null) {
+            $body = (string) (fetch_one(
+                'SELECT template_text FROM sms_templates WHERE id = ? AND is_active = 1',
+                [$templateId]
+            )['template_text'] ?? '');
+        }
         $account = fetch_one('SELECT id FROM sms_panel_accounts WHERE id = ? AND is_active = 1', [(int) $job['sms_account_id']]);
         $data = buildBranchSmsTemplateVariables((int) $job['branch_id'], $job['phone']);
-        if (!$template || !$account || !$data) {
+        if ($body === '' || !$account || !$data) {
             throw new RuntimeException('الگو، حساب پیامک یا شعبه در دسترس نیست.');
         }
         if (trim((string) ($job['full_name'] ?? '')) !== '') {
@@ -19,7 +24,7 @@ final class TemplateSmsSender
         }
         $gender = $job['gender'] ?? '';
         $data['Gender'] = $gender === 'نامشخص' ? '' : $gender;
-        $text = parse_sms_template((string) $template['template_text'], $data);
+        $text = parse_sms_template($body, $data);
         $accountId = (int) $account['id'];
         $panel = SmsFactory::get_active_panel($accountId);
         $sms = SmsFactory::create($accountId);
@@ -28,7 +33,7 @@ final class TemplateSmsSender
             "INSERT INTO sms_messages (sender_user_id, receiver_number, panel_id, sms_account_id, template_id,
                 customer_id, message_text, status, segments, sender_ip, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, NOW())",
-            [$job['sender_user_id'] ?? null, $job['phone'], (int) ($panel['id'] ?? 0), $accountId, (int) $template['id'],
+            [$job['sender_user_id'] ?? null, $job['phone'], (int) ($panel['id'] ?? 0), $accountId, $templateId,
                 $job['customer_id'] ?? null, $text, sms_segments($text), $job['source']],
             true
         );

@@ -467,7 +467,7 @@
                         }
                     }
                     ?>
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports']) || $xpHasDashboards || can('manage_dashboards')): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports', 'view_contacts']) || $xpHasDashboards || can('manage_dashboards')): ?>
                     <li><a href="<?= BASE_URL ?>dashboard"><i class="fa fa-tachometer-alt dashboard"></i>
                             <span>داشبورد</span></a></li>
                     <?php endif ?>
@@ -476,7 +476,7 @@
                             <span>مدیریت داشبوردها</span></a></li>
                     <?php endif ?>
 
-                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports'])): ?>
+                    <?php if (can(['view_customers', 'view_orders', 'view_contact_bank', 'manage_scenarios', 'handle_scenario_calls', 'manage_interest_topics', 'send_interest_sms', 'view_contact_reports', 'view_contacts'])): ?>
                     <li class="treeview">
                         <a href="#"><i class="fa fa-link"></i> <span>مدیریت مشتریان</span>
                             <span class="badge rounded-pill bg-danger scenario-task-badge"<?= $pendingCalls ? '' : ' hidden' ?>><?= $pendingCalls ?></span> <i
@@ -495,6 +495,9 @@
                             <?php if (can(['manage_interest_topics', 'send_interest_sms'])): ?>
                             <li><a href="<?= BASE_URL ?>interest-topics">دسته‌های علاقه‌مندی</a></li>
                             <?php endif ?>
+<?php if (can('view_contacts')): ?>
+<li><a href="<?= BASE_URL ?>contacts">همه مخاطبین</a></li>
+<?php endif ?>
                             <?php if (can('view_contact_reports')): ?>
                             <li><a href="<?= BASE_URL ?>contact-reports">گزارش مخاطبین</a></li>
                             <?php endif ?>

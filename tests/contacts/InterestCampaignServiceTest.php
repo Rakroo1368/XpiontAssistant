@@ -14,7 +14,7 @@ $throws = function (callable $f): bool { try { $f(); } catch (InvalidArgumentExc
 $cat = (int) $db->query("SELECT id FROM template_categories WHERE category_key = 'interests'")->fetch_row()[0];
 $db->query("INSERT IGNORE INTO sms_templates (id, template_name, template_text, category_id) VALUES (900010, 'i', 'x', $cat), (900011, 'o', 'x', 1)");
 $db->query("INSERT IGNORE INTO contact_interests (contact_id, topic_id, source) VALUES (20, 1, 'club'), (21, 1, 'club'), (22, 1, 'club')");
-$db->query("REPLACE INTO contact_flags (phone_normalized, comm_status) SELECT phone_normalized, 'opted_out' FROM contacts WHERE id = 22");
+$db->query("UPDATE contacts_tb SET comm_status = 'opted_out' WHERE id = 22");
 $all = ['all' => true];
 $none = ['all' => false, 'region_ids' => [], 'branch_ids' => []];
 

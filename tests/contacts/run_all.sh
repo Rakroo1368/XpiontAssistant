@@ -19,8 +19,8 @@ for i in $(seq 1 40); do
          VALUES($i,'c$i','0912$(printf '%07d' $i)','آقا','جوان',1,1,1)"
 done
 
-for f in single_source single_source customers_fill_region_city scenarios interests interest_campaigns \
-         view_region_contacts_permission scenario_permissions contact_reports_permission; do
+for f in contacts_unified contacts_unified customers_fill_region_city scenarios interests interest_campaigns \
+         view_region_contacts_permission scenario_permissions contact_reports_permission contacts_page_permissions; do
   echo "install $f"; $M < "$(ls database/migrations/*_$f.sql)"
 done
 

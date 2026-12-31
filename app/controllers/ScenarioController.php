@@ -30,11 +30,13 @@ class ScenarioController
                             $steps[] = [
                                 'type' => $type,
                                 'delay_days' => $_POST['step_delay'][$i] ?? 0,
-                                'template_id' => $_POST['step_template'][$i] ?? 0,
+                                'message_text' => $_POST['step_message'][$i] ?? '',
                             ];
                         }
                     }
-                    $service->createScenario((string) ($_POST['title'] ?? ''), $steps, $userId);
+                    $service->createScenario(
+                        (string) ($_POST['title'] ?? ''), $steps, $userId, (string) ($_POST['call_script'] ?? '')
+                    );
                     return 'سناریو ذخیره شد.';
                 }
                 if ($action === 'create_run') {
@@ -106,11 +108,8 @@ class ScenarioController
         }
 
         $scenarios = fetch_all('SELECT id, title FROM scenarios WHERE is_active = 1 ORDER BY id DESC') ?: [];
-        $templates = fetch_all(
-            "SELECT t.id, t.template_name FROM sms_templates t
-             JOIN template_categories c ON c.id = t.category_id
-             WHERE t.is_active = 1 AND c.is_active = 1 AND c.category_key = 'contact-bank'
-             ORDER BY t.template_name"
+        $variables = fetch_all(
+            'SELECT variable_title_fa, variable_key FROM template_variables WHERE is_active = 1 ORDER BY id'
         ) ?: [];
         $accounts = fetch_all(
             'SELECT a.id, a.account_name FROM branch_sms_accounts b
@@ -183,8 +182,8 @@ class ScenarioController
         }
 
         $tasks = fetch_all(
-            "SELECT s.id, s.due_at, s.result, s.note, e.phone_normalized AS phone, c.full_name,
-                    n.title, g.group_name
+            "SELECT s.id, s.due_at, s.result, s.note, s.enrollment_id, e.phone_normalized AS phone, c.full_name,
+                    n.title, n.call_script, g.group_name
              FROM scenario_step_runs s
              JOIN contact_scenarios e ON e.id = s.enrollment_id AND e.status = 'active'
              JOIN scenario_runs r ON r.id = e.run_id
@@ -197,6 +196,8 @@ class ScenarioController
         ) ?: [];
 
         // هدر برنامه این متغیر را از کنترلر انتظار دارد.
+        $messages = $this->sentMessages(array_column($tasks, 'enrollment_id'));
+
         $user_info = current_user();
         $NAV = 'کارتابل تماس سناریو';
         include BASE_PATH . '/app/views/scenarios/tasks.php';
@@ -300,7 +301,12 @@ class ScenarioController
         $insert = $this->db->prepare(
             'INSERT INTO customers_tb (customer_name, customer_phone_number, gender, age_group, contract_id,
                 organization_name_snapshot, customer_branch_id, region_id, city_id, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), customer_name = VALUES(customer_name),
+                gender = VALUES(gender), age_group = VALUES(age_group), contract_id = VALUES(contract_id),
+                organization_name_snapshot = VALUES(organization_name_snapshot),
+                customer_branch_id = VALUES(customer_branch_id), region_id = VALUES(region_id),
+                city_id = VALUES(city_id), created_by = VALUES(created_by), created_at = NOW(), is_member = 1'
         );
         $insert->execute([
             $data['customer_name'], $phone, $data['gender'], $data['age_group'], $data['contract_id'],
@@ -415,6 +421,13 @@ class ScenarioController
             array_merge($params, [$perPage, ($page - 1) * $perPage])
         ) ?: [];
 
+        $messages = $this->sentMessages(array_column($rows, 'enrollment_id'));
+        $stepTexts = fetch_all(
+            'SELECT step_no, step_type, delay_days, message_text FROM scenario_steps WHERE scenario_id = ? ORDER BY step_no',
+            [(int) $run['scenario_id']]
+        ) ?: [];
+        $callScript = (string) (fetch_one('SELECT call_script FROM scenarios WHERE id = ?', [(int) $run['scenario_id']])['call_script'] ?? '');
+
         $user_info = current_user();
         $NAV = 'جزئیات اجرای سناریو';
         include BASE_PATH . '/app/views/scenarios/run.php';
@@ -424,6 +437,30 @@ class ScenarioController
     {
         $run = fetch_one('SELECT group_id FROM scenario_runs WHERE id = ?', [$runId]);
         $groups->findGroup($scope, (int) ($run['group_id'] ?? 0));
+    }
+
+    /** پیامک‌های ارسال‌شده هر مخاطبِ سناریو: [enrollment_id => ردیف‌ها]. */
+    private function sentMessages(array $enrollmentIds): array
+    {
+        if (!$enrollmentIds) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($enrollmentIds), '?'));
+        $rows = fetch_all(
+            "SELECT s.enrollment_id, p.step_no, m.message_text, m.status, m.created_at
+             FROM scenario_step_runs s
+             JOIN scenario_steps p ON p.id = s.step_id
+             JOIN sms_messages m ON m.id = s.sms_message_id
+             WHERE s.enrollment_id IN ($marks)
+             ORDER BY m.id",
+            array_map('intval', $enrollmentIds)
+        ) ?: [];
+        $grouped = [];
+        foreach ($rows as $row) {
+            $grouped[$row['enrollment_id']][] = $row;
+        }
+
+        return $grouped;
     }
 
     private function handle(callable $action, string $back): void

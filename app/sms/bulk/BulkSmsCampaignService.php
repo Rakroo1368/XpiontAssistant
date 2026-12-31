@@ -25,6 +25,13 @@ final class BulkSmsCampaignService
             throw new InvalidArgumentException('متن پیامک الزامی است');
         }
         $recipients = $this->uniqueRecipients($recipients);
+        // عدم تمایل، شماره اشتباه و حذف‌شده‌ها پیامک نمی‌گیرند.
+        require_once __DIR__ . '/../../services/ContactRegistry.php';
+        $blocked = (new ContactRegistry($this->db))->blockedPhones(array_column($recipients, 'phone'));
+        $recipients = array_values(array_filter($recipients, static function (array $r) use ($blocked): bool {
+            $phone = BulkSmsPhoneNormalizer::normalize((string) ($r['phone'] ?? ''));
+            return !isset($blocked[$phone['phone'] ?? '']);
+        }));
         if (!$recipients) {
             throw new InvalidArgumentException('هیچ شماره معتبر و یکتایی برای ارسال وجود ندارد');
         }

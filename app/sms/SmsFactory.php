@@ -133,6 +133,19 @@ function sendSmsByTemplate(
             ];
         }
 
+        $blocked = fetch_one(
+            "SELECT 1 FROM customers_tb WHERE id = ? AND comm_status <> 'allowed'",
+            [$source === 'orders'
+                ? (int) (fetch_one('SELECT customer_id FROM orders_tb WHERE id = ?', [$receiverId])['customer_id'] ?? 0)
+                : $receiverId]
+        );
+        if ($blocked) {
+            return [
+                'status' => false,
+                'error' => 'این مخاطب عدم تمایل دارد یا شماره او غیرفعال است.'
+            ];
+        }
+
         if (empty($data['PhoneNumber'])) {
             return [
                 'status' => false,

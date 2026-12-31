@@ -383,6 +383,10 @@ class SmsController
             'method' => 'get_sms_list',
             'permission' => 'view_sms_log',
         ],
+        'check_sms_status' => [
+            'method' => 'check_sms_status',
+            'permission' => 'view_sms_log',
+        ],
         /*
 |--------------------------------------------------------------------------
 | SMS Logs
@@ -2593,9 +2597,74 @@ ORDER BY a.id DESC
         ORDER BY panel_name
     ");
 
+        // شعبه‌هایی که پنل پیامک دارند و کاربر به آن‌ها دسترسی دارد.
+        [$branchSql, $branchParams] = $this->reportBranchFilter('b.branch_id');
+        $smsBranches = fetch_all(
+            "SELECT DISTINCT br.id, br.branch_name FROM branch_sms_accounts b
+             JOIN branches br ON br.id = b.branch_id WHERE $branchSql ORDER BY br.branch_name",
+            $branchParams
+        ) ?: [];
+
         $NAV = "گزارشات پیامکی";
         include BASE_PATH . '/app/views/sms/sms-reports.php';
     }
+    /** شعبه‌های کاربر؛ دسترسی کامل محدودیتی ندارد. */
+    private function reportBranchFilter(string $column): array
+    {
+        if (has_full_system_access()) {
+            return ['1 = 1', []];
+        }
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+
+        return [
+            "$column IN (SELECT branch_id FROM user_branches WHERE user_id = ?
+                         UNION SELECT user_branch_id FROM users WHERE id = ? AND user_branch_id IS NOT NULL)",
+            [$userId, $userId],
+        ];
+    }
+
+    /** محدودیت پیامک‌ها به حساب‌های پنل شعبه‌های مجاز و شعبه انتخاب‌شده. */
+    private function reportAccountScope(string $column, ?int $branchId): array
+    {
+        if (has_full_system_access() && !$branchId) {
+            return ['1 = 1', []];
+        }
+        [$sql, $params] = $this->reportBranchFilter('b.branch_id');
+        if ($branchId) {
+            $sql .= ' AND b.branch_id = ?';
+            $params[] = $branchId;
+        }
+
+        return ["$column IN (SELECT b.sms_account_id FROM branch_sms_accounts b WHERE $sql)", $params];
+    }
+
+    /** استعلام دستی وضعیت یک پیامک از پنل. */
+    private function check_sms_status(): void
+    {
+        $messageId = $this->postInt('sms_id', true);
+        [$accountSql, $params] = $this->reportAccountScope('sm.sms_account_id', null);
+        if (!fetch_one("SELECT 1 FROM sms_messages sm WHERE sm.id = ? AND $accountSql", array_merge([$messageId], $params))) {
+            json_response(['success' => false, 'message' => 'این پیامک در دسترس شما نیست.'], 403);
+        }
+
+        require_once BASE_PATH . '/app/sms/SmsFactory.php';
+        $result = refreshSmsDeliveryStatus($messageId);
+        $names = [
+            'pending' => 'در انتظار', 'sent' => 'ارسال شده', 'delivered' => 'تحویل شده', 'failed' => 'ناموفق',
+            'expired' => 'منقضی', 'blacklist' => 'لیست سیاه', 'not_found' => 'یافت نشد',
+        ];
+        if (empty($result['status'])) {
+            json_response(['success' => false, 'message' => $result['error'] ?? 'استعلام انجام نشد.'], 422);
+        }
+        $current = $names[$result['current_status'] ?? ''] ?? (string) ($result['current_status'] ?? '');
+
+        json_response([
+            'success' => true,
+            'message' => 'وضعیت فعلی: ' . $current . (empty($result['changed']) ? ' (بدون تغییر)' : ''),
+            'changed' => !empty($result['changed']),
+        ]);
+    }
+
     private function get_sms_list(): void
     {
         $receiver_number = $this->postString('receiver_number', false);
@@ -2623,6 +2692,10 @@ ORDER BY a.id DESC
 
         $where = '';
         $params = [];
+        // هر کاربر فقط پیامک‌های پنل‌های شعبه خودش را می‌بیند.
+        [$accountSql, $accountParams] = $this->reportAccountScope('sm.sms_account_id', $this->postInt('branch_id', false));
+        $where .= " AND $accountSql ";
+        $params = array_merge($params, $accountParams);
 
         if ($receiver_number !== '') {
 

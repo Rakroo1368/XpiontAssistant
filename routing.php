@@ -43,6 +43,19 @@ $parts = array_values(
 require_once BASE_PATH . '/app/services/MaintenanceMode.php';
 require_once BASE_PATH . '/app/services/UserSessionGuard.php';
 UserSessionGuard::enforce($uri);
+
+// پس از هر ثبت یا حذف، شماره‌های گروه‌ها با جدول اشخاص هماهنگ می‌شوند.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    register_shutdown_function(static function (): void {
+        global $mysqli;
+        try {
+            require_once BASE_PATH . '/app/services/ContactRegistry.php';
+            (new ContactRegistry($mysqli))->syncNumbers();
+        } catch (Throwable $e) {
+            error_log('[contacts] ' . $e->getMessage());
+        }
+    });
+}
 MaintenanceMode::guard($uri);
 
 // if (str_starts_with($uri, '')) {
@@ -124,6 +137,10 @@ switch ($uri) {
     case 'site-settings':
         require_once BASE_PATH . '/app/controllers/SiteSettingsController.php';
         (new SiteSettingsController())->index();
+        break;
+    case 'contacts':
+        require_once BASE_PATH . '/app/controllers/ContactsController.php';
+        (new ContactsController($mysqli))->index();
         break;
     case 'contact-reports':
         require_once BASE_PATH . '/app/controllers/ContactReportController.php';

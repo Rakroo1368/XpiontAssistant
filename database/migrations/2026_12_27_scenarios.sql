@@ -1,4 +1,4 @@
--- Stage 6: communication scenarios. Additive. Requires 2026_12_31_single_source.sql.
+-- Stage 6: communication scenarios. Additive. Requires 2027_01_01_contacts_unified.sql.
 -- Enrollments are keyed by phone (one person = one phone); no FK to contacts on purpose.
 SET NAMES utf8mb4;
 
@@ -83,3 +83,7 @@ CREATE TABLE IF NOT EXISTS scenario_step_runs (
   CONSTRAINT fk_srun_enroll FOREIGN KEY (enrollment_id) REFERENCES contact_scenarios(id),
   CONSTRAINT fk_srun_step FOREIGN KEY (step_id) REFERENCES scenario_steps(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Scenario-only SMS texts and the sample call script.
+ALTER TABLE scenarios ADD COLUMN IF NOT EXISTS call_script TEXT NULL;
+ALTER TABLE scenario_steps ADD COLUMN IF NOT EXISTS message_text TEXT NULL;

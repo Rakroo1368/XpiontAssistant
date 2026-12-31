@@ -69,6 +69,13 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 
                             </select>
 
+                            <select class="form-control filter-select mt-1" data-col="branch_id">
+                                <option value="">همه شعبه‌ها</option>
+                                <?php foreach ($smsBranches as $branch): ?>
+                                    <option value="<?= (int) $branch['id'] ?>"><?= htmlspecialchars($branch['branch_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach ?>
+                            </select>
+
                         </th>
 
                         <th>
@@ -168,4 +175,4 @@ require_once BASE_PATH . '/app/views/includes/header.php';
 require_once BASE_PATH . '/app/views/includes/footer.php';
 ?>
 
-<script src="<?= BASE_URL ?>build/js/pages/sms-reports.js"></script>
+<script src="<?= BASE_URL ?>build/js/pages/sms-reports.js?ver=2"></script>

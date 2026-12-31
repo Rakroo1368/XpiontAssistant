@@ -3,6 +3,7 @@
 if (PHP_SAPI !== 'cli') exit;
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 require __DIR__ . '/../../app/services/InterestService.php';
+require __DIR__ . '/../../app/services/ContactRegistry.php';
 
 $db = new mysqli(getenv('DB_HOST') ?: 'localhost', getenv('DB_USER') ?: 'root', getenv('DB_PASS') ?: '', getenv('DB_NAME') ?: 't');
 $db->set_charset('utf8mb4');
@@ -23,7 +24,8 @@ $gid = (int) $db->insert_id;
 $check('manual number insert works', (bool) $db->query("INSERT INTO sms_bulk_numbers (organization_id, region_id, phone_number, normalized_phone) VALUES ($gid, 1, '09395550000', '09395550000')")
     && (int) $one("SELECT contact_id FROM contact_group_members WHERE group_id = $gid") === 901002);
 $db->query("INSERT INTO sms_bulk_numbers (organization_id, region_id, phone_number, normalized_phone) VALUES ($gid, 1, '09395550001', '09395550001')");
-$check('bulk-only number is a contact', (int) $one("SELECT id FROM contacts WHERE phone_normalized = '09395550001'") >= 1000000);
+(new ContactRegistry($db))->syncNumbers();
+$check('bulk number becomes a non-member person', (int) $one("SELECT is_member FROM contacts_tb WHERE phone_normalized = '09395550001'") === 0);
 $check('two active rows impossible', (function () use ($db, $insert) {
     try { $db->query(sprintf($insert, 901003)); } catch (mysqli_sql_exception) { return true; }
     return false;

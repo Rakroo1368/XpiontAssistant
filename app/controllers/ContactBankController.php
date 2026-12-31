@@ -686,7 +686,9 @@ final class ContactBankController
                     "INSERT INTO customers_tb
                      (customer_name, customer_phone_number, gender, age_group, contract_id, organization_name_snapshot,
                       information_source_id, customer_branch_id, region_id, city_id, created_by, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())"
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), customer_name = VALUES(customer_name), gender = VALUES(gender), age_group = VALUES(age_group), contract_id = VALUES(contract_id), organization_name_snapshot = VALUES(organization_name_snapshot), information_source_id = VALUES(information_source_id), customer_branch_id = VALUES(customer_branch_id), region_id = VALUES(region_id), city_id = VALUES(city_id), created_by = VALUES(created_by), created_at = NOW(), deleted_at = NULL, is_member = 1
+        "
                 );
                 if (!$stmt) {
                     throw new RuntimeException('آماده‌سازی ثبت مشتری ناموفق بود.');

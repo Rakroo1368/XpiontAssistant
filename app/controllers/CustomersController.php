@@ -813,6 +813,7 @@ class CustomersController
         )
 
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), customer_name = VALUES(customer_name), gender = VALUES(gender), age_group = VALUES(age_group), contract_id = VALUES(contract_id), organization_name_snapshot = VALUES(organization_name_snapshot), customer_description = VALUES(customer_description), information_source_id = VALUES(information_source_id), nationalCode = VALUES(nationalCode), customer_address = VALUES(customer_address), customer_official_position = VALUES(customer_official_position), visit_reason_id = VALUES(visit_reason_id), visit_result_id = VALUES(visit_result_id), customer_branch_id = VALUES(customer_branch_id), region_id = VALUES(region_id), city_id = VALUES(city_id), created_by = VALUES(created_by), created_at = NOW(), deleted_at = NULL, is_member = 1
         ",
 
             [

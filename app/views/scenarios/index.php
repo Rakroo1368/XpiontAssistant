@@ -10,24 +10,36 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
             <?= $token ?><input type="hidden" name="action" value="create_scenario">
             <input class="form-control mb-2" name="title" placeholder="عنوان سناریو" maxlength="150" required>
             <?php for ($i = 0; $i < 5; $i++): ?>
-                <div class="row g-2 mb-2">
-                    <div class="col-md-3">
-                        <select class="form-select" name="step_type[]">
-                            <option value="">مرحله <?= $i + 1 ?> (خالی)</option>
-                            <option value="sms">پیامک</option>
-                            <option value="call">تماس</option>
-                        </select>
+                <div class="border rounded p-2 mb-2 sc-step">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <select class="form-select sc-type" name="step_type[]">
+                                <option value="">مرحله <?= $i + 1 ?> (خالی)</option>
+                                <option value="sms">پیامک</option>
+                                <option value="call">تماس</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="input-group">
+                                <input class="form-control" type="number" min="0" name="step_delay[]" value="0">
+                                <span class="input-group-text">روز پس از مرحله قبل</span>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-3"><input class="form-control" type="number" min="0" name="step_delay[]" value="0" title="چند روز پس از مرحله قبل"></div>
-                    <div class="col-md-6">
-                        <select class="form-select" name="step_template[]">
-                            <option value="">الگوی پیامک (فقط مرحله پیامک)</option>
-                            <?php foreach ($templates as $t): ?><option value="<?= (int) $t['id'] ?>"><?= $e($t['template_name']) ?></option><?php endforeach; ?>
-                        </select>
+                    <div class="sc-message mt-2" hidden>
+                        <label class="form-label">ساخت الگوی پیامک این مرحله (فقط برای همین سناریو)</label>
+                        <div class="d-flex flex-wrap gap-1 mb-1">
+                            <?php foreach ($variables as $v): ?>
+                                <button type="button" class="btn btn-sm btn-outline-secondary sc-var" data-token="{{<?= $e($v['variable_key']) ?>}}"><?= $e($v['variable_title_fa']) ?></button>
+                            <?php endforeach; ?>
+                        </div>
+                        <textarea class="form-control sc-text" name="step_message[]" rows="4" maxlength="1000" placeholder="متن پیامک"></textarea>
+                        <small class="text-muted sc-count">۰ نویسه</small>
                     </div>
                 </div>
             <?php endfor; ?>
-            <small class="d-block mb-2">عدد هر مرحله: چند روز پس از مرحله قبل.</small>
+            <label class="form-label">نمونه مکالمه برای کاربران تماس</label>
+            <textarea class="form-control mb-2" name="call_script" rows="4" maxlength="5000" placeholder="مثلاً: سلام، از فروشگاه ... تماس می‌گیرم ..."></textarea>
             <button class="btn btn-primary">ذخیره سناریو</button>
         </form>
     </div></div>
@@ -118,4 +130,25 @@ $token = '<input type="hidden" name="_csrf_token" value="' . $e(csrf_token()) . 
     </div></div>
 </div>
 <script src="<?= BASE_URL ?>build/js/jalalidatepicker.min.js"></script>
+<script>
+document.querySelectorAll('.sc-step').forEach(step => {
+    const type = step.querySelector('.sc-type');
+    const box = step.querySelector('.sc-message');
+    const text = step.querySelector('.sc-text');
+    const count = step.querySelector('.sc-count');
+    // هر پیامک تا ۷۰ نویسه یک بخش و بعد از آن هر ۶۷ نویسه یک بخش است.
+    const update = () => {
+        const length = [...text.value].length;
+        const parts = length <= 70 ? 1 : Math.ceil(length / 67);
+        count.textContent = `${length} نویسه، ${parts} بخش`;
+    };
+    type.addEventListener('change', () => { box.hidden = type.value !== 'sms'; text.required = type.value === 'sms'; });
+    text.addEventListener('input', update);
+    step.querySelectorAll('.sc-var').forEach(button => button.addEventListener('click', () => {
+        text.setRangeText(button.dataset.token, text.selectionStart, text.selectionEnd, 'end');
+        text.focus();
+        update();
+    }));
+});
+</script>
 <?php require_once BASE_PATH . '/app/views/includes/footer.php'; ?>

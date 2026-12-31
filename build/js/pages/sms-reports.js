@@ -91,6 +91,10 @@
 
             <td>
 
+                <button type="button" class="btn btn-outline-primary btn-sm check-status" data-id="${row.id}">
+                    بررسی وضعیت
+                </button>
+
                 <button
                     class="btn btn-info btn-sm view-report"
 
@@ -133,6 +137,16 @@
         });
 
         bindReportButtons();
+
+        tbody.querySelectorAll('.check-status').forEach(button => button.addEventListener('click', async () => {
+            button.disabled = true;
+            const result = await Ajax.send(targetPhpFile, 'check_sms_status', createFormData({ sms_id: button.dataset.id }));
+            alert(result.message || 'استعلام انجام نشد.');
+            button.disabled = false;
+            if (result.success && result.changed) {
+                getSmsList(currentPage);
+            }
+        }));
 
         const tooltipTriggerList = [].slice.call(
             document.querySelectorAll('[data-bs-toggle="tooltip"]')

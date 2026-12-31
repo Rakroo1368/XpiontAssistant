@@ -87,8 +87,18 @@ final class BulkSmsQueueWorker
                 throw new RuntimeException('حساب پنل دیگر به شعبه فعالی در مناطق مجاز کاربر ایجادکننده متصل نیست؛ ارسال به پنل انجام نشد');
             }
 
+            // گیرندگانی که پس از زمان‌بندی مسدود شده‌اند ارسال نمی‌شوند.
+            require_once __DIR__ . '/../../services/ContactRegistry.php';
+            $blockStmt = $this->db->prepare("UPDATE sms_bulk_message_reports r
+                JOIN contacts_tb c ON c.phone_normalized = CONVERT(r.recipient_number USING utf8mb4) COLLATE utf8mb4_general_ci
+                SET r.status='cancelled', r.error_message='عدم تمایل یا شماره غیرفعال'
+                WHERE r.queue_id=? AND c.deleted_at IS NULL AND c.comm_status<>'allowed'");
+            $blockStmt->bind_param('i', $queueId);
+            $blockStmt->execute();
+            $blockStmt->close();
+
             $recStmt = $this->db->prepare("SELECT id, recipient_number, recipient_fullname
-                FROM sms_bulk_message_reports WHERE queue_id=? ORDER BY id");
+                FROM sms_bulk_message_reports WHERE queue_id=? AND status<>'cancelled' ORDER BY id");
             $recStmt->bind_param('i', $queueId);
             $recStmt->execute();
             $reports = $recStmt->get_result()->fetch_all(MYSQLI_ASSOC);

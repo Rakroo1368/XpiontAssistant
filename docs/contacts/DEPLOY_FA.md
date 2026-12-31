@@ -8,7 +8,7 @@
 3. `database/checks/contacts_data_quality.sql` اجرا و شماره‌های تکراری رفع شوند.
 
 ## ترتیب اجرای فایل‌ها (پوشه database/migrations)
-1. `2026_12_31_single_source.sql`
+1. `2027_01_01_contacts_unified.sql`
 2. `2026_12_27_customers_fill_region_city.sql`
 3. `2026_12_27_scenarios.sql`
 4. `2026_12_27_interests.sql`
@@ -17,12 +17,13 @@
 7. `2026_12_27_scenario_permissions.sql`
 8. `2026_12_28_contact_reports_permission.sql`
 9. `2026_12_30_dashboard_contact_widgets.sql`
+10. `2027_01_01_contacts_page_permissions.sql`
 
 ## ساختار داده
-- اعضای باشگاه: `customers_tb` (تنها جدول اشخاص، همراه `deleted_at`).
-- گروه‌ها و شماره‌ها: `sms_bulk_organizations` و `sms_bulk_numbers`.
-- `contacts` و `contact_*` فقط view هستند و داده‌ای ذخیره نمی‌کنند. همگام‌سازی، trigger و procedure وجود ندارد.
-- وضعیت «عدم تمایل» و «شماره نامعتبر»: `contact_flags`.
+- همه اشخاص (عضو و غیرعضو): `contacts_tb`. عضو باشگاه یعنی `is_member = 1`.
+- `customers_tb` نمای اعضا و `contacts`، `contact_*` نماهای خواندنی‌اند.
+- گروه‌ها: `sms_bulk_organizations` و عضویت شماره‌ها `sms_bulk_numbers`. هر شماره تازه خودکار یک شخص می‌شود.
+- حذف نرم: `deleted_at`. عدم تمایل و شماره اشتباه: `comm_status`؛ این شماره‌ها پیامک نمی‌گیرند.
 
 ## مجوزها
 | مجوز | برای |
@@ -32,6 +33,7 @@
 | `manage_interest_topics` | دسته‌های علاقه‌مندی |
 | `send_interest_sms` | پیامک به علاقه‌مندان |
 | `view_contact_reports` | گزارش مخاطبین |
+| `view_contacts`، `manage_contacts` | صفحه همه مخاطبین |
 
 پیش از انتشار، نقش‌ها مجوزهای سفارش را داشته باشند: `view_orders`، `create_order`، `edit_order`، `edit_order_status`، `delete_order`، `restore_order`، `view_deleted_orders`.
 
